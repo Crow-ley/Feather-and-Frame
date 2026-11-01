@@ -143,8 +143,9 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-empty { padding: 0 14px 14px; color: var(--muted); font-size: .9rem; margin: 0; }
 .rb-box { width: min(1100px, 100%); max-height: min(90vh, 900px); }
 .rb-body { display: flex; gap: 14px; padding: 14px; min-height: 0; }
-/* The preview box runs the full height of the window, leaving room at the bottom for a button. */
-.rb-side { flex: none; width: min(360px, 38vw); display: flex; flex-direction: column; padding-bottom: 40px; }
+/* The preview box runs the full height of the window, with the Create Dynamic Ring button under it. */
+.rb-side { flex: none; width: min(360px, 38vw); display: flex; flex-direction: column; gap: 8px; }
+#ringUpDlg { z-index: 60; } /* opened from Rings & Backgrounds, so it sits above that window */
 .rb-view { flex: 1; display: flex; align-items: center; border-radius: 8px; background: #0f0d12; }
 .rb-view canvas { width: 100%; aspect-ratio: 1; }
 .rb-lists { flex: 1; min-width: 0; overflow-y: auto; }
@@ -548,7 +549,10 @@ header p { flex: 0 1 auto; }
       <button class="btn" id="rbClose">Close</button>
     </div>
     <div class="rb-body">
-      <div class="rb-side"><div class="rb-view"><canvas id="rbView"></canvas></div></div>
+      <div class="rb-side">
+        <div class="rb-view"><canvas id="rbView"></canvas></div>
+        <button class="btn" id="rbCreate" hidden>Create Dynamic Ring</button>
+      </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Saved Rings</h3><label class="btn" for="ringFile">Upload Rings</label></div>
         <div class="lib-grid" id="rbRings"></div>
@@ -619,6 +623,7 @@ function loadRing(src, custom) {
     // drawn on its own (defaultRingOnly) rather than cut out of the filled image.
     ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(im);
     $("ringReset").hidden = !custom; $("ringSizeRow").hidden = $("tintRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
+    $("rbCreate").disabled = !custom; // only a saved ring can be made into a dynamic ring
   };
   im.onerror = () => { if (custom) { toast("Couldn't read that ring image.", true); loadRing(defaultRing, false); } };
   im.src = src;
@@ -1596,7 +1601,7 @@ function ringUpReset() {
   go.textContent = "Upload"; go.dataset.armed = ""; st.textContent = ""; st.className = "hint info send-status";
   ringUpDone = null; $("ringUpName").disabled = false; $("ringUpCancel").textContent = "Cancel";
 }
-$("ringUp").onclick = () => { $("ringUpName").value = ringRec?.name ?? ""; ringUpReset(); $("ringUpDlg").hidden = false; $("ringUpName").focus(); };
+$("ringUp").onclick = $("rbCreate").onclick = () => { $("ringUpName").value = ringRec?.name ?? ""; ringUpReset(); $("ringUpDlg").hidden = false; $("ringUpName").focus(); };
 $("ringUpName").oninput = ringUpReset;
 $("ringUpCancel").onclick = () => {
   if (ringUpDone) toast(`${$("ringUpName").value.trim()} will be in Foundry's Dynamic Token Rings setting after the next reload.`);
@@ -1649,7 +1654,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("lib"
 $("rbOpen").onclick = () => { $("rb").hidden = false; renderRB(); };
 $("rbClose").onclick = () => { $("rb").hidden = true; };
 $("rb").addEventListener("click", (e) => { if (e.target === $("rb")) $("rb").hidden = true; });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden) { $("rb").hidden = true; e.stopImmediatePropagation(); } }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && $("ringUpDlg").hidden) { $("rb").hidden = true; e.stopImmediatePropagation(); } }, true);
 $("showGhost").onchange = (e) => { prefs.ghost = e.target.checked; savePrefs(); draw(); };
 $("size").onchange = (e) => { if (!cur) return; cur.size = e.target.value; markEdited(cur); };
 $("showBox").onchange = (e) => { prefs.box = e.target.checked; savePrefs(); draw(); };
@@ -2103,7 +2108,7 @@ async function foundryRing(id) {
 function attachHost(h, actorId) {
   host = h;
   $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
-  $("ringUp").hidden = !host.uploadRing; $("upRings").hidden = !host.uploadedRings; bakeNote();
+  $("ringUp").hidden = $("rbCreate").hidden = !host.uploadRing; $("upRings").hidden = !host.uploadedRings; bakeNote();
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
   setActor(actorId || "");
