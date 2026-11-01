@@ -149,10 +149,10 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-view { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 8px; background: #0f0d12; }
 .rb-canvas { flex: 1; display: flex; align-items: center; }
 .rb-canvas canvas { width: 100%; aspect-ratio: 1; }
-.rb-tint { display: flex; flex-direction: column; gap: 8px; }
-.rb-tint[hidden] { display: none; }
+.rb-tint, .rb-band { display: flex; flex-direction: column; gap: 8px; }
+.rb-tint[hidden], .rb-band[hidden], .rb-half[hidden] { display: none; }
 .rb-half { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.rb-half > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rb-half > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; }
 .rb-tint-color { display: flex; gap: 6px; }
 .rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
@@ -560,6 +560,15 @@ header p { flex: 0 1 auto; }
     <div class="rb-body">
       <div class="rb-side">
         <div class="rb-view">
+          <div class="rb-band" id="rbBandRow" hidden>
+            <button class="btn" id="rbBand">Add color ring</button>
+            <div class="rb-half" id="rbBandSliders" style="visibility: hidden">
+              <div><label class="label" for="rbBandScale">Ring scale <span id="rbBandScaleVal"></span></label>
+                <input type="range" id="rbBandScale" min="50" max="142" step="0.5"></div>
+              <div><label class="label" for="rbBandWidth">Ring thickness <span id="rbBandWidthVal"></span></label>
+                <input type="range" id="rbBandWidth" min="0.5" max="15" step="0.5"></div>
+            </div>
+          </div>
           <div class="rb-canvas"><canvas id="rbView"></canvas></div>
           <div class="rb-tint" id="rbTint" hidden>
             <div class="rb-half">
@@ -575,7 +584,7 @@ header p { flex: 0 1 auto; }
             </div>
           </div>
         </div>
-        <button class="btn" id="rbCreate" hidden>Create Dynamic Ring</button>
+        <button class="btn" id="rbCreate" hidden>Create dynamic ring</button>
       </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Saved Rings</h3><label class="btn" for="ringFile">Upload Rings</label></div>
@@ -627,8 +636,11 @@ const maskC = document.createElement("canvas"), mctx = maskC.getContext("2d");
 // Ring tint defaults. Start and end are percentages of the ring image's half-width; 86% is a custom ring's inner edge
 // and 142% reaches the image's corners.
 const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff" };
-let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, ...TINT };
-let ringCustom = false, ringPix = null, ringFrame = null;
+// The color ring: a plain white ring added to a saved ring, which takes the tint while the art keeps its colors.
+// Scale is its outer edge and thickness its width, in the same units as the tint. Scale is set when it's first added.
+const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
+let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, ...TINT, ...BAND };
+let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
 delete prefs.bakeRing; delete prefs.ringFront; // settings that no longer exist
@@ -642,13 +654,13 @@ $("ringScale").value = prefs.ringScale; $("ringScaleVal").textContent = prefs.ri
 $("backScale").value = prefs.backScale; $("backScaleVal").textContent = prefs.backScale + "%";
 function loadRing(src, custom) {
   const im = new Image(); im.onload = () => {
-    ring = im; ringCustom = custom; ringBase = custom ? 793 : 1024; ringPix = null;
+    ringArt = im; ringCustom = custom; ring = custom ? withBand(im) : im; ringBase = custom ? 793 : 1024; ringPix = null;
     // Foundry's ring comes with its background filled in, so its inner parts are taken from the ring
     // drawn on its own (defaultRingOnly) rather than cut out of the filled image.
-    ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(im);
+    ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(ring);
     $("ringReset").hidden = !custom; $("ringSizeRow").hidden = $("tintRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
     $("rbCreate").disabled = !custom; // only a saved ring can be made into a dynamic ring
-    $("rbTint").hidden = !custom;
+    $("rbTint").hidden = $("rbBandRow").hidden = !custom;
   };
   im.onerror = () => { if (custom) { toast("Couldn't read that ring image.", true); loadRing(defaultRing, false); } };
   im.src = src;
@@ -687,11 +699,19 @@ function applyRingSettings() {
   $("rbTintColor").value = prefs.tintColor;
   $("rbNoTint").setAttribute("aria-pressed", !prefs.tintOn);
   $("rbDynTint").setAttribute("aria-pressed", prefs.tintOn && prefs.tintColor.toLowerCase() === "#ffffff");
+  $("rbBand").textContent = prefs.bandOn ? "Remove color ring" : "Add color ring";
+  $("rbBand").title = prefs.bandOn ? "Removes the color ring from the token." : "Adds a color ring for rings in which the original color is to be preserved.";
+  // Hidden without giving up their space, so the preview doesn't move when the color ring is added.
+  $("rbBandSliders").style.visibility = prefs.bandOn ? "" : "hidden";
+  for (const [k, id] of [["bandScale", "rbBandScale"], ["bandWidth", "rbBandWidth"]]) {
+    if (prefs[k] == null) continue;
+    $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%";
+  }
 }
 function useRing(rec) {
   ringRec = rec || null;
   if (ringUrl) { URL.revokeObjectURL(ringUrl); ringUrl = null; }
-  Object.assign(prefs, TINT, rec?.tint);
+  Object.assign(prefs, TINT, BAND, rec?.tint, rec?.band);
   if (rec) {
     prefs.ringId = rec.id; prefs.ringScale = rec.scale ?? 100;
     ringUrl = URL.createObjectURL(rec.blob); loadRing(ringUrl, true);
@@ -706,6 +726,7 @@ function rememberRingSettings() {
   if (!ringRec) return;
   ringRec.scale = prefs.ringScale;
   ringRec.tint = Object.fromEntries(Object.keys(TINT).map((k) => [k, prefs[k]]));
+  ringRec.band = Object.fromEntries(Object.keys(BAND).map((k) => [k, prefs[k]]));
   clearTimeout(ringSaveT); ringSaveT = setTimeout(() => RingDB.put(ringRec).catch(() => {}), 300);
 }
 // The library window shows rings or backgrounds, depending on which button opened it.
@@ -842,6 +863,24 @@ function ringPixels() {
   const W = ring.naturalWidth, H = ring.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(ring, 0, 0);
   return (ringPix = { d: x.getImageData(0, 0, W, H).data, W, H });
+}
+/* The ring art with the color ring drawn under it, or the art alone when there's no color ring. The color ring
+   is white with darker edges, so Foundry's tint gives it a little shading like its own rings. The canvas is
+   given the image's size fields, since the rest of the code reads the ring like an image. */
+function withBand(im) {
+  if (!prefs.bandOn || prefs.bandScale == null) return im;
+  const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), cx = W / 2, cy = H / 2, r1 = (prefs.bandScale / 100) * (W / 2), r0 = Math.max(0, r1 - (prefs.bandWidth / 100) * (W / 2));
+  const g = x.createRadialGradient(cx, cy, r0, cx, cy, r1);
+  g.addColorStop(0, "#9a9a9a"); g.addColorStop(0.5, "#ffffff"); g.addColorStop(1, "#9a9a9a");
+  x.beginPath(); x.arc(cx, cy, r1, 0, Math.PI * 2); x.arc(cx, cy, r0, 0, Math.PI * 2, true); x.fillStyle = g; x.fill();
+  x.drawImage(im, 0, 0);
+  return Object.assign(c, { naturalWidth: W, naturalHeight: H, complete: true });
+}
+// Rebuilds the ring after the color ring is added, removed or changed.
+function bandChanged() {
+  if (ringCustom && ringArt) { ring = withBand(ringArt); ringPix = null; ringFrame = makeFrame(ring); }
+  applyRingSettings(); savePrefs(); rememberRingSettings(); draw();
 }
 /* Frame-only copy of a ring with an opaque center, used for Inner Ring Overhang. */
 function makeFrame(im) {
@@ -1614,6 +1653,18 @@ $("rbTintColor").oninput = (e) => { prefs.tintOn = true; setTintValue("tintColor
 $("rbNoTint").onclick = () => setTintValue("tintOn", false);
 $("rbDynTint").onclick = () => { prefs.tintColor = "#ffffff"; setTintValue("tintOn", true); };
 for (const ev of ["pointerenter", "pointerleave", "focusin", "focusout"]) $("rbTint").addEventListener(ev, () => draw());
+// Adding the color ring places it just under the ring's inner edge and moves Tint start in to cover it.
+// The tint is turned on, since an untinted color ring stays white.
+$("rbBand").onclick = () => {
+  prefs.bandOn = !prefs.bandOn;
+  if (prefs.bandOn) {
+    prefs.bandScale ??= Math.min(142, prefs.tintStart + 1);
+    prefs.tintOn = true; prefs.tintStart = Math.min(prefs.tintStart, prefs.bandScale - prefs.bandWidth);
+  }
+  bandChanged();
+};
+$("rbBandScale").oninput = (e) => { prefs.bandScale = +e.target.value; bandChanged(); };
+$("rbBandWidth").oninput = (e) => { prefs.bandWidth = +e.target.value; bandChanged(); };
 for (const ev of ["pointerenter", "pointerleave", "focusin", "focusout"]) $("tintRow").addEventListener(ev, () => draw());
 // Remove Dynamic Rings (GMs inside Foundry): lists uploaded rings and takes them off Foundry's list.
 function renderUpList() {
