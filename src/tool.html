@@ -141,6 +141,17 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-card .row { justify-content: space-between; }
 .lib-card .btn { padding: 4px 8px; font-size: .82rem; }
 .lib-empty { padding: 0 14px 14px; color: var(--muted); font-size: .9rem; margin: 0; }
+.rb-box { width: min(1100px, 100%); max-height: min(90vh, 900px); }
+.rb-body { display: flex; gap: 14px; padding: 14px; min-height: 0; }
+/* The preview box runs the full height of the window, leaving room at the bottom for a button. */
+.rb-side { flex: none; width: min(360px, 38vw); display: flex; flex-direction: column; padding-bottom: 40px; }
+.rb-view { flex: 1; display: flex; align-items: center; border-radius: 8px; background: #0f0d12; }
+.rb-view canvas { width: 100%; aspect-ratio: 1; }
+.rb-lists { flex: 1; min-width: 0; overflow-y: auto; }
+.rb-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rb-sec h3 { margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
+.rb-lists .lib-grid { padding: 10px 0 16px; overflow: visible; }
+@media (max-width: 640px) { .rb-body { flex-direction: column; overflow-y: auto; } .rb-side { width: 100%; max-width: 360px; } .rb-lists { overflow: visible; } }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .col > .pane { flex: 1; }
 .actions { display: flex; gap: 8px; }
@@ -378,6 +389,8 @@ header p { flex: 0 1 auto; }
         <span class="label">Ring and Preview</span>
         <label class="check"><input type="checkbox" id="showRing" checked> Show Ring</label>
         <p class="hint">Preview only. A custom ring and its background are always saved into the token; otherwise Foundry adds its own ring.</p>
+        <button class="btn" id="rbOpen">Rings &amp; Backgrounds</button>
+        <p class="hint">Manage rings &amp; backgrounds. Create dynamic rings and upload to foundry.</p>
         <div class="row">
           <label class="btn" for="ringFile">Upload Ring...</label>
           <input id="ringFile" type="file" accept="image/*" hidden>
@@ -528,6 +541,23 @@ header p { flex: 0 1 auto; }
     <p class="lib-empty" id="libEmpty">No saved rings yet. Every ring you upload is saved here with its size.</p>
   </div>
 </div>
+<div class="lib" id="rb" hidden role="dialog" aria-modal="true" aria-labelledby="rbTitle">
+  <div class="lib-box rb-box">
+    <div class="lib-head">
+      <h2 id="rbTitle">Rings &amp; Backgrounds</h2>
+      <button class="btn" id="rbClose">Close</button>
+    </div>
+    <div class="rb-body">
+      <div class="rb-side"><div class="rb-view"><canvas id="rbView"></canvas></div></div>
+      <div class="rb-lists">
+        <div class="rb-sec"><h3>Saved Rings</h3><label class="btn" for="ringFile">Upload Rings</label></div>
+        <div class="lib-grid" id="rbRings"></div>
+        <div class="rb-sec"><h3>Saved Backgrounds</h3><label class="btn" for="backFile">Upload Backgrounds</label></div>
+        <div class="lib-grid" id="rbBacks"></div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script>
 /* Plain ring for the standalone page. Inside Foundry it is swapped for the ring chosen in Foundry's settings. */
@@ -632,7 +662,7 @@ function useRing(rec) {
     prefs.ringId = null; prefs.ringScale = 100; loadRing(defaultRing, false);
   }
   prefs.ring = true; $("showRing").checked = true;
-  applyRingSettings(); savePrefs(); renderLib();
+  applyRingSettings(); savePrefs(); refreshLibs();
 }
 let ringSaveT = 0;
 function rememberRingSettings() {
@@ -652,27 +682,35 @@ const LIB = {
 function openLib(mode) { libMode = mode; $("lib").hidden = false; renderLib(); }
 async function renderLib() {
   if ($("lib").hidden) return;
-  const L = LIB[libMode], inUse = libMode === "rings" ? ringRec : backRec, use = libMode === "rings" ? useRing : useBack;
+  const L = LIB[libMode];
   $("libTitle").textContent = L.title; $("libUpload").textContent = L.upload; $("libUpload").htmlFor = L.input; $("libEmpty").textContent = L.empty;
+  $("libEmpty").hidden = (await fillLib($("libGrid"), libMode, () => ($("lib").hidden = true))) > 0;
+}
+// Both windows that list saved rings and backgrounds are redrawn when one is picked, added or removed.
+function refreshLibs() { renderLib(); renderRB(); }
+/* Fills a grid with the cards for one kind (rings or backgrounds): Foundry's ring or No background first,
+   then the saved ones. onPick runs after a card is picked. Returns how many saved ones there are. */
+async function fillLib(grid, kind, onPick) {
+  const L = LIB[kind], inUse = kind === "rings" ? ringRec : backRec, use = kind === "rings" ? useRing : useBack;
   let recs = [];
-  try { recs = await RingDB.all(libMode); } catch (e) { toast(`This browser can't store ${L.what}s, so they won't be saved between sessions.`, true); }
-  const grid = $("libGrid"); grid.replaceChildren();
+  try { recs = await RingDB.all(kind); } catch (e) { toast(`This browser can't store ${L.what}s, so they won't be saved between sessions.`, true); }
+  grid.replaceChildren();
   const card = (name, url, current, rec) => {
     const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", current);
     const pic = document.createElement("button"); pic.className = "pic"; if (url) pic.style.backgroundImage = `url("${url}")`;
     pic.title = "Use this " + L.what; pic.setAttribute("aria-label", "Use " + name);
-    pic.onclick = () => { use(rec); $("lib").hidden = true; toast("Using " + name); };
+    pic.onclick = () => { use(rec); onPick?.(); toast("Using " + name); };
     c.append(pic);
     if (rec) {
       const nm = document.createElement("input"); nm.type = "text"; nm.value = rec.name; nm.setAttribute("aria-label", L.what + " name");
-      nm.onchange = () => { rec.name = nm.value.trim() || rec.name; RingDB.put(rec, libMode).catch(() => {}); };
+      nm.onchange = () => { rec.name = nm.value.trim() || rec.name; RingDB.put(rec, kind).catch(() => {}); };
       const row = document.createElement("div"); row.className = "row";
       const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In use" : "Use"; btn.onclick = pic.onclick;
       const del = document.createElement("button"); del.className = "btn"; del.textContent = "Remove";
       del.onclick = async () => {
         if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm remove"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "Remove"; }, 3000); return; }
-        await RingDB.del(rec.id, libMode).catch(() => {}); URL.revokeObjectURL(url);
-        if (inUse?.id === rec.id) use(null); else renderLib();
+        await RingDB.del(rec.id, kind).catch(() => {}); URL.revokeObjectURL(url);
+        if (inUse?.id === rec.id) use(null); else refreshLibs();
         toast("Removed " + rec.name);
       };
       row.append(btn, del); c.append(nm, row);
@@ -683,10 +721,33 @@ async function renderLib() {
     }
     grid.append(c);
   };
-  if (libMode === "rings") card(host ? "Foundry ring" : "Default ring", defaultRing, !ringRec, null);
+  if (kind === "rings") card(host ? "Foundry ring" : "Default ring", defaultRing, !ringRec, null);
   else card("No background", null, !backRec, null);
   for (const r of recs) card(r.name, URL.createObjectURL(r.blob), inUse?.id === r.id, r);
-  $("libEmpty").hidden = recs.length > 0;
+  return recs.length;
+}
+// Rings & Backgrounds: both lists in one window, with a preview of the picked ring and background.
+async function renderRB() {
+  if ($("rb").hidden) return;
+  await Promise.all([fillLib($("rbRings"), "rings"), fillLib($("rbBacks"), "backs")]);
+  draw();
+}
+/* The Rings & Backgrounds preview: the picked background and ring, with the loaded token if there is one.
+   Unlike the main preview it shows the background with Foundry's ring too, drawing that ring without
+   its own fill so the background isn't hidden behind it. */
+function drawRB() {
+  const c = $("rbView"), size = Math.round(c.clientWidth * DPR());
+  if (!size || !ring.naturalWidth) return;
+  if (c.width !== size) c.width = c.height = size;
+  const x = c.getContext("2d"), k = size / 1024, T = TPL[cur?.tpl ?? "standard"], shown = shownRing();
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
+  x.imageSmoothingQuality = "high"; x.setTransform(k, 0, 0, k, 0, 0);
+  drawBack(x, T, true);
+  x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
+  if (!cur) return;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(renderToken(cur, size), 0, 0);
+  x.setTransform(k, 0, 0, k, 0, 0);
+  if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
 }
 /* Fits a newly uploaded ring by looking outward from the image's center along 360 lines.
    The inner edge is the middle of where those lines first hit the ring, so gaps and inward spikes
@@ -759,7 +820,7 @@ function setBack(file) {
 function useBack(rec) {
   backRec = rec || null; prefs.backId = rec?.id ?? null;
   if (rec) { prefs.backScale = rec.scale ?? 100; $("backScale").value = prefs.backScale; $("backScaleVal").textContent = prefs.backScale + "%"; }
-  setBack(rec?.blob ?? null); savePrefs(); renderLib();
+  setBack(rec?.blob ?? null); savePrefs(); refreshLibs();
 }
 let backSaveT = 0;
 function rememberBackSettings() {
@@ -778,9 +839,10 @@ async function addBackFile(f) {
 })();
 // A background only goes with a saved ring. It stays picked while Foundry's ring is in use, but isn't drawn.
 const backOn = () => !!back && ringCustom;
-/* Sized like the ring image, since ring backgrounds come padded to match their ring. Clipped to the inner circle. */
-function drawBack(x, T) {
-  if (!backOn()) return;
+/* Sized like the ring image, since ring backgrounds come padded to match their ring. Clipped to the inner circle.
+   always draws it with Foundry's ring too (the Rings & Backgrounds preview). */
+function drawBack(x, T, always = false) {
+  if (!(always ? back : backOn())) return;
   const r = T.r * (prefs.ringScale / 100), size = ringRect(T)[2] * (prefs.backScale / 100);
   const k = size / Math.min(back.naturalWidth, back.naturalHeight);
   const w = back.naturalWidth * k, h = back.naturalHeight * k;
@@ -1156,6 +1218,7 @@ function zoomAt(f, sx, sy) {
   cam.x = sx - (sx - cam.x) * f; cam.y = sy - (sy - cam.y) * f; cam.s = ns; draw();
 }
 function drawNow() {
+  if (!$("rb").hidden) drawRB();
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
   if (!cur) return;
   const T = TPL[cur.tpl], S = cam.s;
@@ -1583,6 +1646,10 @@ $("backLib").onclick = () => openLib("backs");
 $("libClose").onclick = () => { $("lib").hidden = true; };
 $("lib").addEventListener("click", (e) => { if (e.target === $("lib")) $("lib").hidden = true; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("lib").hidden) { $("lib").hidden = true; e.stopImmediatePropagation(); } }, true);
+$("rbOpen").onclick = () => { $("rb").hidden = false; renderRB(); };
+$("rbClose").onclick = () => { $("rb").hidden = true; };
+$("rb").addEventListener("click", (e) => { if (e.target === $("rb")) $("rb").hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden) { $("rb").hidden = true; e.stopImmediatePropagation(); } }, true);
 $("showGhost").onchange = (e) => { prefs.ghost = e.target.checked; savePrefs(); draw(); };
 $("size").onchange = (e) => { if (!cur) return; cur.size = e.target.value; markEdited(cur); };
 $("showBox").onchange = (e) => { prefs.box = e.target.checked; savePrefs(); draw(); };
