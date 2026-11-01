@@ -146,8 +146,17 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 /* The preview box runs the full height of the window, with the Create Dynamic Ring button under it. */
 .rb-side { flex: none; width: min(360px, 38vw); display: flex; flex-direction: column; gap: 8px; }
 #ringUpDlg { z-index: 60; } /* opened from Rings & Backgrounds, so it sits above that window */
-.rb-view { flex: 1; display: flex; align-items: center; border-radius: 8px; background: #0f0d12; }
-.rb-view canvas { width: 100%; aspect-ratio: 1; }
+.rb-view { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 8px; background: #0f0d12; }
+.rb-canvas { flex: 1; display: flex; align-items: center; }
+.rb-canvas canvas { width: 100%; aspect-ratio: 1; }
+.rb-tint { display: flex; flex-direction: column; gap: 8px; }
+.rb-tint[hidden] { display: none; }
+.rb-half { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rb-half > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rb-tint-color { display: flex; gap: 6px; }
+.rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
+.rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+.rb-tint-color input { flex: 1; min-width: 0; height: auto; }
 .rb-lists { flex: 1; min-width: 0; overflow-y: auto; }
 .rb-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rb-sec h3 { margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
@@ -550,7 +559,22 @@ header p { flex: 0 1 auto; }
     </div>
     <div class="rb-body">
       <div class="rb-side">
-        <div class="rb-view"><canvas id="rbView"></canvas></div>
+        <div class="rb-view">
+          <div class="rb-canvas"><canvas id="rbView"></canvas></div>
+          <div class="rb-tint" id="rbTint" hidden>
+            <div class="rb-half">
+              <div><label class="label" for="rbTintStart">Tint start <span id="rbTintStartVal">86%</span></label>
+                <input type="range" id="rbTintStart" min="50" max="142" step="0.5" value="86"></div>
+              <div><label class="label" for="rbTintEnd">Tint end <span id="rbTintEndVal">100%</span></label>
+                <input type="range" id="rbTintEnd" min="50" max="142" step="0.5" value="100"></div>
+            </div>
+            <div class="rb-tint-color">
+              <button class="btn" id="rbNoTint" aria-pressed="false">No tint</button>
+              <button class="btn" id="rbDynTint" aria-pressed="false">Dynamic Tint</button>
+              <input type="color" id="rbTintColor" value="#ffffff" aria-label="Tint color">
+            </div>
+          </div>
+        </div>
         <button class="btn" id="rbCreate" hidden>Create Dynamic Ring</button>
       </div>
       <div class="rb-lists">
@@ -624,6 +648,7 @@ function loadRing(src, custom) {
     ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(im);
     $("ringReset").hidden = !custom; $("ringSizeRow").hidden = $("tintRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
     $("rbCreate").disabled = !custom; // only a saved ring can be made into a dynamic ring
+    $("rbTint").hidden = !custom;
   };
   im.onerror = () => { if (custom) { toast("Couldn't read that ring image.", true); loadRing(defaultRing, false); } };
   im.src = src;
@@ -655,6 +680,13 @@ function applyRingSettings() {
   $("ringScale").value = prefs.ringScale; $("ringScaleVal").textContent = prefs.ringScale + "%";
   $("tintOn").checked = prefs.tintOn; $("tintColor").value = prefs.tintColor; $("tintSliders").hidden = !prefs.tintOn;
   for (const k of ["tintStart", "tintEnd"]) { $(k).value = prefs[k]; $(k + "Val").textContent = prefs[k] + "%"; }
+  // The same settings in the Rings & Backgrounds menu.
+  for (const [k, id] of [["tintStart", "rbTintStart"], ["tintEnd", "rbTintEnd"]]) {
+    $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%"; $(id).disabled = !prefs.tintOn;
+  }
+  $("rbTintColor").value = prefs.tintColor;
+  $("rbNoTint").setAttribute("aria-pressed", !prefs.tintOn);
+  $("rbDynTint").setAttribute("aria-pressed", prefs.tintOn && prefs.tintColor.toLowerCase() === "#ffffff");
 }
 function useRing(rec) {
   ringRec = rec || null;
@@ -749,10 +781,17 @@ function drawRB() {
   x.imageSmoothingQuality = "high"; x.setTransform(k, 0, 0, k, 0, 0);
   drawBack(x, T, true);
   x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
-  if (!cur) return;
-  x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(renderToken(cur, size), 0, 0);
-  x.setTransform(k, 0, 0, k, 0, 0);
-  if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
+  if (cur) {
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(renderToken(cur, size), 0, 0);
+    x.setTransform(k, 0, 0, k, 0, 0);
+    if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
+  }
+  // Dashed circles at the tint band's edges while the pointer or focus is on the menu's tint controls.
+  if (!tintOn() || !$("rbTint").matches(":hover, :focus-within")) return;
+  const half = ringRect(T)[2] / 2, px = 1 / k;
+  x.strokeStyle = "#9fd39a"; x.lineWidth = 1.5 * px; x.setLineDash([6 * px, 4 * px]);
+  for (const p of [prefs.tintStart, prefs.tintEnd]) { x.beginPath(); x.arc(T.cx, T.cy, (half * p) / 100, 0, Math.PI * 2); x.stroke(); }
+  x.setLineDash([]);
 }
 /* Fits a newly uploaded ring by looking outward from the image's center along 360 lines.
    The inner edge is the middle of where those lines first hit the ring, so gaps and inward spikes
@@ -1557,17 +1596,24 @@ $("showRing").onchange = (e) => { prefs.ring = e.target.checked; savePrefs(); dr
 $("ringScale").oninput = (e) => { prefs.ringScale = +e.target.value; $("ringScaleVal").textContent = prefs.ringScale + "%"; savePrefs(); rememberRingSettings(); draw(); };
 $("ringCut").onchange = (e) => { prefs.ringCut = e.target.checked; savePrefs(); draw(); };
 // Tint start can't pass tint end; dragging one past the other pushes it along.
-function setTint(e) {
-  const id = e.target.id;
-  if (id === "tintOn") prefs.tintOn = e.target.checked;
-  else if (id === "tintColor") prefs.tintColor = e.target.value;
-  else {
-    prefs[id] = +e.target.value;
-    if (prefs.tintStart > prefs.tintEnd) prefs[id === "tintStart" ? "tintEnd" : "tintStart"] = prefs[id];
-  }
+function setTintValue(key, value) {
+  prefs[key] = value;
+  if ((key === "tintStart" || key === "tintEnd") && prefs.tintStart > prefs.tintEnd) prefs[key === "tintStart" ? "tintEnd" : "tintStart"] = value;
   applyRingSettings(); savePrefs(); rememberRingSettings(); draw();
 }
+function setTint(e) {
+  const id = e.target.id;
+  setTintValue(id, id === "tintOn" ? e.target.checked : id === "tintColor" ? e.target.value : +e.target.value);
+}
 for (const id of ["tintOn", "tintStart", "tintEnd", "tintColor"]) $(id).addEventListener("input", setTint);
+// The tint controls in the Rings & Backgrounds menu. No tint keeps the art's own colors; Dynamic Tint
+// is white, which leaves the band grey so Foundry's ring color shows as it is. Picking a color turns the tint on.
+$("rbTintStart").oninput = (e) => setTintValue("tintStart", +e.target.value);
+$("rbTintEnd").oninput = (e) => setTintValue("tintEnd", +e.target.value);
+$("rbTintColor").oninput = (e) => { prefs.tintOn = true; setTintValue("tintColor", e.target.value); };
+$("rbNoTint").onclick = () => setTintValue("tintOn", false);
+$("rbDynTint").onclick = () => { prefs.tintColor = "#ffffff"; setTintValue("tintOn", true); };
+for (const ev of ["pointerenter", "pointerleave", "focusin", "focusout"]) $("rbTint").addEventListener(ev, () => draw());
 for (const ev of ["pointerenter", "pointerleave", "focusin", "focusout"]) $("tintRow").addEventListener(ev, () => draw());
 // Remove Dynamic Rings (GMs inside Foundry): lists uploaded rings and takes them off Foundry's list.
 function renderUpList() {
