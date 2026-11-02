@@ -2478,6 +2478,6 @@ async function rebuildToken(text, ringSrc, cut) {
   return encode(await importEdit(text));
 }
 
-window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken };
+window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw };
 if (!BACKGROUND) loadKeptList();
 </script>

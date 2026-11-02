@@ -23,6 +23,8 @@ Hooks.once("init", () => {
   reg("stdCorrection", { name: "Standard: ring scale correction", type: Number, default: 1 });
   reg("bigScale", { name: "Oversized: token scale", hint: "Token scale enlarges the ring and the image together.", type: Number, default: 2 });
   reg("bigCorrection", { name: "Oversized: ring scale correction", hint: "Scale correction enlarges only the image inside the ring. Oversized images are drawn at half size, so 2 makes it fill the ring.", type: Number, default: 2 });
+  // GM-only button that opens the size lock list (dnd5e only, see "dnd5e size locks").
+  if (game.system.id === "dnd5e") game.settings.registerMenu(ID, "sizeLocks", { name: LOCK_TEXT.menuName, label: LOCK_TEXT.menuLabel, hint: LOCK_TEXT.menuHint, icon: "fa-solid fa-lock", type: SizeLockApp, restricted: true });
   game.settings.register(ID, "usePortrait", { scope: "client", config: false, type: Boolean, default: true });
   game.settings.register(ID, "updatePlaced", { scope: "client", config: false, type: Boolean, default: true });
   // This world's copy of the shared ring list, each { id, label, spritesheet } (see "Shared ring list").
@@ -1265,6 +1267,106 @@ Hooks.on("createActor", (actor) => { if (isActiveGM() && !actor.pack) queueRecut
 Hooks.on("refreshToken", (t) => app?.previewRefresh(t));
 Hooks.on("canvasTearDown", () => app?.previewTearDown());
 Hooks.on("controlToken", (t, controlled) => app?.previewControl(t, controlled));
+
+// The grid box size comes from the actor's prototype token (see tokenScale), so the tool draws again
+// when the actor it shows gets a prototype token change, such as a cleared size lock. The draw refits
+// the box if the size changed.
+Hooks.on("updateActor", (actor, changes) => {
+  if (app?.rendered && changes.prototypeToken && keyOf(app.actor) === keyOf(actor)) app.tool?.redraw?.();
+});
+
+// dnd5e size locks
+/* dnd5e can lock a prototype token's size (flags.dnd5e.lockSize) and scale (flags.dnd5e.lockScale),
+   and tokenScale follows those locks. This window lists the world actors that have one on, so a GM
+   can clear the ones they didn't mean to keep. */
+const LOCK_TEXT = {
+  menuName: "[Menu name]",
+  menuLabel: "[Button label]",
+  menuHint: "[Menu hint]",
+  title: "[Window title]",
+  note: "[Note: placed tokens keep their own locks]",
+  none: "[No actor has a lock]",
+  actor: "[Actor]",
+  size: "[Size]",
+  locks: "[Locks]",
+  lockSize: "[Size lock]",
+  lockScale: "[Scale lock]",
+  selectAll: "[Select all]",
+  clear: "[Clear selected]",
+  confirm: (n) => `[Clear the locks on ${n} actor(s)?]`,
+};
+
+/* World actors whose prototype token has a dnd5e size or scale lock on, by name. */
+function lockedActors() {
+  return game.actors.contents
+    .filter((a) => { const f = a.prototypeToken?.flags?.dnd5e; return f?.lockScale || f?.lockSize; })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+class SizeLockApp extends ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: "ff-size-locks",
+    tag: "div",
+    window: { title: LOCK_TEXT.title, icon: "fa-solid fa-lock" },
+    position: { width: 480, height: "auto" },
+    actions: { clearLocks: SizeLockApp.#onClear },
+  };
+
+  // After asking, turns both locks off on every ticked actor's prototype token in one update, then
+  // lists again. Only those two flags change.
+  static async #onClear() {
+    const ids = [...this.element.querySelectorAll('input[name="pick"]:checked')].map((p) => p.value);
+    if (!ids.length) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window: { title: LOCK_TEXT.title, icon: "fa-solid fa-lock-open" },
+      content: `<p>${escapeHtml(LOCK_TEXT.confirm(ids.length))}</p>`,
+      rejectClose: false,
+    });
+    if (!ok) return;
+    await Actor.implementation.updateDocuments(ids.map((_id) => ({
+      _id, "prototypeToken.flags.dnd5e.lockScale": false, "prototypeToken.flags.dnd5e.lockSize": false,
+    })));
+    this.render();
+  }
+
+  async _renderHTML() {
+    const esc = escapeHtml, actors = lockedActors();
+    const wrap = document.createElement("div");
+    const note = `<p class="hint">${esc(LOCK_TEXT.note)}</p>`;
+    if (!actors.length) {
+      wrap.innerHTML = `<p>${esc(LOCK_TEXT.none)}</p>${note}`;
+      return wrap;
+    }
+    const rows = actors.map((a) => {
+      const f = a.prototypeToken.flags.dnd5e;
+      const size = CONFIG.DND5E?.actorSizes?.[a.system?.traits?.size]?.label;
+      const locks = [f.lockSize && LOCK_TEXT.lockSize, f.lockScale && LOCK_TEXT.lockScale].filter(Boolean).join(", ");
+      return `<tr><td><input type="checkbox" name="pick" value="${a.id}"></td><td>${esc(a.name)}</td>
+        <td>${esc(size ? game.i18n.localize(size) : "")}</td><td>${esc(locks)}</td></tr>`;
+    }).join("");
+    wrap.innerHTML = `
+      <div class="ff-locks-list"><table>
+        <thead><tr><th><input type="checkbox" data-ff="all" aria-label="${esc(LOCK_TEXT.selectAll)}" data-tooltip="${esc(LOCK_TEXT.selectAll)}"></th>
+          <th>${esc(LOCK_TEXT.actor)}</th><th>${esc(LOCK_TEXT.size)}</th><th>${esc(LOCK_TEXT.locks)}</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      ${note}
+      <button type="button" data-action="clearLocks" disabled><i class="fa-solid fa-lock-open"></i> ${esc(LOCK_TEXT.clear)}</button>`;
+    // Select all ticks or unticks every row; the button only works with at least one row ticked.
+    const all = wrap.querySelector('[data-ff="all"]'), picks = [...wrap.querySelectorAll('input[name="pick"]')];
+    const clear = wrap.querySelector('[data-action="clearLocks"]');
+    wrap.addEventListener("change", (event) => {
+      if (event.target === all) for (const p of picks) p.checked = all.checked;
+      const n = picks.filter((p) => p.checked).length;
+      all.checked = n === picks.length;
+      all.indeterminate = n > 0 && n < picks.length;
+      clear.disabled = !n;
+    });
+    return wrap;
+  }
+
+  _replaceHTML(result, content) { content.replaceChildren(result); }
+}
 
 // Entry points
 Hooks.once("ready", async () => {
