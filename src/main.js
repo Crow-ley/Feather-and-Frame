@@ -1280,20 +1280,20 @@ Hooks.on("updateActor", (actor, changes) => {
    and tokenScale follows those locks. This window lists the world actors that have one on, so a GM
    can clear the ones they didn't mean to keep. */
 const LOCK_TEXT = {
-  menuName: "[Menu name]",
-  menuLabel: "[Button label]",
-  menuHint: "[Menu hint]",
-  title: "[Window title]",
-  note: "[Note: placed tokens keep their own locks]",
-  none: "[No actor has a lock]",
-  actor: "[Actor]",
-  size: "[Size]",
-  locks: "[Locks]",
-  lockSize: "[Size lock]",
-  lockScale: "[Scale lock]",
-  selectAll: "[Select all]",
-  clear: "[Clear selected]",
-  confirm: (n) => `[Clear the locks on ${n} actor(s)?]`,
+  menuName: "dnd5e size locks",
+  menuLabel: "Review locks",
+  menuHint: "Lists actors whose prototype token has dnd5e's size or scale lock on. While a lock is on, dnd5e doesn't size or scale that token for its creature size, and the tool's grid box shows it at full size. Nothing is cleared until you pick actors and confirm.",
+  title: "dnd5e size locks",
+  note: "Only the actors' prototype tokens change. Tokens already placed on scenes keep their own locks.",
+  none: "No actor in this world has a size or scale lock.",
+  actor: "Actor",
+  size: "Size",
+  locks: "Locks",
+  lockSize: "Size",
+  lockScale: "Scale",
+  selectAll: "Select all",
+  clear: "Clear selected",
+  confirm: (n) => `Clear the size and scale locks on ${n} ${n === 1 ? "actor" : "actors"}?`,
 };
 
 /* World actors whose prototype token has a dnd5e size or scale lock on, by name. */
