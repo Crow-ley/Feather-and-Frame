@@ -141,8 +141,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-card .row { justify-content: space-between; }
 .lib-card .btn { padding: 4px 8px; font-size: .82rem; }
 .lib-empty { padding: 0 14px 14px; color: var(--muted); font-size: .9rem; margin: 0; }
-.rb-box { width: min(1100px, 100%); max-height: min(90vh, 900px); }
-.rb-body { display: flex; gap: 14px; padding: 14px; min-height: 0; }
+.rb-box { width: min(1100px, 100%); height: min(90vh, 900px); }
+.rb-body { flex: 1; display: flex; gap: 14px; padding: 14px; min-height: 0; }
 /* The preview box runs the full height of the window, with the Create Dynamic Ring button under it. */
 .rb-side { flex: none; width: min(360px, 38vw); display: flex; flex-direction: column; gap: 8px; }
 #ringUpDlg { z-index: 60; } /* opened from Rings & Backgrounds, so it sits above that window */
@@ -157,7 +157,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
 .rb-tint-color input { flex: 1; min-width: 0; height: auto; }
-.rb-lists { flex: 1; min-width: 0; overflow-y: auto; }
+/* Rings and backgrounds each get half the height and scroll on their own. */
+.rb-lists { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .rb-sec h3 { margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
 /* The size slider gets the full width under the title and buttons, so the bar is long enough to be precise. */
@@ -168,8 +169,9 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 /* Sliders with nothing to change are greyed out along with their labels. */
 #rb input:disabled, #rb div:has(> input[type=range]:disabled) > .label { opacity: .45; }
 #rb input[type=color]:disabled { cursor: default; }
-.rb-lists .lib-grid { padding: 10px 0 16px; overflow: visible; }
-@media (max-width: 640px) { .rb-body { flex-direction: column; overflow-y: auto; } .rb-side { width: 100%; max-width: 360px; } .rb-lists { overflow: visible; } }
+.rb-lists .lib-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding: 8px 4px 8px 0;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+@media (max-width: 640px) { .rb-body { flex-direction: column; overflow-y: auto; } .rb-side { width: 100%; max-width: 360px; } .rb-lists { display: block; } .rb-lists .lib-grid { overflow: visible; } }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .col > .pane { flex: 1; }
 .actions { display: flex; gap: 8px; }
