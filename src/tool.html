@@ -158,8 +158,16 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
 .rb-tint-color input { flex: 1; min-width: 0; height: auto; }
 .rb-lists { flex: 1; min-width: 0; overflow-y: auto; }
-.rb-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .rb-sec h3 { margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
+/* The size slider gets the full width under the title and buttons, so the bar is long enough to be precise. */
+.rb-size { order: 1; flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
+.rb-sec h3 { flex: 1; }
+.rb-size .label { white-space: nowrap; }
+.rb-size input { flex: 1; min-width: 0; }
+/* Sliders with nothing to change are greyed out along with their labels. */
+#rb input:disabled, #rb div:has(> input[type=range]:disabled) > .label { opacity: .45; }
+#rb input[type=color]:disabled { cursor: default; }
 .rb-lists .lib-grid { padding: 10px 0 16px; overflow: visible; }
 @media (max-width: 640px) { .rb-body { flex-direction: column; overflow-y: auto; } .rb-side { width: 100%; max-width: 360px; } .rb-lists { overflow: visible; } }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
@@ -560,9 +568,9 @@ header p { flex: 0 1 auto; }
     <div class="rb-body">
       <div class="rb-side">
         <div class="rb-view">
-          <div class="rb-band" id="rbBandRow" hidden>
+          <div class="rb-band" id="rbBandRow">
             <button class="btn" id="rbBand">Add color ring</button>
-            <div class="rb-half" id="rbBandSliders" style="visibility: hidden">
+            <div class="rb-half" id="rbBandSliders">
               <div><label class="label" for="rbBandScale">Ring scale <span id="rbBandScaleVal"></span></label>
                 <input type="range" id="rbBandScale" min="50" max="142" step="0.5"></div>
               <div><label class="label" for="rbBandWidth">Ring thickness <span id="rbBandWidthVal"></span></label>
@@ -570,7 +578,7 @@ header p { flex: 0 1 auto; }
             </div>
           </div>
           <div class="rb-canvas"><canvas id="rbView"></canvas></div>
-          <div class="rb-tint" id="rbTint" hidden>
+          <div class="rb-tint" id="rbTint">
             <div class="rb-half">
               <div><label class="label" for="rbTintStart">Tint start <span id="rbTintStartVal">86%</span></label>
                 <input type="range" id="rbTintStart" min="50" max="142" step="0.5" value="86"></div>
@@ -587,9 +595,17 @@ header p { flex: 0 1 auto; }
         <button class="btn" id="rbCreate" hidden>Create dynamic ring</button>
       </div>
       <div class="rb-lists">
-        <div class="rb-sec"><h3>Saved Rings</h3><label class="btn" for="ringFile">Upload Rings</label></div>
+        <div class="rb-sec"><h3>Saved Rings</h3>
+          <div class="rb-size"><label class="label" for="rbRingScale">Ring scale <span id="rbRingScaleVal">100%</span></label>
+            <input type="range" id="rbRingScale" min="50" max="160" step="1" value="100"></div>
+          <button class="btn" id="rbRingReset">Reset ring</button>
+          <label class="btn" for="ringFile">Upload Rings</label></div>
         <div class="lib-grid" id="rbRings"></div>
-        <div class="rb-sec"><h3>Saved Backgrounds</h3><label class="btn" for="backFile">Upload Backgrounds</label></div>
+        <div class="rb-sec"><h3>Saved Backgrounds</h3>
+          <div class="rb-size"><label class="label" for="rbBackScale">Background scale <span id="rbBackScaleVal">100%</span></label>
+            <input type="range" id="rbBackScale" min="50" max="200" step="1" value="100"></div>
+          <button class="btn" id="rbBackReset">Reset background</button>
+          <label class="btn" for="backFile">Upload Backgrounds</label></div>
         <div class="lib-grid" id="rbBacks"></div>
       </div>
     </div>
@@ -660,7 +676,8 @@ function loadRing(src, custom) {
     ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(ring);
     $("ringReset").hidden = !custom; $("ringSizeRow").hidden = $("tintRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
     $("rbCreate").disabled = !custom; // only a saved ring can be made into a dynamic ring
-    $("rbTint").hidden = $("rbBandRow").hidden = !custom;
+    applyRingSettings(); // greys the menu's ring controls out or back in
+    $("rbRingScale").disabled = $("rbRingReset").disabled = !custom; // Foundry's ring has no size to change
   };
   im.onerror = () => { if (custom) { toast("Couldn't read that ring image.", true); loadRing(defaultRing, false); } };
   im.src = src;
@@ -689,21 +706,24 @@ const RingDB = {
 };
 let ringRec = null, ringUrl = null;
 function applyRingSettings() {
-  $("ringScale").value = prefs.ringScale; $("ringScaleVal").textContent = prefs.ringScale + "%";
+  showSize("ringScale", ["ringScale", "rbRingScale"]);
   $("tintOn").checked = prefs.tintOn; $("tintColor").value = prefs.tintColor; $("tintSliders").hidden = !prefs.tintOn;
   for (const k of ["tintStart", "tintEnd"]) { $(k).value = prefs[k]; $(k + "Val").textContent = prefs[k] + "%"; }
-  // The same settings in the Rings & Backgrounds menu.
+  // The same settings in the Rings & Backgrounds menu. With Foundry's ring picked they're all greyed out,
+  // since only a saved ring can be tinted or given a color ring.
+  const fixed = !ringCustom;
+  for (const id of ["rbBand", "rbNoTint", "rbDynTint", "rbTintColor"]) $(id).disabled = fixed;
   for (const [k, id] of [["tintStart", "rbTintStart"], ["tintEnd", "rbTintEnd"]]) {
-    $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%"; $(id).disabled = !prefs.tintOn;
+    $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%"; $(id).disabled = fixed || !prefs.tintOn;
   }
   $("rbTintColor").value = prefs.tintColor;
   $("rbNoTint").setAttribute("aria-pressed", !prefs.tintOn);
   $("rbDynTint").setAttribute("aria-pressed", prefs.tintOn && prefs.tintColor.toLowerCase() === "#ffffff");
   $("rbBand").textContent = prefs.bandOn ? "Remove color ring" : "Add color ring";
   $("rbBand").title = prefs.bandOn ? "Removes the color ring from the token." : "Adds a color ring for rings in which the original color is to be preserved.";
-  // Hidden without giving up their space, so the preview doesn't move when the color ring is added.
-  $("rbBandSliders").style.visibility = prefs.bandOn ? "" : "hidden";
+  // Greyed out until a color ring is added, so people can see they're there.
   for (const [k, id] of [["bandScale", "rbBandScale"], ["bandWidth", "rbBandWidth"]]) {
+    $(id).disabled = fixed || !prefs.bandOn;
     if (prefs[k] == null) continue;
     $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%";
   }
@@ -847,7 +867,7 @@ async function fitRing(file) {
 async function addRingFile(f) {
   const fit = await fitRing(f);
   const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.[^.]+$/, ""), blob: f,
-    scale: fit?.scale ?? 100, ...(fit && { tint: fit.tint }), added: Date.now() };
+    scale: fit?.scale ?? 100, fit: fit?.scale ?? 100, ...(fit && { tint: fit.tint }), added: Date.now() };
   try { await RingDB.put(rec); } catch (e) { toast("Ring loaded, but this browser can't save it for next time.", true); }
   useRing(rec);
 }
@@ -894,15 +914,16 @@ function makeFrame(im) {
 function setBack(file) {
   if (backUrl) { URL.revokeObjectURL(backUrl); backUrl = null; }
   back = null; $("backClear").hidden = $("backSizeRow").hidden = true; bakeNote();
+  $("rbBackScale").disabled = $("rbBackReset").disabled = true; // nothing to size with No background
   if (!file) { draw(); return; }
   const im = new Image(); backUrl = URL.createObjectURL(file);
-  im.onload = () => { back = im; $("backClear").hidden = $("backSizeRow").hidden = false; bakeNote(); draw(); };
+  im.onload = () => { back = im; $("backClear").hidden = $("backSizeRow").hidden = false; $("rbBackScale").disabled = $("rbBackReset").disabled = false; bakeNote(); draw(); };
   im.onerror = () => { toast("Couldn't read that background image.", true); useBack(null); };
   im.src = backUrl;
 }
 function useBack(rec) {
   backRec = rec || null; prefs.backId = rec?.id ?? null;
-  if (rec) { prefs.backScale = rec.scale ?? 100; $("backScale").value = prefs.backScale; $("backScaleVal").textContent = prefs.backScale + "%"; }
+  if (rec) { prefs.backScale = rec.scale ?? 100; showSize("backScale", ["backScale", "rbBackScale"]); }
   setBack(rec?.blob ?? null); savePrefs(); refreshLibs();
 }
 let backSaveT = 0;
@@ -1632,7 +1653,18 @@ $("zoom").oninput = (e) => {
 };
 $("zoom").onchange = () => { zoomRec = false; persistSoon(); };
 $("showRing").onchange = (e) => { prefs.ring = e.target.checked; savePrefs(); draw(); };
-$("ringScale").oninput = (e) => { prefs.ringScale = +e.target.value; $("ringScaleVal").textContent = prefs.ringScale + "%"; savePrefs(); rememberRingSettings(); draw(); };
+// Ring size and background size have a slider in the main panel and one in the Rings & Backgrounds menu.
+function showSize(key, ids) { for (const id of ids) { $(id).value = prefs[key]; $(id + "Val").textContent = prefs[key] + "%"; } }
+function setRingScale(v) { prefs.ringScale = v; showSize("ringScale", ["ringScale", "rbRingScale"]); savePrefs(); rememberRingSettings(); draw(); }
+function setBackScale(v) { prefs.backScale = v; showSize("backScale", ["backScale", "rbBackScale"]); savePrefs(); rememberBackSettings(); draw(); }
+$("ringScale").oninput = $("rbRingScale").oninput = (e) => setRingScale(+e.target.value);
+// Reset ring goes back to the size the ring was fitted to when it was uploaded. Rings saved before
+// that size was kept are fitted again.
+$("rbRingReset").onclick = async () => {
+  if (!ringRec) return;
+  ringRec.fit ??= (await fitRing(ringRec.blob))?.scale ?? 100;
+  setRingScale(ringRec.fit);
+};
 $("ringCut").onchange = (e) => { prefs.ringCut = e.target.checked; savePrefs(); draw(); };
 // Tint start can't pass tint end; dragging one past the other pushes it along.
 function setTintValue(key, value) {
@@ -1742,7 +1774,8 @@ $("backFile").onchange = (e) => {
   addBackFile(f).then(() => toast("Saved " + f.name.replace(/\.[^.]+$/, "") + " to your backgrounds"));
 };
 $("backClear").onclick = () => useBack(null);
-$("backScale").oninput = (e) => { prefs.backScale = +e.target.value; $("backScaleVal").textContent = prefs.backScale + "%"; savePrefs(); rememberBackSettings(); draw(); };
+$("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.target.value);
+$("rbBackReset").onclick = () => setBackScale(100);
 $("ringLib").onclick = () => openLib("rings");
 $("backLib").onclick = () => openLib("backs");
 $("libClose").onclick = () => { $("lib").hidden = true; };
