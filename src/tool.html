@@ -1261,9 +1261,11 @@ function renderToken(it, size) {
 }
 let raf = 0;
 function draw() { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawNow); }
+// The grid box takes up the same part of the view for any creature, so a Tiny or Small token shows smaller in it.
 function fitView() {
   const W = view.width, H = view.height; if (!W || !H) return;
-  const s = (Math.min(W, H) / 1024) * 0.92;
+  boxK = creatureScale();
+  const s = (Math.min(W, H) / 1024) * 0.92 * boxK;
   cam = { s, x: (W - 1024 * s) / 2, y: (H - 1024 * s) / 2 }; draw();
 }
 function sizeView() {
@@ -1282,8 +1284,10 @@ function drawNow() {
   if (!$("rb").hidden) drawRB();
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
   if (!cur) return;
+  // The actor or the ring can change what size the grid box is, so the view is fitted again when it does.
+  if (creatureScale() !== boxK) return fitView();
   const T = TPL[cur.tpl], S = cam.s;
-  const fitS = (Math.min(view.width, view.height) / 1024) * 0.92;
+  const fitS = (Math.min(view.width, view.height) / 1024) * 0.92 * boxK;
   $("zoomPct").textContent = Math.round((S / fitS) * 100) + "%";
   const toCam = (x) => x.setTransform(S, 0, 0, S, cam.x, cam.y);
   toCam(vctx);
@@ -1422,14 +1426,26 @@ function fuzzySelect(p, op) {
   const mc = document.createElement("canvas"); mc.width = W; mc.height = H; mc.getContext("2d").putImageData(out, 0, 0);
   newSelection(op, (x) => { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(mc, ...rect); });
 }
+/* How much of a grid square the picked actor's token fills on the map: 0.5 for Tiny, 0.8 for Small, 1 for
+   the rest. Large, Huge and Gargantuan creatures get a token of their own size, so they need no scaling. */
+let boxK = 1;
+function creatureScale() { return cur && host?.tokenScale ? host.tokenScale($("actorSel").value, bakedRing()) : 1; }
+/* The grid box at the token's map size. A token that fills only part of its square sits in a bigger
+   box, so the box is drawn larger around the same middle. */
+function gridBox(T) {
+  const [bx, by, bs] = T.box, g = bs / boxK;
+  return [bx + (bs - g) / 2, by + (bs - g) / 2, g];
+}
 /* Grid box overlay. */
 function drawBox(T) {
-  const [bx, by, bs] = T.box;
+  const [bx, by, bs] = gridBox(T);
   const u = DPR() / cam.s;
   vctx.save();
   if (!compare.length && !cmpHover) {
+    // Everything outside the box is dimmed, including the image's edges and a box bigger than the image.
+    const o = Math.min(0, bx), e = Math.max(1024, bx + bs);
     vctx.fillStyle = "rgba(0,0,0,.35)";
-    vctx.beginPath(); vctx.rect(0, 0, 1024, 1024); vctx.rect(bx, by, bs, bs); vctx.fill("evenodd");
+    vctx.beginPath(); vctx.rect(o, o, e - o, e - o); vctx.rect(bx, by, bs, bs); vctx.fill("evenodd");
   }
   vctx.setLineDash([]); vctx.lineWidth = 4 * u; vctx.strokeStyle = "#000"; vctx.strokeRect(bx, by, bs, bs);
   vctx.setLineDash([10 * u, 7 * u]); vctx.lineWidth = 1.5 * u; vctx.strokeStyle = "rgba(235,229,221,.85)"; vctx.strokeRect(bx, by, bs, bs);
@@ -1438,15 +1454,15 @@ function drawBox(T) {
 let lastInfo = "";
 function boxInfo(T) {
   const c = renderToken(cur, 256), d = c.getContext("2d").getImageData(0, 0, 256, 256).data;
-  const [bx, by, bs] = T.box.map((v) => v / 4);
+  const box = gridBox(T), [bx, by, bs] = box.map((v) => v / 4);
   let L = 0, R = 0, U = 0, D = 0;
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
     if (d[(y * 256 + x) * 4 + 3] < 30) continue;
     L = Math.max(L, bx - x); R = Math.max(R, x - (bx + bs)); U = Math.max(U, by - y); D = Math.max(D, y - (by + bs));
   }
   const pct = (v) => Math.round((v / bs) * 100);
-  const parts = [["up", U], ["left", L], ["right", R], ["down", D]].filter(([, v]) => v > 0).map(([k, v]) => `${pct(v)}% ${k}`);
-  const txt = T.box[2] === 1024 ? "Standard tokens always fit the grid box."
+  const parts = [["up", U], ["left", L], ["right", R], ["down", D]].filter(([, v]) => pct(v) > 0).map(([k, v]) => `${pct(v)}% ${k}`);
+  const txt = T.box[2] === 1024 && box[2] === 1024 ? "Standard tokens always fit the grid box."
     : parts.length ? `Spills past the grid box: ${parts.join(", ")}.` : "Fits inside the grid box.";
   if (txt !== lastInfo) { $("boxInfo").textContent = txt; lastInfo = txt; }
 }
@@ -2088,6 +2104,7 @@ function setActor(id) {
   $("actorImg").style.visibility = a ? "visible" : "hidden";
   host.selected(a?.id ?? "");
   foundryRing(a?.id ?? "");
+  if (cur) fitView();
   syncLoadEdits();
   if (mapPrev) setMapPrev(!!a, true);
 }

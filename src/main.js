@@ -440,6 +440,7 @@ class FeatherFrameApp extends ApplicationV2 {
       previewStop: () => this.previewStop(),
       ring: (id) => ringImage(getActor(id)),
       ringOnly: (id) => ringImage(getActor(id), true),
+      tokenScale: (id, baked) => tokenScale(getActor(id), !baked),
       bakeRings: () => game.settings.get(ID, "bakeRings"),
       searchLimit: () => game.settings.get(ID, "searchLimit"),
       ringId: (name) => ringId(name),
@@ -582,6 +583,26 @@ function tokenConfig(tpl, baked) {
   const scale = baked ? (big ? 2 : 1) : (Number(game.settings.get(ID, big ? "bigScale" : "stdScale")) || 1);
   const correction = Number(game.settings.get(ID, big ? "bigCorrection" : "stdCorrection")) || 1;
   return { big, baked, scale, correction };
+}
+
+/* How much of a grid square an actor's token fills on the map, for the tool's grid box. Only
+   creatures smaller than a square count: Tiny fills half (its token is 0.5 wide) and dnd5e draws
+   Small at 80%. Larger creatures get a token of their own size, so they come out as 1.
+   dnd5e takes the token size from the actor's size when its Autosize setting is on (a locked size
+   keeps the token's own). The 80% applies in dnd5e 6 whenever Autosize is on (unless the scale is
+   locked) and in dnd5e 5 only to tokens with a dynamic ring. */
+function tokenScale(actor, ring) {
+  if (!actor) return 1;
+  const proto = actor.prototypeToken;
+  let width = Number(proto?.width) || 1, shrink = 1;
+  if (game.system?.id === "dnd5e" && actor.system?.isCreature) {
+    const sizeData = CONFIG.DND5E?.actorSizes?.[actor.system.traits?.size];
+    const sync = game.settings.settings.has("dnd5e.tokenSizeSync") ? game.settings.get("dnd5e", "tokenSizeSync") : null;
+    if (sync && !proto?.flags?.dnd5e?.lockSize) width = sizeData?.token ?? 1;
+    const small = sizeData?.dynamicTokenScale ?? 1;
+    if (!proto?.flags?.dnd5e?.lockScale && (sync ?? ring)) shrink = small;
+  }
+  return Math.round(Math.min(1, width) * shrink * 100) / 100;
 }
 
 /* PF2e's "Autoscale" token option sets a token's scale back to 1 (0.8 for small creatures) every
