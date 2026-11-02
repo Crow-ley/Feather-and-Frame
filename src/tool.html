@@ -152,10 +152,10 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-tint[hidden], .rb-band[hidden], .rb-half[hidden] { display: none; }
 .rb-half { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rb-half > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; }
-.rb-tint-color { display: flex; gap: 6px; }
+.rb-tint-color { display: flex; flex-wrap: wrap; gap: 6px; }
 .rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
-.rb-tint-color input { flex: 1; min-width: 0; height: auto; }
+.rb-tint-color input { flex: 1; min-width: 60px; height: auto; }
 /* Rings and backgrounds each get half the height and scroll on their own. */
 .rb-lists { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -561,6 +561,7 @@ header p { flex: 0 1 auto; }
             <div class="rb-tint-color">
               <button class="btn" id="rbNoTint" aria-pressed="false">No tint</button>
               <button class="btn" id="rbDynTint" aria-pressed="false">Dynamic Tint</button>
+              <button class="btn" id="rbMaskTint" aria-pressed="false" title="Enable's tint for the color ring only">Color ring only</button>
               <input type="color" id="rbTintColor" value="#ffffff" aria-label="Tint color">
             </div>
           </div>
@@ -624,7 +625,8 @@ const comp = document.createElement("canvas"), cctx = comp.getContext("2d");
 const maskC = document.createElement("canvas"), mctx = maskC.getContext("2d");
 // Ring tint defaults. Start and end are percentages of the ring image's half-width; 86% is a custom ring's inner edge
 // and 142% reaches the image's corners.
-const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff" };
+// tintMask is Color ring only: the tint goes on the visible parts of the color ring instead of the band between start and end.
+const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff", tintMask: false };
 // The color ring: a plain white ring added to a saved ring, which takes the tint while the art keeps its colors.
 // Scale is its outer edge and thickness its width, in the same units as the tint. Scale is set when it's first added.
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
@@ -681,17 +683,20 @@ let ringRec = null, ringUrl = null;
 function applyRingSettings() {
   showSize("ringScale", ["ringScale", "rbRingScale"]);
   $("tintOn").checked = prefs.tintOn; $("tintColor").value = prefs.tintColor; $("tintSliders").hidden = !prefs.tintOn;
-  for (const k of ["tintStart", "tintEnd"]) { $(k).value = prefs[k]; $(k + "Val").textContent = prefs[k] + "%"; }
+  // Tint start and end don't apply while Color ring only is on, since Foundry then tints by the mask.
+  for (const k of ["tintStart", "tintEnd"]) { $(k).value = prefs[k]; $(k + "Val").textContent = prefs[k] + "%"; $(k).disabled = maskTint(); }
   // The same settings in the Rings & Backgrounds menu. With Foundry's ring picked they're all greyed out,
   // since only a saved ring can be tinted or given a color ring.
   const fixed = !ringCustom;
   for (const id of ["rbBand", "rbNoTint", "rbDynTint", "rbTintColor"]) $(id).disabled = fixed;
+  $("rbMaskTint").disabled = fixed || !prefs.bandOn; // needs a color ring to tint
   for (const [k, id] of [["tintStart", "rbTintStart"], ["tintEnd", "rbTintEnd"]]) {
-    $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%"; $(id).disabled = fixed || !prefs.tintOn;
+    $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%"; $(id).disabled = fixed || !prefs.tintOn || maskTint();
   }
   $("rbTintColor").value = prefs.tintColor;
   $("rbNoTint").setAttribute("aria-pressed", !prefs.tintOn);
-  $("rbDynTint").setAttribute("aria-pressed", prefs.tintOn && prefs.tintColor.toLowerCase() === "#ffffff");
+  $("rbDynTint").setAttribute("aria-pressed", prefs.tintOn && !maskTint());
+  $("rbMaskTint").setAttribute("aria-pressed", prefs.tintOn && maskTint());
   $("rbBand").textContent = prefs.bandOn ? "Remove color ring" : "Add color ring";
   $("rbBand").title = prefs.bandOn ? "Removes the color ring from the token." : "Adds a color ring for rings in which the original color is to be preserved.";
   // Greyed out until a color ring is added, so people can see they're there.
@@ -785,7 +790,7 @@ function drawRB() {
     if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
   }
   // Dashed circles at the tint band's edges while the pointer or focus is on the menu's tint controls.
-  if (!tintOn() || !$("rbTint").matches(":hover, :focus-within")) return;
+  if (!tintOn() || maskTint() || !$("rbTint").matches(":hover, :focus-within")) return;
   const half = ringRect(T)[2] / 2, px = 1 / k;
   x.strokeStyle = "#9fd39a"; x.lineWidth = 1.5 * px; x.setLineDash([6 * px, 4 * px]);
   for (const p of [prefs.tintStart, prefs.tintEnd]) { x.beginPath(); x.arc(T.cx, T.cy, (half * p) / 100, 0, Math.PI * 2); x.stroke(); }
@@ -847,12 +852,24 @@ function ringPixels() {
 function withBand(im) {
   if (!prefs.bandOn || prefs.bandScale == null) return im;
   const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d"), cx = W / 2, cy = H / 2, r1 = (prefs.bandScale / 100) * (W / 2), r0 = Math.max(0, r1 - (prefs.bandWidth / 100) * (W / 2));
+  const x = c.getContext("2d"); drawBand(x, W, H); x.drawImage(im, 0, 0);
+  return Object.assign(c, { naturalWidth: W, naturalHeight: H, complete: true });
+}
+function drawBand(x, W, H) {
+  const cx = W / 2, cy = H / 2, r1 = (prefs.bandScale / 100) * (W / 2), r0 = Math.max(0, r1 - (prefs.bandWidth / 100) * (W / 2));
   const g = x.createRadialGradient(cx, cy, r0, cx, cy, r1);
   g.addColorStop(0, "#9a9a9a"); g.addColorStop(0.5, "#ffffff"); g.addColorStop(1, "#9a9a9a");
   x.beginPath(); x.arc(cx, cy, r1, 0, Math.PI * 2); x.arc(cx, cy, r0, 0, Math.PI * 2, true); x.fillStyle = g; x.fill();
-  x.drawImage(im, 0, 0);
-  return Object.assign(c, { naturalWidth: W, naturalHeight: H, complete: true });
+}
+// Color ring only needs a color ring to tint.
+function maskTint() { return prefs.tintMask && prefs.bandOn && prefs.bandScale != null; }
+/* Where the color ring shows: the color ring with the ring art cut out of it. With Color ring only, Foundry
+   tints exactly these pixels (the spritesheet's mask frame) instead of everything between Tint start and end. */
+function bandMask() {
+  const W = ringArt.naturalWidth, H = ringArt.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"); drawBand(x, W, H);
+  x.globalCompositeOperation = "destination-out"; x.drawImage(ringArt, 0, 0);
+  return c;
 }
 // Rebuilds the ring after the color ring is added, removed or changed.
 function bandChanged() {
@@ -916,16 +933,26 @@ function ringRect(T) {
 }
 
 /* A custom ring as Foundry's ring shader colors it: inside the tint band, each pixel becomes the
-   tint color scaled by the pixel's red channel. Rebuilt only when the ring or the tint changes. */
+   tint color scaled by the pixel's red channel. With Color ring only, the mask's pixels are colored the
+   same way (scaled by the mask's red channel) and laid over the ring by the mask's opacity.
+   Rebuilt only when the ring or the tint changes. */
 let tintPix = null;
 const tintOn = () => prefs.tintOn && ringCustom;
 function tintedRing() {
-  const key = [objId(ring), prefs.tintStart, prefs.tintEnd, prefs.tintColor].join("|");
+  const key = [objId(ring), prefs.tintStart, prefs.tintEnd, prefs.tintColor, maskTint()].join("|");
   if (tintPix?.key === key) return tintPix;
   const { d, W, H } = ringPixels(), out = new ImageData(new Uint8ClampedArray(d), W, H), o = out.data;
   const r0 = (prefs.tintStart / 100) * (W / 2), r1 = (prefs.tintEnd / 100) * (W / 2), n = parseInt(prefs.tintColor.slice(1), 16);
   const tc = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  for (let y = 0; y < H; y++) for (let px = 0; px < W; px++) {
+  if (maskTint()) {
+    const m = bandMask().getContext("2d").getImageData(0, 0, W, H).data;
+    for (let i = 0; i < o.length; i += 4) {
+      const a = m[i + 3] / 255, red = m[i] / 255;
+      if (!a) continue;
+      for (let ch = 0; ch < 3; ch++) o[i + ch] = o[i + ch] * (1 - a) + tc[ch] * red * a;
+      o[i + 3] = Math.max(o[i + 3], m[i + 3]);
+    }
+  } else for (let y = 0; y < H; y++) for (let px = 0; px < W; px++) {
     const dist = Math.hypot(px + 0.5 - W / 2, y + 0.5 - H / 2);
     if (dist < r0 || dist >= r1) continue;
     const i = (y * W + px) * 4, red = o[i] / 255;
@@ -937,7 +964,7 @@ function tintedRing() {
 const shownRing = () => (tintOn() ? tintedRing() : { ring, frame: ringFrame });
 /* Dashed circles at the tint band's edges, shown while the pointer or focus is on the tint controls. */
 function drawTintBand(T) {
-  if (!tintOn() || !$("tintRow").matches(":hover, :focus-within")) return;
+  if (!tintOn() || maskTint() || !$("tintRow").matches(":hover, :focus-within")) return;
   const half = ringRect(T)[2] / 2, px = DPR() / cam.s;
   vctx.save(); vctx.strokeStyle = "#9fd39a"; vctx.lineWidth = 1.5 * px; vctx.setLineDash([6 * px, 4 * px]);
   for (const p of [prefs.tintStart, prefs.tintEnd]) { vctx.beginPath(); vctx.arc(T.cx, T.cy, (half * p) / 100, 0, Math.PI * 2); vctx.stroke(); }
@@ -1650,13 +1677,15 @@ function setTint(e) {
   setTintValue(id, id === "tintOn" ? e.target.checked : id === "tintColor" ? e.target.value : +e.target.value);
 }
 for (const id of ["tintOn", "tintStart", "tintEnd", "tintColor"]) $(id).addEventListener("input", setTint);
-// The tint controls in the Rings & Backgrounds menu. No tint keeps the art's own colors; Dynamic Tint
-// is white, which leaves the band grey so Foundry's ring color shows as it is. Picking a color turns the tint on.
+// The tint controls in the Rings & Backgrounds menu. The three buttons pick where the tint goes, one at a time:
+// nowhere (No tint, the art keeps its own colors), the band between Tint start and Tint end (Dynamic Tint), or the
+// visible color ring (Color ring only). The color bar sets the color on its own; picking one turns the tint on.
 $("rbTintStart").oninput = (e) => setTintValue("tintStart", +e.target.value);
 $("rbTintEnd").oninput = (e) => setTintValue("tintEnd", +e.target.value);
 $("rbTintColor").oninput = (e) => { prefs.tintOn = true; setTintValue("tintColor", e.target.value); };
 $("rbNoTint").onclick = () => setTintValue("tintOn", false);
-$("rbDynTint").onclick = () => { prefs.tintColor = "#ffffff"; setTintValue("tintOn", true); };
+$("rbDynTint").onclick = () => { prefs.tintMask = false; setTintValue("tintOn", true); };
+$("rbMaskTint").onclick = () => { prefs.tintMask = true; setTintValue("tintOn", true); };
 for (const ev of ["pointerenter", "pointerleave", "focusin", "focusout"]) $("rbTint").addEventListener(ev, () => draw());
 // Adding the color ring places it just under the ring's inner edge and moves Tint start in to cover it.
 // The tint is turned on, since an untinted color ring stays white.
@@ -1934,8 +1963,23 @@ const SHEET_HI = { w: 4096, h: 3072, frames: [
   { size: 512, x: 2048, y: 2048, grid: 1 },
   { size: 256, x: 3072, y: 2048, grid: 0.5 },
 ] };
+/* With Color ring only, each size also gets a mask frame (name ending in -msk) to the right of its ring
+   frame. Foundry then tints the mask's pixels instead of the band. Three frames per row make the sheet
+   half again as wide: 3072 x 1536 (about 19 MB), or 6144 x 3072 (about 75 MB) in high resolution. */
+const SHEET_MASK = { w: 3072, h: 1536, frames: [
+  { size: 1024, x: 0, y: 0, grid: 2 },
+  { size: 512, x: 0, y: 1024, grid: 1 },
+  { size: 256, x: 1536, y: 1024, grid: 0.5 },
+] };
+const SHEET_HI_MASK = { w: 6144, h: 3072, frames: [
+  { size: 2048, x: 0, y: 0, grid: 3 },
+  { size: 1024, x: 0, y: 2048, grid: 2 },
+  { size: 512, x: 3072, y: 2048, grid: 1 },
+  { size: 256, x: 4608, y: 2048, grid: 0.5 },
+] };
 async function buildRingSheet(id, hiRes = false) {
-  const T = TPL.standard, [rx, ry, rw, rh] = ringRect(T), layout = hiRes ? SHEET_HI : SHEET;
+  const mask = maskTint() ? bandMask() : null;
+  const T = TPL.standard, [rx, ry, rw, rh] = ringRect(T), layout = mask ? (hiRes ? SHEET_HI_MASK : SHEET_MASK) : hiRes ? SHEET_HI : SHEET;
   const img = document.createElement("canvas"); img.width = layout.w; img.height = layout.h;
   const x = img.getContext("2d"); x.imageSmoothingQuality = "high";
   const frame = (fx, fy, s, extra) => ({ frame: { x: fx, y: fy, w: s, h: s }, rotated: false, trimmed: false,
@@ -1943,10 +1987,12 @@ async function buildRingSheet(id, hiRes = false) {
   const frames = {};
   for (const { size: s, x: fx, y: fy, grid } of layout.frames) {
     const k = s / 1024, name = `${id}-${s}`;
+    const layer = (col, im) => { x.save(); x.beginPath(); x.rect(fx + col * s, fy, s, s); x.clip(); x.drawImage(im, fx + col * s + rx * k, fy + ry * k, rw * k, rh * k); x.restore(); };
     x.save(); x.beginPath(); x.rect(fx, fy, s, s); x.clip(); x.setTransform(k, 0, 0, k, fx, fy); drawBack(x, T); x.restore();
-    x.save(); x.beginPath(); x.rect(fx + s, fy, s, s); x.clip(); x.drawImage(ring, fx + s + rx * k, fy + ry * k, rw * k, rh * k); x.restore();
+    layer(1, ring);
     frames[`${name}-bkg`] = frame(fx, fy, s);
     frames[name] = frame(fx + s, fy, s, { gridTarget: grid });
+    if (mask) { layer(2, mask); frames[`${name}-msk`] = frame(fx + 2 * s, fy, s); }
   }
   // Foundry measures the band from the center, with 1 at the frame's edge (512 px on the canvas).
   const half = rw / 2 / 512, r = (p) => Math.round((p / 100) * half * 1e4) / 1e4;
