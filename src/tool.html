@@ -557,7 +557,7 @@ header p { flex: 0 1 auto; }
             <div class="rb-tint-color">
               <button class="btn" id="rbNoTint" aria-pressed="false">No tint</button>
               <button class="btn" id="rbDynTint" aria-pressed="false">Dynamic Tint</button>
-              <button class="btn" id="rbMaskTint" aria-pressed="false" title="Enable's tint for the color ring only">Color ring only</button>
+              <button class="btn" id="rbMaskTint" aria-pressed="false" title="Enables tint for the color ring only">Color ring only</button>
               <input type="color" id="rbTintColor" value="#ffffff" aria-label="Tint color">
             </div>
           </div>
@@ -782,7 +782,7 @@ async function fillLib(grid, kind) {
       const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In use" : "Use"; btn.onclick = pic.onclick;
       const del = document.createElement("button"); del.className = "btn"; del.textContent = "Remove";
       del.onclick = async () => {
-        if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm remove"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "Remove"; }, 3000); return; }
+        if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm removal"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "Remove"; }, 3000); return; }
         await RingDB.del(rec.id, kind).catch(() => {}); URL.revokeObjectURL(url);
         if (inUse?.id === rec.id) use(null); else renderRB();
         toast("Removed " + rec.name);
@@ -1773,7 +1773,7 @@ $("ringUpCancel").onclick = () => {
 $("ringUpGo").onclick = async () => {
   const name = $("ringUpName").value.trim(), go = $("ringUpGo"), st = $("ringUpStatus");
   if (ringUpDone) {
-    go.disabled = $("ringUpCancel").disabled = true; st.textContent = "Reloading...";
+    go.disabled = $("ringUpCancel").disabled = true; st.textContent = "Reloading";
     try { await persistNow(); await host.applyRing(ringUpDone); }
     catch (err) { st.textContent = "Couldn't apply: " + (err?.message || err); st.className = "hint info send-status err"; go.disabled = $("ringUpCancel").disabled = false; }
     return;
@@ -1837,19 +1837,19 @@ function renderDR() {
     pic.onclick = () => { drPicked = r.id; renderDR(); };
     const nm = document.createElement("div"); nm.textContent = r.label; nm.style.fontSize = ".9rem";
     const tags = document.createElement("div"); tags.className = "hint info";
-    tags.textContent = [r.world && "World ring", r.mine && "Created here", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
+    tags.textContent = [r.world && "World ring", r.mine && "Custom", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
     const row = document.createElement("div"); row.className = "row";
     const use = document.createElement("button"); use.className = "btn";
     if (r.world) { use.textContent = "World ring"; use.disabled = true; }
-    else twoClick(use, "Make world ring", "Confirm and reload", async () => {
-      use.disabled = true; use.textContent = "Reloading...";
+    else twoClick(use, "Set as Active", "Confirm and reload", async () => {
+      use.disabled = true; use.textContent = "Reloading";
       try { await persistNow(); await host.applyRing(r.id); }
       catch (err) { toast("Couldn't change the ring: " + (err?.message || err), true); renderDR(); }
     });
     row.append(use);
     if (r.mine) {
       const del = document.createElement("button"); del.className = "btn";
-      twoClick(del, "Remove", "Confirm remove", async () => {
+      twoClick(del, "Remove", "Confirm removal", async () => {
         try {
           await host.removeRing(r.id); drRemoved.add(r.id);
           toast(r.world ? `Removed ${r.label}. The world's ring is back to Foundry's Steel ring after a reload.` : `Removed ${r.label}. It leaves Foundry's list after a reload.`);
