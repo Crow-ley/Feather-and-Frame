@@ -40,6 +40,7 @@ header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; positio
 .help-link img { width: 36px; height: 36px; border-radius: 50%; flex: none; }
 .help-link span { display: flex; flex-direction: column; min-width: 0; }
 .help-link small { color: var(--muted); font-size: .78rem; }
+.help-pop .help-ver { margin: 10px 0 0; font-size: .75rem; text-align: right; }
 h1 { font: 400 1.6rem/1 var(--display); letter-spacing: .02em; margin: 0; color: var(--brass); text-wrap: balance; }
 header p { margin: 0; color: var(--muted); font-size: .9rem; flex: 1 1 260px; min-width: 0; }
 .work { display: grid; grid-template-columns: 230px minmax(0, 1fr) 290px; gap: 12px; min-height: 0; }
@@ -476,6 +477,7 @@ header p { flex: 0 1 auto; }
     <img src="assets/discord-user.webp" alt="">
     <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
   </button>
+  <p class="help-ver">Version __FF_VERSION__</p>
 </div>
 <div class="lib" id="sendDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sendTitle">
   <div class="lib-box send-box">
