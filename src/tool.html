@@ -420,6 +420,10 @@ header p { flex: 0 1 auto; }
         <p class="hint">Preview only. A custom ring and its background are always saved into the token; otherwise Foundry adds its own ring.</p>
         <button class="btn" id="rbOpen">Rings &amp; Backgrounds</button>
         <p class="hint">Manage rings &amp; backgrounds. Create dynamic rings and upload to foundry.</p>
+        <div class="group" id="drRow" hidden style="gap:6px">
+          <button class="btn" id="drOpen">Dynamic Rings</button>
+          <p class="hint">See every ring in Foundry's list on this token and pick the world's ring.</p>
+        </div>
         <div class="group" id="backGroup" hidden style="gap:6px">
           <div class="group" id="backSizeRow" hidden style="gap:6px">
             <label class="label" for="backScale">Background size <span id="backScaleVal">100%</span></label>
@@ -433,7 +437,6 @@ header p { flex: 0 1 auto; }
         </div>
         <label class="check" id="ringCutRow"><input type="checkbox" id="ringCut" checked> Inner Ring Overhang</label>
         <p class="hint" id="ringCutHint">Parts of the ring that reach inward sit over the image, except where Restore or an overhang region keeps it.</p>
-        <button class="btn" id="upRings" hidden>Remove Dynamic Rings...</button>
         <label class="check"><input type="checkbox" id="showGhost" checked> Show Cropped Image</label>
         <p class="hint">Faintly shows the parts of the image that get cut off.</p>
         <label class="check"><input type="checkbox" id="showBox" checked> Show Grid Box</label>
@@ -518,17 +521,6 @@ header p { flex: 0 1 auto; }
     </div>
   </div>
 </div>
-<div class="lib" id="upList" hidden role="dialog" aria-modal="true" aria-labelledby="upListTitle">
-  <div class="lib-box send-box">
-    <div class="lib-head"><h2 id="upListTitle">Remove Dynamic Rings</h2></div>
-    <div class="send-body">
-      <p class="hint">Rings are shared by every world on this server. Removing one takes it off Foundry's Dynamic Token Rings list in every world after their next reload; a world using it goes back to Foundry's Steel ring. Its .json and .webp files stay in the ring spritesheet folder, so delete them there if you don't need them. Uploading under the same name adds it back.</p>
-      <div class="group" id="upListRows" style="gap:8px"></div>
-      <p class="hint info" id="upListEmpty">No rings uploaded yet.</p>
-    </div>
-    <div class="send-foot"><button class="btn" id="upListClose">Close</button></div>
-  </div>
-</div>
 <div class="lib" id="rb" hidden role="dialog" aria-modal="true" aria-labelledby="rbTitle">
   <div class="lib-box rb-box">
     <div class="lib-head">
@@ -578,6 +570,27 @@ header p { flex: 0 1 auto; }
           <button class="btn" id="rbBackReset">Reset background</button>
           <label class="btn" for="backFile">Upload Backgrounds</label><input id="backFile" type="file" accept="image/*" hidden></div>
         <div class="lib-grid" id="rbBacks"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="lib" id="dr" hidden role="dialog" aria-modal="true" aria-labelledby="drTitle">
+  <div class="lib-box rb-box">
+    <div class="lib-head">
+      <h2 id="drTitle">Dynamic Rings</h2>
+      <button class="btn" id="drClose">Close</button>
+    </div>
+    <div class="rb-body">
+      <div class="rb-side">
+        <div class="rb-view">
+          <div class="rb-canvas"><canvas id="drView"></canvas></div>
+          <p class="hint info" id="drPicked"></p>
+        </div>
+      </div>
+      <div class="rb-lists">
+        <div class="rb-sec"><h3>Dynamic Rings</h3></div>
+        <p class="hint">The rings in Foundry's Dynamic Token Rings setting. Making one the world's ring reloads Foundry. Only rings created here can be removed. They're shared by every world on this server, so removing one takes it off every world's list after their next reload, and a world using it goes back to Foundry's Steel ring. Its .json and .webp files stay in the ring spritesheet folder.</p>
+        <div class="lib-grid" id="drRings"></div>
       </div>
     </div>
   </div>
@@ -871,6 +884,19 @@ function bandChanged() {
   if (ringCustom && ringArt) { ring = withBand(ringArt); ringPix = null; ringFrame = makeFrame(ring); }
   applyRingSettings(); savePrefs(); rememberRingSettings(); draw();
 }
+/* The solid parts of a Foundry ring, used for Inner Ring Overhang. Some rings carry a soft shadow that fades in
+   toward the center (Foundry's Steel ring reaches about 64% opacity inside the image circle). On the map the art
+   covers it, so it must not be drawn over the art or cut out of it. Pixels at 170 alpha or less are dropped, from
+   230 they're kept, and in between they fade, so solid edges stay smooth. */
+function solidParts(im) {
+  const W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, W, H), p = d.data;
+  for (let i = 3; i < p.length; i += 4) p[i] = p[i] <= 170 ? 0 : p[i] >= 230 ? p[i] : Math.round((p[i] * (p[i] - 170)) / 60);
+  x.putImageData(d, 0, 0);
+  return c;
+}
 /* Frame-only copy of a ring with an opaque center, used for Inner Ring Overhang. */
 function makeFrame(im) {
   const { d, W, H } = ringPixels();
@@ -960,10 +986,11 @@ const shownRing = () => (tintOn() ? tintedRing() : { ring, frame: ringFrame });
 
 const innerOverhang = () => prefs.ringCut;
 /* Draws the ring over the image, except where the image is kept by overhang regions or Restore.
-   With cut set, that same shape is cut out of the image instead (see composeToken). */
+   With cut set, that same shape is cut out of the image instead (see composeToken). rect places the
+   ring; it's the tool's ring unless given (the Dynamic Rings preview places Foundry's rings itself). */
 const overC = document.createElement("canvas"), octx = overC.getContext("2d");
 const prioC = document.createElement("canvas"), pctx = prioC.getContext("2d");
-function drawRingOver(x, it, img, circleOnly, cut = false) {
+function drawRingOver(x, it, img, circleOnly, cut = false, rect = ringRect(TPL[it.tpl])) {
   const T = TPL[it.tpl], tf = x.getTransform(), W = x.canvas.width, H = x.canvas.height;
   for (const c of [overC, prioC]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   octx.setTransform(1, 0, 0, 1, 0, 0); octx.globalCompositeOperation = "source-over"; octx.clearRect(0, 0, W, H);
@@ -972,7 +999,7 @@ function drawRingOver(x, it, img, circleOnly, cut = false) {
   // The ring layer reaches 2 px past the image circle. The art's own edge there is softened, and an
   // exact match would leave a thin line of art showing through where the two soft edges meet.
   if (circleOnly) { octx.beginPath(); octx.arc(T.cx, T.cy, T.r + 2, 0, Math.PI * 2); octx.clip(); }
-  octx.drawImage(img, ...ringRect(T));
+  octx.drawImage(img, ...rect);
   octx.restore();
   pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.globalCompositeOperation = "source-over"; pctx.clearRect(0, 0, W, H);
   pctx.setTransform(tf); drawMaskShapes(pctx, it, true);
@@ -1296,6 +1323,7 @@ function zoomAt(f, sx, sy) {
 }
 function drawNow() {
   if (!$("rb").hidden) drawRB();
+  if (!$("dr").hidden) drawDR();
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
   if (!cur) return;
   // The actor or the ring can change what size the grid box is, so the view is fitted again when it does.
@@ -1697,29 +1725,6 @@ $("rbBand").onclick = () => {
 };
 $("rbBandScale").oninput = (e) => { prefs.bandScale = +e.target.value; bandChanged(); };
 $("rbBandWidth").oninput = (e) => { prefs.bandWidth = +e.target.value; bandChanged(); };
-// Remove Dynamic Rings (GMs inside Foundry): lists uploaded rings and takes them off Foundry's list.
-function renderUpList() {
-  const rows = $("upListRows"), list = host.uploadedRings(); rows.replaceChildren();
-  $("upListEmpty").hidden = list.length > 0;
-  for (const r of list) {
-    const row = document.createElement("div"); row.className = "row"; row.style.justifyContent = "space-between";
-    const info = document.createElement("div"), nm = document.createElement("div"), file = document.createElement("div");
-    nm.textContent = r.label + (r.world ? " (world's ring)" : ""); file.className = "hint"; file.textContent = r.file;
-    info.append(nm, file);
-    const del = document.createElement("button"); del.className = "btn mini"; del.textContent = "Remove";
-    del.onclick = async () => {
-      if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm remove"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "Remove"; }, 3000); return; }
-      try {
-        await host.removeRing(r.id);
-        toast(r.world ? `Removed ${r.label}. The world's ring is back to Foundry's Steel ring after a reload.` : `Removed ${r.label}. It leaves Foundry's list after a reload.`);
-      } catch (err) { toast("Couldn't remove: " + (err?.message || err), true); }
-      renderUpList();
-    };
-    row.append(info, del); rows.append(row);
-  }
-}
-$("upRings").onclick = () => { renderUpList(); $("upList").hidden = false; };
-$("upListClose").onclick = () => ($("upList").hidden = true);
 
 // Create Dynamic Ring (GMs inside Foundry). A name that matches an uploaded ring asks before replacing it.
 // After uploading, the dialog offers Apply & Reload (make it the world's ring now) or Save to Options.
@@ -1777,6 +1782,123 @@ $("rbOpen").onclick = () => { $("rb").hidden = false; renderRB(); };
 $("rbClose").onclick = () => { $("rb").hidden = true; };
 $("rb").addEventListener("click", (e) => { if (e.target === $("rb")) $("rb").hidden = true; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && $("ringUpDlg").hidden) { $("rb").hidden = true; e.stopImmediatePropagation(); } }, true);
+
+// Dynamic Rings (GMs inside Foundry): every ring in Foundry's list, as cards. Clicking a card shows that ring in the
+// preview. Any ring can be made the world's ring, and rings created here can be removed.
+let drPicked = null;          // the ring shown in the preview
+const drRemoved = new Set();  // removed rings stay in Foundry's list until a reload, so they're hidden here
+// A button that needs a second click within 3 seconds, like the other Remove buttons.
+function twoClick(btn, label, confirm, fn) {
+  btn.textContent = label;
+  btn.onclick = () => {
+    if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = confirm; setTimeout(() => { btn.dataset.armed = ""; btn.textContent = label; }, 3000); return; }
+    fn();
+  };
+}
+function renderDR() {
+  if ($("dr").hidden) return;
+  const list = host.dynamicRings().filter((r) => !drRemoved.has(r.id)), grid = $("drRings");
+  if (!list.some((r) => r.id === drPicked)) drPicked = list.find((r) => r.world)?.id ?? list[0]?.id ?? null;
+  grid.replaceChildren();
+  for (const r of list) {
+    const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", r.id === drPicked);
+    const pic = document.createElement("button"); pic.className = "pic"; pic.dataset.ring = r.id;
+    pic.title = "Show in the preview"; pic.setAttribute("aria-label", "Show " + r.label);
+    pic.onclick = () => { drPicked = r.id; renderDR(); };
+    const nm = document.createElement("div"); nm.textContent = r.label; nm.style.fontSize = ".9rem";
+    const tags = document.createElement("div"); tags.className = "hint info";
+    tags.textContent = [r.world && "World ring", r.mine && "Created here", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
+    const row = document.createElement("div"); row.className = "row";
+    const use = document.createElement("button"); use.className = "btn";
+    if (r.world) { use.textContent = "World ring"; use.disabled = true; }
+    else twoClick(use, "Make world ring", "Confirm and reload", async () => {
+      use.disabled = true; use.textContent = "Reloading...";
+      try { await persistNow(); await host.applyRing(r.id); }
+      catch (err) { toast("Couldn't change the ring: " + (err?.message || err), true); renderDR(); }
+    });
+    row.append(use);
+    if (r.mine) {
+      const del = document.createElement("button"); del.className = "btn";
+      twoClick(del, "Remove", "Confirm remove", async () => {
+        try {
+          await host.removeRing(r.id); drRemoved.add(r.id);
+          toast(r.world ? `Removed ${r.label}. The world's ring is back to Foundry's Steel ring after a reload.` : `Removed ${r.label}. It leaves Foundry's list after a reload.`);
+        } catch (err) { toast("Couldn't remove: " + (err?.message || err), true); }
+        renderDR();
+      });
+      row.append(del);
+    }
+    c.append(pic, nm, tags, row); grid.append(c);
+  }
+  $("drPicked").textContent = list.find((r) => r.id === drPicked)?.label ?? "";
+  drawDR(); drCardPics();
+}
+// The menu's pictures. Foundry draws a ring's background, then the ring, then the token art, and the tool puts
+// the ring's inner parts back over the art (Inner Ring Overhang), so the preview does the same. Each ring is
+// colored for the picked actor. Card pictures are small, drawn one at a time and kept for the session; the
+// big preview keeps only the ring it shows.
+const drPics = new Map();        // "ring id|actor" -> the card picture being drawn or drawn
+let drBig = null, drWant = null; // the preview's loaded ring { key, imgs }, and the one being loaded
+const drActor = () => $("actorSel").value;
+const imgFrom = async (src) => { const im = new Image(); im.src = src; await loaded(im); return im; };
+async function drCardPics() {
+  const run = (drCardPics.run = (drCardPics.run || 0) + 1);
+  for (const pic of $("drRings").querySelectorAll(".pic")) {
+    const key = pic.dataset.ring + "|" + drActor();
+    if (!drPics.has(key)) drPics.set(key, host.ringImageFor(pic.dataset.ring, drActor(), 256).catch(() => null));
+    const p = await drPics.get(key);
+    if (run !== drCardPics.run || $("dr").hidden) return; // the list was drawn again or closed
+    if (p) pic.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
+  }
+}
+function drawDR() {
+  const c = $("drView"), size = Math.min(1024, Math.round(c.clientWidth * DPR()));
+  if (!size || !drPicked) return;
+  const key = [drPicked, drActor(), size].join("|");
+  if (drBig?.key !== key && drWant !== key) {
+    drWant = key;
+    host.ringImageFor(drPicked, drActor(), size).then(async (p) => {
+      const imgs = p && { back: await imgFrom(p.back), ring: await imgFrom(p.ring) };
+      if (imgs) imgs.frame = solidParts(imgs.ring);
+      if (drWant !== key) return;
+      drWant = null; drBig = { key, imgs }; drawDR();
+    }).catch(() => { if (drWant === key) { drWant = null; drBig = { key, imgs: null }; } });
+  }
+  // While another ring loads, the one before stays in view.
+  if (c.width !== size) c.width = c.height = size;
+  const x = c.getContext("2d"), im = drBig?.imgs;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
+  if (!im) return;
+  // Foundry's rings fill the token's frame: the whole image for Standard, the middle half for Oversized.
+  // The view is zoomed to what's drawn (z is canvas pixels per frame pixel), so an Oversized ring isn't tiny.
+  const T = TPL[cur?.tpl ?? "standard"], s = 1024 * T.ring, rect = [T.cx - s / 2, T.cy - s / 2, s, s];
+  const [bx, by, side] = drBox(rect), z = size / side, at = (k) => x.setTransform(k, 0, 0, k, -bx * z, -by * z);
+  x.imageSmoothingQuality = "high"; at(z);
+  x.drawImage(im.back, ...rect); x.drawImage(im.ring, ...rect);
+  if (cur) {
+    at(1); x.drawImage(renderToken(cur, Math.round(1024 * z)), 0, 0);
+    at(z);
+    if (innerOverhang()) drawRingOver(x, cur, im.frame, true, false, rect);
+  }
+}
+/* The square of the token's 1024 px frame worth showing: the ring and whatever is drawn of the token art,
+   with a little room around them. The art is checked at 128 px, which is plenty to find its edges. */
+function drBox(rect) {
+  let [x0, y0, x1, y1] = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
+  if (cur) {
+    const n = 128, k = 1024 / n, d = renderToken(cur, n).getContext("2d").getImageData(0, 0, n, n).data;
+    for (let y = 0; y < n; y++) for (let px = 0; px < n; px++) {
+      if (d[(y * n + px) * 4 + 3] < 8) continue;
+      x0 = Math.min(x0, px * k); y0 = Math.min(y0, y * k); x1 = Math.max(x1, (px + 1) * k); y1 = Math.max(y1, (y + 1) * k);
+    }
+  }
+  const side = Math.min(1024, Math.max(x1 - x0, y1 - y0) * 1.08);
+  return [(x0 + x1) / 2 - side / 2, (y0 + y1) / 2 - side / 2, side];
+}
+$("drOpen").onclick = () => { $("dr").hidden = false; renderDR(); };
+$("drClose").onclick = () => { $("dr").hidden = true; };
+$("dr").addEventListener("click", (e) => { if (e.target === $("dr")) $("dr").hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden) { $("dr").hidden = true; e.stopImmediatePropagation(); } }, true);
 $("showGhost").onchange = (e) => { prefs.ghost = e.target.checked; savePrefs(); draw(); };
 $("size").onchange = (e) => { if (!cur) return; cur.size = e.target.value; markEdited(cur); };
 $("showBox").onchange = (e) => { prefs.box = e.target.checked; savePrefs(); draw(); };
@@ -2243,14 +2365,14 @@ async function foundryRing(id) {
   let im = null;
   if (only) { im = new Image(); im.src = only; try { await loaded(im); } catch (e) { im = null; } }
   if (n !== ringAsk) return;
-  defaultRing = url; defaultRingOnly = im;
+  defaultRing = url; defaultRingOnly = im && solidParts(im);
   if (!ringRec) loadRing(url, false);
   renderRB();
 }
 function attachHost(h, actorId) {
   host = h;
   $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
-  $("rbCreate").hidden = !host.uploadRing; $("upRings").hidden = !host.uploadedRings; bakeNote();
+  $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; bakeNote();
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
   setActor(actorId || "");
@@ -2471,7 +2593,7 @@ async function rebuildToken(text, ringSrc, cut) {
   host ??= { bakeRings: () => false };   // composeToken only cuts inside Foundry, which this is
   if (bgRingSrc !== ringSrc) {
     const im = new Image(); im.src = ringSrc; await loaded(im);
-    ring = im; ringCustom = false; ringBase = 1024; ringPix = null; ringFrame = makeFrame(im); bgRingSrc = ringSrc;
+    ring = im; ringCustom = false; ringBase = 1024; ringPix = null; ringFrame = solidParts(im); bgRingSrc = ringSrc;
   }
   prefs.ringScale = 100; prefs.ringCut = !!cut; back = null;
   return encode(await importEdit(text));

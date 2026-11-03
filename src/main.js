@@ -211,8 +211,9 @@ const imageLoaded = (img) => (img.complete && img.naturalWidth ? Promise.resolve
   img.addEventListener("load", () => res(), { once: true });
   img.addEventListener("error", () => rej(new Error(`couldn't load ${img.src}`)), { once: true });
 }));
+// Loaded sheets are kept for later draws, except with keep false (the Dynamic Rings menu's other rings).
 const ringSheets = new Map();
-function loadRingSheet(path) {
+function loadRingSheet(path, keep = true) {
   if (!path) return Promise.resolve(null);
   if (ringSheets.has(path)) return ringSheets.get(path);
   const load = (async () => {
@@ -225,6 +226,7 @@ function loadRingSheet(path) {
     await imageLoaded(img);
     return { img, frames: json.frames, config: json.config ?? {} };
   })();
+  if (!keep) return load;
   ringSheets.set(path, load);
   load.catch(() => ringSheets.delete(path));
   return load;
@@ -266,14 +268,16 @@ function ringColour(own, frameColour, sheetColour) {
   return [1, 1, 1];
 }
 
-// Foundry's ring as a 1024 px PNG, coloured the way the actor's token would be. This follows
-// Foundry's ring shader: the background is tinted with an overlay blend, and inside the colour
-// band (or under the "-msk" mask frame, when a sheet has one) the ring colour is multiplied by
-// the art's red channel.
-// With ringOnly, the background is left out: the tool needs the ring on its own to know which of its
-// parts reach in over the art, since a background fills the whole inside.
-async function ringImage(actor, ringOnly = false) {
-  const sheet = await loadRingSheet(ringSheetPath());
+// Foundry's ring as a PNG (1024 px unless a size is given), coloured the way the actor's token would
+// be. This follows Foundry's ring shader: the background is tinted with an overlay blend, and inside
+// the colour band (or under the "-msk" mask frame, when a sheet has one) the ring colour is multiplied
+// by the art's red channel.
+// part picks what is drawn: "all", "ring" (no background: the tool needs the ring on its own to know
+// which of its parts reach in over the art, since a background fills the whole inside) or "back" (the
+// background only, for previews that put the token art between the two).
+// The world's ring is used unless an already loaded sheet is passed.
+async function ringImage(actor, part = "all", { sheet, size = 1024 } = {}) {
+  sheet ??= await loadRingSheet(ringSheetPath());
   if (!sheet) return null;
   // Like Foundry, use the ring frame made for this token's grid size (a sheet can draw small and
   // large rings differently). "-bkg" and "-msk" frames are not rings. Ties go to the larger frame.
@@ -283,7 +287,7 @@ async function ringImage(actor, ringOnly = false) {
   if (!rings.length) return null;
   const [name, ring] = rings[0];
   const bkg = sheet.frames[`${name}-bkg`] ?? null, msk = sheet.frames[`${name}-msk`] ?? null;
-  const size = 1024, half = size / 2;
+  const half = size / 2;
   const { img, config } = sheet;
   const colours = actor?.prototypeToken?.ring?.colors ?? {};
   const rc = ringColour(colours.ring, ring.ringColor, config.defaultRingColor);
@@ -292,9 +296,9 @@ async function ringImage(actor, ringOnly = false) {
   const band = msk ? { startRadius: 0, endRadius: 0 } : (ring.colorBand ?? config.defaultColorBand ?? { startRadius: 0.59, endRadius: 0.7225 });
 
   const out = new ImageData(size, size), o = out.data;
-  const R = framePixels(img, ring, size).data;
-  const B = bkg && !ringOnly ? framePixels(img, bkg, size).data : null;
-  const M = msk ? framePixels(img, msk, size).data : null;
+  const R = part !== "back" ? framePixels(img, ring, size).data : null;
+  const B = bkg && part !== "ring" ? framePixels(img, bkg, size).data : null;
+  const M = msk && part !== "back" ? framePixels(img, msk, size).data : null;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const i = (y * size + x) * 4;
     // Background, overlay-blended with its tint (premultiplied while compositing)
@@ -306,7 +310,7 @@ async function ringImage(actor, ringOnly = false) {
       r = col[0] * a; g = col[1] * a; b = col[2] * a;
     }
     // Ring
-    const ra = R[i + 3] / 255;
+    const ra = R ? R[i + 3] / 255 : 0;
     if (ra) {
       const dist = Math.hypot(x + 0.5 - half, y + 0.5 - half) / half;
       let col = [R[i] / 255, R[i + 1] / 255, R[i + 2] / 255];
@@ -324,6 +328,23 @@ async function ringImage(actor, ringOnly = false) {
   c.width = c.height = size;
   c.getContext("2d").putImageData(out, 0, 0);
   return c.toDataURL("image/png");
+}
+
+/* Any ring in Foundry's list, for the Dynamic Rings menu: its background and its ring as two images,
+   since the token art goes between them. Its sheet isn't kept (only the world's ring stays loaded), and
+   rings are drawn one at a time, so the menu never holds more than one extra sheet. */
+let ringDraws = Promise.resolve();
+function ringImageFor(id, actor, size) {
+  const path = CONFIG.Token.ring.getConfig(id)?.spritesheet ?? validRings(game.settings.get(ID, "rings")).find((r) => r.id === id)?.spritesheet;
+  if (!path) return Promise.resolve(null);
+  size = Math.round(Math.min(1024, Math.max(64, Number(size) || 256)));
+  const draw = ringDraws.then(async () => {
+    const sheet = await loadRingSheet(path, path === ringSheetPath());
+    if (!sheet) return null;
+    return { back: await ringImage(actor, "back", { sheet, size }), ring: await ringImage(actor, "ring", { sheet, size }) };
+  });
+  ringDraws = draw.catch(() => {});
+  return draw;
 }
 
 // Tool page
@@ -459,7 +480,7 @@ class FeatherFrameApp extends ApplicationV2 {
       previewUpdate: (src, opts) => this.previewUpdate(src, opts),
       previewStop: () => this.previewStop(),
       ring: (id) => ringImage(getActor(id)),
-      ringOnly: (id) => ringImage(getActor(id), true),
+      ringOnly: (id) => ringImage(getActor(id), "ring"),
       tokenScale: (id, baked) => tokenScale(getActor(id), !baked),
       bakeRings: () => game.settings.get(ID, "bakeRings"),
       searchLimit: () => game.settings.get(ID, "searchLimit"),
@@ -470,8 +491,7 @@ class FeatherFrameApp extends ApplicationV2 {
       hiResRings: () => game.settings.get(ID, "hiResRings"),
       applyRing: game.user.isGM ? (id) => applyRing(id) : null,
       dynamicRings: game.user.isGM ? () => dynamicRings() : null,
-      uploadedRings: game.user.isGM ? () => game.settings.get(ID, "rings").filter((r) => r?.id).map((r) => ({ id: r.id, label: r.label,
-        file: String(r.spritesheet).replace(/\?.*$/, ""), world: r.id === game.settings.get("core", "dynamicTokenRing") })) : null,
+      ringImageFor: game.user.isGM ? (id, actorId, size) => ringImageFor(id, getActor(actorId), size) : null,
       removeRing: (id) => removeRing(id),
     };
   }
@@ -1197,7 +1217,7 @@ async function backgroundTool() {
    so a wildcard set stays whole. */
 async function recutActor(actor, tool, sheet) {
   const note = actor.getFlag(ID, "ring"), set = actor.getFlag(ID, "wildcard"), adopt = note.world !== game.world.id;
-  const ringSrc = await ringImage(actor, true);   // the holes only depend on the ring's own shape
+  const ringSrc = await ringImage(actor, "ring");   // the holes only depend on the ring's own shape
   if (!ringSrc) throw new Error("the world's ring couldn't be read");
   const folder = set ? (adopt ? `${actorFolder(actor)}/set-${Date.now().toString(36)}` : stripV(set.folder)) : actorFolder(actor);
   const done = new Map();   // old token path -> new token path
