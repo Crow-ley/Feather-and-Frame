@@ -742,11 +742,14 @@ function rememberRingSettings() {
 // What each kind of saved item is called in the cards' messages.
 const LIB = { rings: { what: "ring" }, backs: { what: "background" } };
 /* Fills a grid with the cards for one kind (rings or backgrounds): Foundry's ring or No background first,
-   then the saved ones. */
+   then the saved ones. Each card's picture is an object URL; the ones from the last fill are freed first,
+   so they don't pile up in memory while the tool stays open. */
+const libUrls = { rings: [], backs: [] };
 async function fillLib(grid, kind) {
   const L = LIB[kind], inUse = kind === "rings" ? ringRec : backRec, use = kind === "rings" ? useRing : useBack;
   let recs = [];
   try { recs = await RingDB.all(kind); } catch (e) { toast(`This browser can't store ${L.what}s, so they won't be saved between sessions.`, true); }
+  for (const u of libUrls[kind].splice(0)) URL.revokeObjectURL(u);
   grid.replaceChildren();
   const card = (name, url, current, rec) => {
     const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", current);
@@ -776,7 +779,10 @@ async function fillLib(grid, kind) {
   };
   if (kind === "rings") card(host ? "Foundry ring" : "Default ring", defaultRing, !ringRec, null);
   else card("No background", null, !backRec, null);
-  for (const r of recs) card(r.name, URL.createObjectURL(r.blob), inUse?.id === r.id, r);
+  for (const r of recs) {
+    const url = URL.createObjectURL(r.blob); libUrls[kind].push(url);
+    card(r.name, url, inUse?.id === r.id, r);
+  }
 }
 // Rings & Backgrounds: both lists in one window, with a preview of the picked ring and background.
 async function renderRB() {
@@ -791,14 +797,16 @@ function drawRB() {
   const c = $("rbView"), size = Math.round(c.clientWidth * DPR());
   if (!size || !ring.naturalWidth) return;
   if (c.width !== size) c.width = c.height = size;
-  const x = c.getContext("2d"), k = size / 1024, T = TPL[cur?.tpl ?? "standard"], shown = shownRing();
+  const x = c.getContext("2d"), T = TPL[cur?.tpl ?? "standard"], shown = shownRing();
+  // Zoomed to the ring and the token art (k is canvas pixels per frame pixel), so an Oversized ring isn't tiny.
+  const [bx, by, side] = fitBox(ringRect(T)), k = size / side, at = (s) => x.setTransform(s, 0, 0, s, -bx * k, -by * k);
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
-  x.imageSmoothingQuality = "high"; x.setTransform(k, 0, 0, k, 0, 0);
+  x.imageSmoothingQuality = "high"; at(k);
   drawBack(x, T, true);
   x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
   if (cur) {
-    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(renderToken(cur, size), 0, 0);
-    x.setTransform(k, 0, 0, k, 0, 0);
+    at(1); x.drawImage(renderToken(cur, Math.round(1024 * k)), 0, 0);
+    at(k);
     if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
   }
   // Dashed circles at the tint band's edges while the pointer or focus is on the menu's tint controls.
@@ -1879,7 +1887,7 @@ function drawDR() {
   // Foundry's rings fill the token's frame: the whole image for Standard, the middle half for Oversized.
   // The view is zoomed to what's drawn (z is canvas pixels per frame pixel), so an Oversized ring isn't tiny.
   const T = TPL[cur?.tpl ?? "standard"], s = 1024 * T.ring, rect = [T.cx - s / 2, T.cy - s / 2, s, s];
-  const [bx, by, side] = drBox(rect), z = size / side, at = (k) => x.setTransform(k, 0, 0, k, -bx * z, -by * z);
+  const [bx, by, side] = fitBox(rect), z = size / side, at = (k) => x.setTransform(k, 0, 0, k, -bx * z, -by * z);
   x.imageSmoothingQuality = "high"; at(z);
   x.drawImage(im.back, ...rect); x.drawImage(im.ring, ...rect);
   if (cur) {
@@ -1888,9 +1896,9 @@ function drawDR() {
     if (innerOverhang()) drawRingOver(x, cur, im.frame, true, false, rect);
   }
 }
-/* The square of the token's 1024 px frame worth showing: the ring and whatever is drawn of the token art,
-   with a little room around them. The art is checked at 128 px, which is plenty to find its edges. */
-function drBox(rect) {
+/* The square of the token's 1024 px frame worth showing in the menu previews: the ring and whatever is drawn
+   of the token art, with a little room around them. The art is checked at 128 px, which is plenty to find its edges. */
+function fitBox(rect) {
   let [x0, y0, x1, y1] = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
   if (cur) {
     const n = 128, k = 1024 / n, d = renderToken(cur, n).getContext("2d").getImageData(0, 0, n, n).data;
