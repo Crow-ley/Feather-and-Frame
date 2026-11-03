@@ -78,21 +78,32 @@ function inTokenFolder(f) {
   return /^[\w\-. ()'/]+$/.test(rest) && !rest.split("/").some((p) => !p || p === "." || p === "..");
 }
 
+// Folders already found or made this session. A send uploads several files into the same folder, so
+// after the first one the server isn't asked about it again. A failed upload forgets its folder, so the
+// next try looks again in case the folder was removed outside Foundry.
+const knownFolders = new Set();
 async function ensureFolder(source, folder) {
+  const key = `${source}:${folder}`;
+  if (knownFolders.has(key)) return;
   const fp = FP();
+  // The whole path first: one call when it's already there. Otherwise each part is checked and made in turn.
+  try { await fp.browse(source, folder); knownFolders.add(key); return; } catch (e) { /* some part is missing */ }
   let path = "";
   for (const part of folder.split("/").filter(Boolean)) {
     path = path ? `${path}/${part}` : part;
     try { await fp.browse(source, path); }
     catch (e) { try { await fp.createDirectory(source, path, {}); } catch (err) { /* already exists */ } }
   }
+  knownFolders.add(key);
 }
 async function upload(file, folder) {
   const source = fileSource(), fp = FP();
   folder = cleanFolder(folder);
   await ensureFolder(source, folder);
-  const res = await fp.upload(source, folder, file, {}, { notify: false });
-  if (res === false || res?.status === "error") throw new Error(res?.message || "the upload was refused");
+  let res;
+  try { res = await fp.upload(source, folder, file, {}, { notify: false }); }
+  catch (e) { knownFolders.delete(`${source}:${folder}`); throw e; }
+  if (res === false || res?.status === "error") { knownFolders.delete(`${source}:${folder}`); throw new Error(res?.message || "the upload was refused"); }
   let path = res?.path ?? `${folder}/${file.name}`;
   // Version tag so cached textures aren't reused and repeat sends still count as a change. It also gets
   // the new file past the Forge's CDN after an overwrite (tested on the Forge, 2026-10-28).
@@ -224,7 +235,7 @@ function loadRingSheet(path, keep = true) {
     img.crossOrigin = "anonymous";
     img.src = routeOf(path.replace(/[^/]*$/, "") + json.meta.image);
     await imageLoaded(img);
-    return { img, frames: json.frames, config: json.config ?? {} };
+    return { path, img, frames: json.frames, config: json.config ?? {} };
   })();
   if (!keep) return load;
   ringSheets.set(path, load);
@@ -277,6 +288,11 @@ function ringColour(own, frameColour, sheetColour) {
 // background only, for previews that put the token art between the two).
 // The world's ring is used unless an already loaded sheet is passed. With ownColors false the actor's own
 // ring and background colors are left out, so the ring shows its default colors.
+// Finished drawings are kept by everything that went into them (sheet, frame, part, size and the two
+// colours), so picking the same actor again, or updating many actors with the same colours, draws once.
+// A 1024 px drawing is a string of about a megabyte, so only the last few are kept.
+const ringImages = new Map();
+const RING_IMAGES_KEPT = 8;
 async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = true } = {}) {
   sheet ??= await loadRingSheet(ringSheetPath());
   if (!sheet) return null;
@@ -293,42 +309,58 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
   const colours = (ownColors && actor?.prototypeToken?.ring?.colors) || {};
   const rc = ringColour(colours.ring, ring.ringColor, config.defaultRingColor);
   const bc = ringColour(colours.background, ring.backgroundColor, config.defaultBackgroundColor);
-  const tinted = bc.some((v) => v !== 1);
+  const key = [sheet.path, name, part, size, rc.join(), bc.join()].join("|");
+  const kept = ringImages.get(key);
+  if (kept) { ringImages.delete(key); ringImages.set(key, kept); return kept; }   // back to the end: newest last
+  const [rr, rg, rb] = rc, [br, bg, bb] = bc;
+  const tinted = br !== 1 || bg !== 1 || bb !== 1;
   const band = msk ? { startRadius: 0, endRadius: 0 } : (ring.colorBand ?? config.defaultColorBand ?? { startRadius: 0.59, endRadius: 0.7225 });
+  const band0 = band.startRadius, band1 = band.endRadius;
 
   const out = new ImageData(size, size), o = out.data;
   const R = part !== "back" ? framePixels(img, ring, size).data : null;
   const B = bkg && part !== "ring" ? framePixels(img, bkg, size).data : null;
   const M = msk && part !== "back" ? framePixels(img, msk, size).data : null;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const i = (y * size + x) * 4;
-    // Background, overlay-blended with its tint (premultiplied while compositing)
-    let r = 0, g = 0, b = 0, a = 0;
-    if (B && B[i + 3]) {
-      a = B[i + 3] / 255;
-      let col = [B[i] / 255, B[i + 1] / 255, B[i + 2] / 255];
-      if (tinted) col = col.map((v, k) => (v < 0.5 ? 2 * v * bc[k] : 1 - 2 * (1 - v) * (1 - bc[k])));
-      r = col[0] * a; g = col[1] * a; b = col[2] * a;
+  // Plain numbers all the way through: a million pixels is too many to make arrays for.
+  for (let y = 0; y < size; y++) {
+    const dy = y + 0.5 - half;
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      // Background, overlay-blended with its tint (premultiplied while compositing)
+      let r = 0, g = 0, b = 0, a = 0;
+      if (B && B[i + 3]) {
+        a = B[i + 3] / 255;
+        let cr = B[i] / 255, cg = B[i + 1] / 255, cb = B[i + 2] / 255;
+        if (tinted) {
+          cr = cr < 0.5 ? 2 * cr * br : 1 - 2 * (1 - cr) * (1 - br);
+          cg = cg < 0.5 ? 2 * cg * bg : 1 - 2 * (1 - cg) * (1 - bg);
+          cb = cb < 0.5 ? 2 * cb * bb : 1 - 2 * (1 - cb) * (1 - bb);
+        }
+        r = cr * a; g = cg * a; b = cb * a;
+      }
+      // Ring: inside the colour band the ring colour is scaled by the art's red channel
+      const ra = R ? R[i + 3] / 255 : 0;
+      if (ra) {
+        const dx = x + 0.5 - half, dist = Math.sqrt(dx * dx + dy * dy) / half;
+        let cr = R[i] / 255, cg = R[i + 1] / 255, cb = R[i + 2] / 255;
+        if (dist >= band0 && dist < band1) { const red = cr; cr = rr * red; cg = rg * red; cb = rb * red; }
+        r = cr * ra + r * (1 - ra); g = cg * ra + g * (1 - ra); b = cb * ra + b * (1 - ra); a = ra + a * (1 - ra);
+      }
+      // Mask: ring colour times the mask's red channel, laid over the top
+      if (M && M[i + 3]) {
+        const ma = M[i + 3] / 255, k = M[i] / 255;
+        r = rr * k * ma + r * (1 - ma); g = rg * k * ma + g * (1 - ma); b = rb * k * ma + b * (1 - ma); a = ma + a * (1 - ma);
+      }
+      if (a > 0) { o[i] = (r / a) * 255; o[i + 1] = (g / a) * 255; o[i + 2] = (b / a) * 255; o[i + 3] = a * 255; }
     }
-    // Ring
-    const ra = R ? R[i + 3] / 255 : 0;
-    if (ra) {
-      const dist = Math.hypot(x + 0.5 - half, y + 0.5 - half) / half;
-      let col = [R[i] / 255, R[i + 1] / 255, R[i + 2] / 255];
-      if (dist >= band.startRadius && dist < band.endRadius) col = rc.map((v) => v * col[0]);
-      r = col[0] * ra + r * (1 - ra); g = col[1] * ra + g * (1 - ra); b = col[2] * ra + b * (1 - ra); a = ra + a * (1 - ra);
-    }
-    // Mask: ring colour times the mask's red channel, laid over the top
-    if (M && M[i + 3]) {
-      const ma = M[i + 3] / 255, k = M[i] / 255;
-      r = rc[0] * k * ma + r * (1 - ma); g = rc[1] * k * ma + g * (1 - ma); b = rc[2] * k * ma + b * (1 - ma); a = ma + a * (1 - ma);
-    }
-    if (a > 0) { o[i] = (r / a) * 255; o[i + 1] = (g / a) * 255; o[i + 2] = (b / a) * 255; o[i + 3] = a * 255; }
   }
   const c = document.createElement("canvas");
   c.width = c.height = size;
   c.getContext("2d").putImageData(out, 0, 0);
-  return c.toDataURL("image/png");
+  const url = c.toDataURL("image/png");
+  ringImages.set(key, url);
+  if (ringImages.size > RING_IMAGES_KEPT) ringImages.delete(ringImages.keys().next().value);   // the oldest
+  return url;
 }
 
 /* Any ring in Foundry's list, for the Dynamic Rings menu: its background and its ring as two images,
