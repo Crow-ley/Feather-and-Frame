@@ -168,7 +168,9 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 /* Sliders with nothing to change are greyed out along with their labels. */
 #rb input:disabled, #rb div:has(> input[type=range]:disabled) > .label { opacity: .45; }
 #rb input[type=color]:disabled { cursor: default; }
-.rb-lists .lib-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding: 8px 4px 8px 0;
+/* Room for the scrollbar is always kept, so a list that starts or stops scrolling after an upload or a
+   remove keeps its width and its number of columns. */
+.rb-lists .lib-grid { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; align-content: start; padding: 8px 4px 8px 0;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 @media (max-width: 640px) { .rb-body { flex-direction: column; overflow-y: auto; } .rb-side { width: 100%; max-width: 360px; } .rb-lists { display: block; } .rb-lists .lib-grid { overflow: visible; } }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
@@ -225,6 +227,14 @@ header p { flex: 0 1 auto; }
 .side .label { display: block; }
 .side .check, .side .row, .group-head, .list-head, .list-opts, .quad-wrap { justify-content: center; }
 .group-head { gap: 14px; flex-wrap: wrap; }
+/* Section collapse buttons: the button sits in the heading's top right corner, and a collapsed
+   section keeps only its heading row. The heading gets room on both sides so it stays centered. */
+.side > .group[data-sec] { position: relative; }
+.side > .group[data-sec] > :first-child { padding-inline: 22px; }
+.side > .group.collapsed > :not(:first-child):not(.sec-btn) { display: none !important; }
+.sec-btn { position: absolute; top: -2px; right: 0; border: 0; background: none; padding: 2px 4px; line-height: 1; cursor: pointer; color: var(--muted); font-size: .9rem; transition: transform .15s; }
+.sec-btn:hover { color: var(--fg); }
+.collapsed > .sec-btn { transform: rotate(-90deg); }
 .quad-wrap { flex-wrap: wrap; }
 .quad-wrap .hint { flex: 1 1 140px; }
 .lib-card, .lib-card input { text-align: center; }
@@ -318,7 +328,7 @@ header p { flex: 0 1 auto; }
       <button class="btn primary" id="sendActor" hidden>Send to Actor</button>
     </div>
     <aside class="pane side" aria-label="Token settings">
-      <div class="group">
+      <div class="group" data-sec="template">
         <div class="group-head">
           <span class="label">Template</span>
           <label class="check small"><input type="checkbox" id="showHints" checked> Instruction Text</label>
@@ -331,7 +341,7 @@ header p { flex: 0 1 auto; }
         <p class="hint"><strong>Oversized</strong>: overhang exceeds the grid square.</p>
       </div>
 
-      <div class="group">
+      <div class="group" data-sec="overhang">
         <span class="label">Overhang Regions</span>
         <div class="quad-wrap">
           <div class="quad" id="quad">
@@ -344,7 +354,7 @@ header p { flex: 0 1 auto; }
         </div>
       </div>
 
-      <div class="group">
+      <div class="group" data-sec="tool">
         <span class="label">Tool</span>
         <div class="seg" id="mode">
           <button data-v="move" aria-pressed="true">Move</button>
@@ -385,13 +395,13 @@ header p { flex: 0 1 auto; }
         <p class="hint"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>[</kbd> <kbd>]</kbd> size the brush.</p>
       </div>
 
-      <div class="group">
+      <div class="group" data-sec="scale">
         <label class="label" for="zoom">Image Scale</label>
         <input type="range" id="zoom" min="-3" max="3" step="0.005" value="0">
         <p class="hint">Makes the image bigger or smaller inside the ring.</p>
       </div>
 
-      <div class="group">
+      <div class="group" data-sec="background">
         <span class="label">Background</span>
         <div class="row">
           <button class="btn" id="bgQuick">Remove Background</button>
@@ -404,7 +414,7 @@ header p { flex: 0 1 auto; }
         <p class="hint info" id="bgStatus"></p>
       </div>
 
-      <div class="group">
+      <div class="group" data-sec="ring">
         <span class="label">Ring and Preview</span>
         <label class="check"><input type="checkbox" id="showRing" checked> Show Ring</label>
         <p class="hint">Preview only. A custom ring and its background are always saved into the token; otherwise Foundry adds its own ring.</p>
@@ -423,19 +433,6 @@ header p { flex: 0 1 auto; }
         </div>
         <label class="check" id="ringCutRow"><input type="checkbox" id="ringCut" checked> Inner Ring Overhang</label>
         <p class="hint" id="ringCutHint">Parts of the ring that reach inward sit over the image, except where Restore or an overhang region keeps it.</p>
-        <div class="group" id="tintRow" hidden style="gap:6px">
-          <label class="check"><input type="checkbox" id="tintOn" checked> Ring Tint</label>
-          <p class="hint">The part of the ring Foundry recolors for ring colors, damage flashes and pulses. Hover here to see where it starts and ends.</p>
-          <div class="group" id="tintSliders" style="gap:6px">
-            <label class="label" for="tintStart">Tint start <span id="tintStartVal">86%</span></label>
-            <input type="range" id="tintStart" min="40" max="142" step="0.5" value="86">
-            <label class="label" for="tintEnd">Tint end <span id="tintEndVal">100%</span></label>
-            <input type="range" id="tintEnd" min="40" max="142" step="0.5" value="100">
-            <label class="label" for="tintColor">Tint color</label>
-            <input type="color" id="tintColor" value="#ffffff">
-            <p class="hint">Tokens without a ring color of their own use this one. Foundry keeps only the red channel's brightness inside the tint.</p>
-          </div>
-        </div>
         <button class="btn" id="upRings" hidden>Remove Dynamic Rings...</button>
         <label class="check"><input type="checkbox" id="showGhost" checked> Show Cropped Image</label>
         <p class="hint">Faintly shows the parts of the image that get cut off.</p>
@@ -444,7 +441,7 @@ header p { flex: 0 1 auto; }
         <p class="hint info" id="boxInfo"></p>
       </div>
 
-      <div class="group">
+      <div class="group" data-sec="save">
         <label class="label" for="outName">File name</label>
         <input type="text" id="outName" spellcheck="false">
         <div class="group" style="gap:6px">
@@ -649,7 +646,7 @@ function loadRing(src, custom) {
     // Foundry's ring comes with its background filled in, so its inner parts are taken from the ring
     // drawn on its own (defaultRingOnly) rather than cut out of the filled image.
     ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(ring);
-    $("ringSizeRow").hidden = $("tintRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
+    $("ringSizeRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
     $("rbCreate").disabled = !custom; // only a saved ring can be made into a dynamic ring
     applyRingSettings(); // greys the menu's ring controls out or back in
     $("rbRingScale").disabled = $("rbRingReset").disabled = !custom; // Foundry's ring has no size to change
@@ -682,11 +679,9 @@ const RingDB = {
 let ringRec = null, ringUrl = null;
 function applyRingSettings() {
   showSize("ringScale", ["ringScale", "rbRingScale"]);
-  $("tintOn").checked = prefs.tintOn; $("tintColor").value = prefs.tintColor; $("tintSliders").hidden = !prefs.tintOn;
-  // Tint start and end don't apply while Color ring only is on, since Foundry then tints by the mask.
-  for (const k of ["tintStart", "tintEnd"]) { $(k).value = prefs[k]; $(k + "Val").textContent = prefs[k] + "%"; $(k).disabled = maskTint(); }
-  // The same settings in the Rings & Backgrounds menu. With Foundry's ring picked they're all greyed out,
-  // since only a saved ring can be tinted or given a color ring.
+  // The tint and color ring controls in the Rings & Backgrounds menu. With Foundry's ring picked they're all
+  // greyed out, since only a saved ring can be tinted or given a color ring. Tint start and end don't apply
+  // while Color ring only is on, since the tint then follows the color ring.
   const fixed = !ringCustom;
   for (const id of ["rbBand", "rbNoTint", "rbDynTint", "rbTintColor"]) $(id).disabled = fixed;
   $("rbMaskTint").disabled = fixed || !prefs.bandOn; // needs a color ring to tint
@@ -962,14 +957,6 @@ function tintedRing() {
   return (tintPix = { key, ring: c, frame: makeFrame(c) });
 }
 const shownRing = () => (tintOn() ? tintedRing() : { ring, frame: ringFrame });
-/* Dashed circles at the tint band's edges, shown while the pointer or focus is on the tint controls. */
-function drawTintBand(T) {
-  if (!tintOn() || maskTint() || !$("tintRow").matches(":hover, :focus-within")) return;
-  const half = ringRect(T)[2] / 2, px = DPR() / cam.s;
-  vctx.save(); vctx.strokeStyle = "#9fd39a"; vctx.lineWidth = 1.5 * px; vctx.setLineDash([6 * px, 4 * px]);
-  for (const p of [prefs.tintStart, prefs.tintEnd]) { vctx.beginPath(); vctx.arc(T.cx, T.cy, (half * p) / 100, 0, Math.PI * 2); vctx.stroke(); }
-  vctx.restore();
-}
 
 const innerOverhang = () => prefs.ringCut;
 /* Draws the ring over the image, except where the image is kept by overhang regions or Restore.
@@ -1337,7 +1324,6 @@ function drawNow() {
   if (ringOn && innerOverhang()) drawRingOver(vctx, cur, shown.frame || shown.ring, true);
   if (!prefs.ring) { vctx.strokeStyle = "rgba(201,164,106,.7)"; vctx.lineWidth = 2 / S * DPR(); vctx.beginPath(); vctx.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); vctx.stroke(); }
   if (prefs.box) drawBox(T);
-  if (ringOn) drawTintBand(T);
   drawCompareUi(T);
   drawSel();
   if (pointer && (mode === "restore" || mode === "erase") && !spaceDown) {
@@ -1567,6 +1553,23 @@ const applyHints = () => {
 };
 $("showHints").onchange = (e) => { prefs.hints = e.target.checked; savePrefs(); applyHints(); };
 applyHints();
+// Each named section in the side panel gets a button that collapses it to its heading and opens it again.
+// The names of collapsed sections are kept in prefs.collapsed, so they stay collapsed next time.
+const sections = [...document.querySelectorAll(".side > .group[data-sec]")];
+for (const g of sections) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "sec-btn"; b.textContent = "▾";
+  const sync = () => {
+    const shut = g.classList.contains("collapsed");
+    b.setAttribute("aria-expanded", !shut); b.title = shut ? "Expand section" : "Collapse section"; b.setAttribute("aria-label", b.title);
+  };
+  b.onclick = () => {
+    g.classList.toggle("collapsed"); sync();
+    prefs.collapsed = sections.filter((s) => s.classList.contains("collapsed")).map((s) => s.dataset.sec); savePrefs();
+  };
+  g.classList.toggle("collapsed", Array.isArray(prefs.collapsed) && prefs.collapsed.includes(g.dataset.sec));
+  sync(); g.append(b);
+}
 const setListHidden = (h) => { document.querySelector(".work").classList.toggle("list-hidden", h); prefs.listHidden = h; savePrefs(); if (!view.hidden) requestAnimationFrame(() => { sizeView(); draw(); }); };
 $("listHide").onclick = () => setListHidden(true);
 $("listShow").onclick = () => setListHidden(false);
@@ -1672,11 +1675,6 @@ function setTintValue(key, value) {
   if ((key === "tintStart" || key === "tintEnd") && prefs.tintStart > prefs.tintEnd) prefs[key === "tintStart" ? "tintEnd" : "tintStart"] = value;
   applyRingSettings(); savePrefs(); rememberRingSettings(); draw();
 }
-function setTint(e) {
-  const id = e.target.id;
-  setTintValue(id, id === "tintOn" ? e.target.checked : id === "tintColor" ? e.target.value : +e.target.value);
-}
-for (const id of ["tintOn", "tintStart", "tintEnd", "tintColor"]) $(id).addEventListener("input", setTint);
 // The tint controls in the Rings & Backgrounds menu. The three buttons pick where the tint goes, one at a time:
 // nowhere (No tint, the art keeps its own colors), the band between Tint start and Tint end (Dynamic Tint), or the
 // visible color ring (Color ring only). The color bar sets the color on its own; picking one turns the tint on.
@@ -1699,7 +1697,6 @@ $("rbBand").onclick = () => {
 };
 $("rbBandScale").oninput = (e) => { prefs.bandScale = +e.target.value; bandChanged(); };
 $("rbBandWidth").oninput = (e) => { prefs.bandWidth = +e.target.value; bandChanged(); };
-for (const ev of ["pointerenter", "pointerleave", "focusin", "focusout"]) $("tintRow").addEventListener(ev, () => draw());
 // Remove Dynamic Rings (GMs inside Foundry): lists uploaded rings and takes them off Foundry's list.
 function renderUpList() {
   const rows = $("upListRows"), list = host.uploadedRings(); rows.replaceChildren();
@@ -1921,13 +1918,15 @@ function composeToken(it, size, withRing) {
   if (withRing && ring.naturalWidth) {
     const out = document.createElement("canvas"); out.width = out.height = size;
     const x = out.getContext("2d"), k = size / 1024, [rx, ry, rw, rh] = ringRect(TPL[it.tpl]);
+    // The ring as the preview shows it, so a baked token keeps the tint (Foundry can't tint a baked ring).
+    const shown = shownRing();
     x.imageSmoothingQuality = "high";
     const ringLayer = (img) => x.drawImage(img, rx * k, ry * k, rw * k, rh * k);
     x.setTransform(k, 0, 0, k, 0, 0); drawBack(x, TPL[it.tpl]); x.setTransform(1, 0, 0, 1, 0, 0);
-    ringLayer(ring);
+    ringLayer(shown.ring);
     x.drawImage(c, 0, 0);
     x.setTransform(k, 0, 0, k, 0, 0);
-    if (innerOverhang()) drawRingOver(x, it, ringFrame || ring, true);
+    if (innerOverhang()) drawRingOver(x, it, shown.frame || shown.ring, true);
     x.setTransform(1, 0, 0, 1, 0, 0);
     c = out;
   } else if (!withRing && host && ring.naturalWidth && innerOverhang()) {
