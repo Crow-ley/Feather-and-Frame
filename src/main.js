@@ -124,6 +124,24 @@ async function removeRing(id) {
   if (game.settings.get(ID, "applyRing") === id) await game.settings.set(ID, "applyRing", "");
   if (game.settings.get("core", "dynamicTokenRing") === id) await game.settings.set("core", "dynamicTokenRing", "coreSteel");
 }
+/* Every ring in Foundry's Dynamic Token Rings list (core rings, other modules' rings and the ones uploaded
+   from the tool), named the way Foundry names them. Uploaded rings are "mine" and can be removed. A ring
+   uploaded since the page loaded isn't in Foundry's list yet, so it is added from the shared list with
+   waiting set. */
+function dynamicRings() {
+  const rc = CONFIG.Token.ring, world = game.settings.get("core", "dynamicTokenRing");
+  const mine = validRings(game.settings.get(ID, "rings"));
+  const list = Object.entries(rc.configLabels).map(([id, label]) => ({ id, label: game.i18n.localize(label), mine: mine.some((r) => r.id === id), world: id === world }));
+  for (const r of mine) if (!rc.configIDs.includes(r.id)) list.push({ id: r.id, label: r.label, mine: true, world: false, waiting: true });
+  return list;
+}
+/* Makes a ring the world's ring. A ring Foundry already has is set now and drawn after one reload. A ring
+   uploaded since the page loaded waits in applyRing for the next load (see Apply & Reload above). */
+async function applyRing(id) {
+  if (CONFIG.Token.ring.configIDs.includes(id)) await game.settings.set("core", "dynamicTokenRing", id);
+  else await game.settings.set(ID, "applyRing", id);
+  foundry.utils.debouncedReload();
+}
 
 // Shared ring list
 // Uploaded rings are shared by every world on the server: their spritesheets sit in one folder,
@@ -450,7 +468,8 @@ class FeatherFrameApp extends ApplicationV2 {
       ringLabel: async (id) => ((await readSharedRings().catch(() => null)) ?? game.settings.get(ID, "rings")).find((r) => r?.id === id)?.label ?? null,
       uploadRing: game.user.isGM ? (opts) => uploadRing(opts) : null,
       hiResRings: () => game.settings.get(ID, "hiResRings"),
-      applyRing: game.user.isGM ? async (id) => { await game.settings.set(ID, "applyRing", id); foundry.utils.debouncedReload(); } : null,
+      applyRing: game.user.isGM ? (id) => applyRing(id) : null,
+      dynamicRings: game.user.isGM ? () => dynamicRings() : null,
       uploadedRings: game.user.isGM ? () => game.settings.get(ID, "rings").filter((r) => r?.id).map((r) => ({ id: r.id, label: r.label,
         file: String(r.spritesheet).replace(/\?.*$/, ""), world: r.id === game.settings.get("core", "dynamicTokenRing") })) : null,
       removeRing: (id) => removeRing(id),
