@@ -103,6 +103,8 @@ body.no-hints .tip { display: none; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
 .btn:disabled { opacity: .45; cursor: default; }
+.foundry-only { opacity: .45; cursor: not-allowed; }
+.tip-wrap:has(> .foundry-only) .tip { display: none; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 .quad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; width: 112px; height: 112px; flex: none; position: relative; }
 .quad button:nth-child(1) { text-align: left; } 
@@ -654,6 +656,20 @@ delete prefs.bakeRing; delete prefs.ringFront; // settings that no longer exist
 // so it can never change what the user has open or picked.
 const BACKGROUND = window.name === "ff-background";
 function savePrefs() { if (BACKGROUND) return; try { localStorage.setItem("ccs.settings", JSON.stringify(prefs)); } catch (e) {} }
+// Outside Foundry (the website page) the controls that need Foundry stay in view, greyed out with a
+// "Foundry Exclusive" tooltip, so the page looks the same in both places. Inside Foundry they stay hidden
+// until attachHost shows the ones that apply.
+let inFoundry = false;
+try { inFoundry = !!window.frameElement?.closest(".ccs-wrap"); } catch (e) { /* standalone */ }
+const STANDALONE = !inFoundry && !BACKGROUND;
+if (STANDALONE) {
+  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "rbCreate"]) {
+    const el = $(id);
+    el.hidden = false; el.classList.add("foundry-only"); el.title = "Foundry Exclusive"; el.setAttribute("aria-disabled", "true");
+    for (const c of el.children) c.inert = true; // the actor search and the Dynamic Rings button can't be clicked or tabbed to
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest?.(".foundry-only")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
 $("quality").value = prefs.quality; $("showRing").checked = prefs.ring; $("showGhost").checked = prefs.ghost; $("showBox").checked = prefs.box;
 $("ringScale").value = prefs.ringScale; $("ringScaleVal").textContent = prefs.ringScale + "%"; $("ringCut").checked = prefs.ringCut;
 $("backScale").value = prefs.backScale; $("backScaleVal").textContent = prefs.backScale + "%";
@@ -664,7 +680,7 @@ function loadRing(src, custom) {
     // drawn on its own (defaultRingOnly) rather than cut out of the filled image.
     ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(ring);
     $("ringSizeRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
-    $("rbCreate").disabled = !custom; // only a saved ring can be made into a dynamic ring
+    $("rbCreate").disabled = !custom && !STANDALONE; // only a saved ring can be made into a dynamic ring
     applyRingSettings(); // greys the menu's ring controls out or back in
     $("rbRingScale").disabled = $("rbRingReset").disabled = !custom; // Foundry's ring has no size to change
   };
