@@ -1424,12 +1424,17 @@ function setSelection(c) {
   const d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, SEL, SEL).data;
   const tint = new ImageData(SEL, SEL), edge = new ImageData(SEL, SEL), t = tint.data, e = edge.data;
   let any = false;
+  const last = SEL - 1, up = SEL * 4;   // up: one row back in the pixel data
   for (let y = 0; y < SEL; y++) for (let x = 0; x < SEL; x++) {
-    const i = y * SEL + x, a = d[i * 4 + 3] > 127;
-    if (!a) continue; any = true;
-    t[i * 4] = 80; t[i * 4 + 1] = 170; t[i * 4 + 2] = 255; t[i * 4 + 3] = 85;
-    const nb = (xx, yy) => xx < 0 || yy < 0 || xx >= SEL || yy >= SEL || d[(yy * SEL + xx) * 4 + 3] <= 127;
-    if (nb(x - 1, y) || nb(x + 1, y) || nb(x, y - 1) || nb(x, y + 1)) { const k = (x + y) & 4 ? 255 : 0; e[i * 4] = e[i * 4 + 1] = e[i * 4 + 2] = k; e[i * 4 + 3] = 255; }
+    const j = (y * SEL + x) * 4;
+    if (d[j + 3] <= 127) continue;
+    any = true;
+    t[j] = 80; t[j + 1] = 170; t[j + 2] = 255; t[j + 3] = 85;
+    // An edge pixel sits on the canvas border or next to a pixel that isn't selected. The border
+    // checks come first, so a neighbour is only read when it's inside the canvas.
+    const edge = x === 0 || y === 0 || x === last || y === last
+      || d[j - 1] <= 127 || d[j + 7] <= 127 || d[j - up + 3] <= 127 || d[j + up + 3] <= 127;
+    if (edge) { const k = (x + y) & 4 ? 255 : 0; e[j] = e[j + 1] = e[j + 2] = k; e[j + 3] = 255; }
   }
   if (!any) { cur.sel = null; } else {
     const mk = (img) => { const k = document.createElement("canvas"); k.width = k.height = SEL; k.getContext("2d").putImageData(img, 0, 0); return k; };
@@ -1984,7 +1989,9 @@ view.addEventListener("pointermove", (e) => {
     const [lx, ly] = lasso.pts[lasso.pts.length - 1];
     if (Math.hypot((lx - p.x) * cam.s, (ly - p.y) * cam.s) > 3 * DPR()) { lasso.pts.push([p.x, p.y]); drag.moved = true; }
   }
-  draw();
+  // The pointer only shows on screen as the brush circle or the lasso's last line, so with nothing
+  // dragged in the other modes there's nothing to redraw.
+  if (drag || lasso || mode === "restore" || mode === "erase") draw();
 });
 const endDrag = () => {
   if (drag && cur) persistSoon();
