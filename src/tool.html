@@ -163,6 +163,9 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 /* The size slider gets the full width under the title and buttons, so the bar is long enough to be precise. */
 .rb-size { order: 1; flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
 .rb-sec h3 { flex: 1; }
+/* In Dynamic Rings the Preview Dynamic Tint checkbox sits right after the heading. */
+#dr .rb-sec { justify-content: flex-start; gap: 16px; }
+#dr .rb-sec h3 { flex: none; }
 .rb-size .label { white-space: nowrap; }
 .rb-size input { flex: 1; min-width: 0; }
 /* Sliders with nothing to change are greyed out along with their labels. */
@@ -588,7 +591,8 @@ header p { flex: 0 1 auto; }
         </div>
       </div>
       <div class="rb-lists">
-        <div class="rb-sec"><h3>Dynamic Rings</h3></div>
+        <div class="rb-sec"><h3>Dynamic Rings</h3>
+          <label class="check" title="Colors the rings with this actor's own ring and background colors"><input type="checkbox" id="drTint"> Preview Dynamic Tint</label></div>
         <p class="hint">The rings in Foundry's Dynamic Token Rings setting. Making one the world's ring reloads Foundry. Only rings created here can be removed. They're shared by every world on this server, so removing one takes it off every world's list after their next reload, and a world using it goes back to Foundry's Steel ring. Its .json and .webp files stay in the ring spritesheet folder.</p>
         <div class="lib-grid" id="drRings"></div>
       </div>
@@ -1837,15 +1841,18 @@ function renderDR() {
 // the ring's inner parts back over the art (Inner Ring Overhang), so the preview does the same. Each ring is
 // colored for the picked actor. Card pictures are small, drawn one at a time and kept for the session; the
 // big preview keeps only the ring it shows.
-const drPics = new Map();        // "ring id|actor" -> the card picture being drawn or drawn
+// With Preview dynamic tint off (prefs.drTint, off by default), rings show their own default colors instead.
+const drPics = new Map();        // "ring id|actor|tint" -> the card picture being drawn or drawn
 let drBig = null, drWant = null; // the preview's loaded ring { key, imgs }, and the one being loaded
-const drActor = () => $("actorSel").value;
+const drActor = () => $("actorSel").value, drTint = () => !!prefs.drTint;
+$("drTint").checked = drTint();
+$("drTint").onchange = (e) => { prefs.drTint = e.target.checked; savePrefs(); renderDR(); };
 const imgFrom = async (src) => { const im = new Image(); im.src = src; await loaded(im); return im; };
 async function drCardPics() {
   const run = (drCardPics.run = (drCardPics.run || 0) + 1);
   for (const pic of $("drRings").querySelectorAll(".pic")) {
-    const key = pic.dataset.ring + "|" + drActor();
-    if (!drPics.has(key)) drPics.set(key, host.ringImageFor(pic.dataset.ring, drActor(), 256).catch(() => null));
+    const key = [pic.dataset.ring, drActor(), drTint()].join("|");
+    if (!drPics.has(key)) drPics.set(key, host.ringImageFor(pic.dataset.ring, drActor(), 256, drTint()).catch(() => null));
     const p = await drPics.get(key);
     if (run !== drCardPics.run || $("dr").hidden) return; // the list was drawn again or closed
     if (p) pic.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
@@ -1854,10 +1861,10 @@ async function drCardPics() {
 function drawDR() {
   const c = $("drView"), size = Math.min(1024, Math.round(c.clientWidth * DPR()));
   if (!size || !drPicked) return;
-  const key = [drPicked, drActor(), size].join("|");
+  const key = [drPicked, drActor(), size, drTint()].join("|");
   if (drBig?.key !== key && drWant !== key) {
     drWant = key;
-    host.ringImageFor(drPicked, drActor(), size).then(async (p) => {
+    host.ringImageFor(drPicked, drActor(), size, drTint()).then(async (p) => {
       const imgs = p && { back: await imgFrom(p.back), ring: await imgFrom(p.ring) };
       if (imgs) imgs.frame = solidParts(imgs.ring);
       if (drWant !== key) return;

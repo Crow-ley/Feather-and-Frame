@@ -275,8 +275,9 @@ function ringColour(own, frameColour, sheetColour) {
 // part picks what is drawn: "all", "ring" (no background: the tool needs the ring on its own to know
 // which of its parts reach in over the art, since a background fills the whole inside) or "back" (the
 // background only, for previews that put the token art between the two).
-// The world's ring is used unless an already loaded sheet is passed.
-async function ringImage(actor, part = "all", { sheet, size = 1024 } = {}) {
+// The world's ring is used unless an already loaded sheet is passed. With ownColors false the actor's own
+// ring and background colors are left out, so the ring shows its default colors.
+async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = true } = {}) {
   sheet ??= await loadRingSheet(ringSheetPath());
   if (!sheet) return null;
   // Like Foundry, use the ring frame made for this token's grid size (a sheet can draw small and
@@ -289,7 +290,7 @@ async function ringImage(actor, part = "all", { sheet, size = 1024 } = {}) {
   const bkg = sheet.frames[`${name}-bkg`] ?? null, msk = sheet.frames[`${name}-msk`] ?? null;
   const half = size / 2;
   const { img, config } = sheet;
-  const colours = actor?.prototypeToken?.ring?.colors ?? {};
+  const colours = (ownColors && actor?.prototypeToken?.ring?.colors) || {};
   const rc = ringColour(colours.ring, ring.ringColor, config.defaultRingColor);
   const bc = ringColour(colours.background, ring.backgroundColor, config.defaultBackgroundColor);
   const tinted = bc.some((v) => v !== 1);
@@ -332,16 +333,17 @@ async function ringImage(actor, part = "all", { sheet, size = 1024 } = {}) {
 
 /* Any ring in Foundry's list, for the Dynamic Rings menu: its background and its ring as two images,
    since the token art goes between them. Its sheet isn't kept (only the world's ring stays loaded), and
-   rings are drawn one at a time, so the menu never holds more than one extra sheet. */
+   rings are drawn one at a time, so the menu never holds more than one extra sheet. ownColors as in ringImage. */
 let ringDraws = Promise.resolve();
-function ringImageFor(id, actor, size) {
+function ringImageFor(id, actor, size, ownColors = true) {
   const path = CONFIG.Token.ring.getConfig(id)?.spritesheet ?? validRings(game.settings.get(ID, "rings")).find((r) => r.id === id)?.spritesheet;
   if (!path) return Promise.resolve(null);
   size = Math.round(Math.min(1024, Math.max(64, Number(size) || 256)));
   const draw = ringDraws.then(async () => {
     const sheet = await loadRingSheet(path, path === ringSheetPath());
     if (!sheet) return null;
-    return { back: await ringImage(actor, "back", { sheet, size }), ring: await ringImage(actor, "ring", { sheet, size }) };
+    const opts = { sheet, size, ownColors };
+    return { back: await ringImage(actor, "back", opts), ring: await ringImage(actor, "ring", opts) };
   });
   ringDraws = draw.catch(() => {});
   return draw;
@@ -491,7 +493,7 @@ class FeatherFrameApp extends ApplicationV2 {
       hiResRings: () => game.settings.get(ID, "hiResRings"),
       applyRing: game.user.isGM ? (id) => applyRing(id) : null,
       dynamicRings: game.user.isGM ? () => dynamicRings() : null,
-      ringImageFor: game.user.isGM ? (id, actorId, size) => ringImageFor(id, getActor(actorId), size) : null,
+      ringImageFor: game.user.isGM ? (id, actorId, size, ownColors) => ringImageFor(id, getActor(actorId), size, ownColors !== false) : null,
       removeRing: (id) => removeRing(id),
     };
   }
