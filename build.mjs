@@ -24,7 +24,10 @@ const ASSETS = {
 };
 // Shipped with the module but not used by the page: the font licenses.
 const EXTRA = ["LICENSE", "assets/fonts/OFL-im-fell-english-sc.txt", "assets/fonts/OFL-alegreya-sans.txt"];
-const source = read("src/tool.html").toString();
+// The help popup shows the version from module.json, so you can tell which release a copy of the page is.
+const page = read("src/tool.html").toString();
+if (!page.includes("__FF_VERSION__")) throw new Error("src/tool.html has no __FF_VERSION__ for the help popup");
+const source = page.split("__FF_VERSION__").join(v);
 for (const a of Object.keys(ASSETS)) if (!source.includes(`"${a}"`)) throw new Error(`src/tool.html doesn't use ${a}`);
 const wrap = (body) => `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n</head>\n<body>\n${body}\n</body>\n</html>\n`;
 // The standalone page has nowhere to load images from, so they are written in as base64.
@@ -50,8 +53,9 @@ const built = { ...manifest, download, esmodules: [`scripts/main-${v}.js`], styl
 const manifestText = JSON.stringify(built, null, 2) + "\n";
 writeFileSync(join(out, "module.json"), manifestText);
 writeFileSync(join(root, "dist", "module.json"), manifestText);
-// The charset line keeps symbols like ‹ › from showing as garbage when the file is opened straight from disk.
-writeFileSync(join(root, "dist", `${id}.html`), `<meta charset="utf-8">\n${standalone}`);
+// Wrapped like the module's copy: the doctype keeps the page out of the browser's old "quirks mode", and the
+// charset line keeps symbols like ‹ › from showing as garbage when the file is opened straight from disk.
+writeFileSync(join(root, "dist", `${id}.html`), wrap(standalone));
 
 // 3. The release zip, files at its root as Foundry expects. A small store-only zip writer
 //    (no compression) so the build needs nothing beyond Node itself.
