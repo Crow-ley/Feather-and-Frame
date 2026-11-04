@@ -2,8 +2,8 @@
 // Run with Node 18 or newer:  node build.mjs
 // Output goes to dist/:
 //   dist/feather-and-frame/        the module folder (copy into Data/modules to test)
-//   dist/feather-and-frame.zip     the release zip for GitHub
-//   dist/module.json               the release manifest for GitHub
+//   dist/feather-and-frame.zip     the release zip (goes to burnbininn.live, see BUILDING.md)
+//   dist/module.json               the release manifest (same)
 //   dist/feather-and-frame.html    the standalone tool page
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -45,10 +45,10 @@ writeFileSync(join(out, "styles", `ccs-${v}.css`), read("src/ccs.css"));
 writeFileSync(join(out, "tool.html"), wrap(source));
 for (const a of [...Object.keys(ASSETS), ...EXTRA]) writeFileSync(join(out, a), read(a));
 
-// The download link names this version's release, so installing from a release's own module.json
-// (a pre-release included) gets that release's zip. The manifest link stays on "latest", which is
-// how Foundry finds updates.
-const download = manifest.download.replace("/releases/latest/download/", `/releases/download/${v}/`);
+// The download link names this version's zip (feather-and-frame-2.1.0.zip), so installing from a
+// release's own module.json gets that release's files. The manifest link has no version in it,
+// which is how Foundry finds updates. Both live on burnbininn.live under modules/feather-and-frame/.
+const download = manifest.download.replace(/feather-and-frame-[\d.]+\.zip$/, `feather-and-frame-${v}.zip`);
 const built = { ...manifest, download, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
 const manifestText = JSON.stringify(built, null, 2) + "\n";
 writeFileSync(join(out, "module.json"), manifestText);

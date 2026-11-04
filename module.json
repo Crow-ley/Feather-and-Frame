@@ -2,11 +2,11 @@
   "id": "feather-and-frame",
   "title": "Feather & Frame",
   "description": "Make ring tokens from your character art and send them to an actor. Sets the ring image, token scale and scale correction for you, and can update the portrait.",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "authors": [
     {
       "name": "Crowley",
-      "url": "https://github.com/Crow-ley",
+      "url": "https://burnbininn.live",
       "discord": ".mordecai"
     }
   ],
@@ -21,9 +21,9 @@
     "styles/ccs.css"
   ],
   "socket": true,
-  "url": "https://github.com/Crow-ley/Feather-and-Frame",
-  "manifest": "https://github.com/Crow-ley/Feather-and-Frame/releases/latest/download/module.json",
-  "download": "https://github.com/Crow-ley/Feather-and-Frame/releases/latest/download/feather-and-frame.zip",
-  "bugs": "https://github.com/Crow-ley/Feather-and-Frame/issues",
-  "readme": "https://github.com/Crow-ley/Feather-and-Frame#readme"
+  "url": "https://burnbininn.live/modules.html",
+  "manifest": "https://burnbininn.live/modules/feather-and-frame/module.json",
+  "download": "https://burnbininn.live/modules/feather-and-frame/feather-and-frame-2.1.1.zip",
+  "bugs": "https://discord.gg/HXHdzXR6mC",
+  "readme": "https://burnbininn.live/modules.html"
 }

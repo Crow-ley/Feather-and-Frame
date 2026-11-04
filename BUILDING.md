@@ -20,13 +20,37 @@ node build.mjs
 It writes everything to `dist/`:
 
 - `dist/feather-and-frame/`: the module folder. To test, copy it into your Foundry `Data/modules` folder, then restart Foundry.
-- `dist/feather-and-frame.zip` and `dist/module.json`: the two files to attach to a GitHub release.
-- `dist/feather-and-frame.html`: the standalone tool page. Open it in Chrome or Edge.
+- `dist/feather-and-frame.zip` and `dist/module.json`: the two release files. They are served from burnbininn.live.
+- `dist/feather-and-frame.html`: the standalone tool page. Open it in Chrome or Edge. The website serves a copy at `/feather-and-frame/`.
 
 ## Release
 
-1. Raise `version` in `module.json` (for example 1.0.0 to 1.0.1).
+Releases are hosted on the website, not on GitHub. The site repo is `C:\Users\weebo\burnbininn-site`; everything in its `public\` folder is served as-is after a deploy.
+
+1. Raise `version` in `module.json` (for example 2.1.0 to 2.1.1). The `download` link in `module.json` names the zip for that version; the build fixes the number for you.
 2. Run `node build.mjs`.
-3. On GitHub, draft a release tagged with the new version and attach `dist/module.json` and `dist/feather-and-frame.zip`.
+3. Copy the files into the site repo (PowerShell):
+
+```powershell
+cd C:\Users\weebo\feather-and-frame
+Copy-Item dist\module.json C:\Users\weebo\burnbininn-site\public\modules\feather-and-frame\module.json
+Copy-Item dist\feather-and-frame.zip C:\Users\weebo\burnbininn-site\public\modules\feather-and-frame\feather-and-frame-2.1.1.zip
+Copy-Item dist\feather-and-frame.html C:\Users\weebo\burnbininn-site\public\feather-and-frame\index.html
+```
+
+4. Deploy the site, then tag the version here:
+
+```powershell
+cd C:\Users\weebo\burnbininn-site
+npx wrangler deploy
+cd C:\Users\weebo\feather-and-frame
+git add -A
+git commit -m "Release 2.1.1"
+git tag 2.1.1
+```
+
+5. On foundryvtt.com, add the new version to the package with the manifest URL `https://burnbininn.live/modules/feather-and-frame/module.json`.
+
+Old zips stay in `public\modules\feather-and-frame\` so earlier versions remain installable.
 
 The script and style names in the build carry the version (`main-1.0.1.js`), so Foundry can't keep running a cached older copy after an update.
