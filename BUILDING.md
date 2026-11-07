@@ -1,4 +1,4 @@
-# Building Feather & Frame
+# Building Feather & Frame: Dynamic Token Studio
 
 ## What's here
 

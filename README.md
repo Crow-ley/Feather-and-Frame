@@ -1,4 +1,4 @@
-# Feather & Frame
+# Feather & Frame: Dynamic Token Studio
 
 A Foundry VTT module for making dynamic ring tokens. Load your character art, fit it to the ring, and send it straight to an actor.
 

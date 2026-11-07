@@ -3,6 +3,7 @@
 
 const ID = "feather-and-frame";
 const TITLE = "Feather & Frame";
+const FULL_TITLE = "Feather & Frame: Dynamic Token Studio";
 
 // Settings
 Hooks.once("init", () => {
@@ -12,6 +13,7 @@ Hooks.once("init", () => {
   // opens, and the scale values at the bottom.
   reg("tokenFolder", { name: "Token upload folder", hint: "Folder inside your Foundry data where finished tokens are saved. Each world saves into its own subfolder, with a folder per actor for its token, portrait and saved edits.", type: String, default: "tokens/actors" });
   reg("ringFolder", { name: "Ring spritesheet upload folder", hint: "Folder for dynamic rings uploaded from the tool. Every world on this server that uses the same folder shares its rings.", type: String, default: "tokens/ring-spritesheets" });
+  reg("markerFolder", { name: "Turn marker upload folder", hint: "Folder for turn markers uploaded from the tool. Every world on this server that uses the same folder shares its turn markers.", type: String, default: "tokens/turn-markers" });
   reg("bakeRings", { name: "Disable dynamic rings", hint: "Every token is sent with its ring saved into the image, even without a saved ring or background, and Foundry's dynamic ring is turned off for it. Baked rings don't get ring effects, and keep the ring color they had when sent.", type: Boolean, default: false });
   reg("hiResRings", { name: "High res for 3x3 and 4x4 rings", hint: "Rings created while this is on include a sharper version for tokens 3 squares and bigger. It only affects rings created after it's changed, and uses about four times the graphics memory on every player's computer while that ring is the world's ring.", type: Boolean, default: false });
   // Off by default when Tokenizer is also installed and active, so the two don't both claim the click.
@@ -33,6 +35,8 @@ Hooks.once("init", () => {
   game.settings.register(ID, "ringsShared", { scope: "world", config: false, type: Boolean, default: false });
   // An uploaded ring waiting to become the world's ring on the next load (see the ready hook below).
   game.settings.register(ID, "applyRing", { scope: "world", config: false, type: String, default: "" });
+  // This world's copy of the shared turn marker list, each { id, label, src } (see "Shared turn markers").
+  game.settings.register(ID, "turnMarkers", { scope: "world", config: false, type: Array, default: [] });
 });
 
 /* Apply & Reload. A new ring can't be the world's ring until Foundry has registered it, which only
@@ -161,21 +165,25 @@ async function applyRing(id) {
 // brings that copy up to date on load. Only GMs read the file (it needs the file browser permission).
 const ringFolder = () => cleanFolder(game.settings.get(ID, "ringFolder"));
 const validRings = (list) => (Array.isArray(list) ? list.filter((r) => r?.id && r.label && r.spritesheet) : []);
-/* The shared list, or null when there is no rings.json yet. */
-async function readSharedRings() {
+/* A shared list file (rings.json or turn-markers.json) read from its folder, or null when it isn't there yet.
+   Finding it needs the file browser, so only GMs and players allowed to browse files can read it. */
+async function readSharedList(folder, name, valid) {
   let files = [];
-  try { files = (await FP().browse(fileSource(), ringFolder()))?.files ?? []; } catch (e) { return null; }
-  const file = files.find((f) => f.replace(/\?.*$/, "").split("/").pop() === "rings.json");
+  try { files = (await FP().browse(fileSource(), folder))?.files ?? []; } catch (e) { return null; }
+  const file = files.find((f) => f.replace(/\?.*$/, "").split("/").pop() === name);
   if (!file) return null;
   const res = await fetch(`${routeOf(file.replace(/\?.*$/, ""))}?v=${Date.now().toString(36)}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`rings.json: ${res.status}`);
-  return validRings(await res.json());
+  if (!res.ok) throw new Error(`${name}: ${res.status}`);
+  return valid(await res.json());
 }
-/* Writes the shared list and this world's copy of it. */
-async function writeSharedRings(list) {
-  await upload(new File([JSON.stringify(list, null, 1)], "rings.json", { type: "application/json" }), ringFolder());
-  await game.settings.set(ID, "rings", list);
+/* Writes a shared list file, and this world's copy of it in the given setting. Only a GM can change world
+   settings, so after a player's write the copy catches up on a GM's next load. */
+async function writeSharedList(folder, name, list, setting) {
+  await upload(new File([JSON.stringify(list, null, 1)], name, { type: "application/json" }), folder);
+  if (game.user.isGM) await game.settings.set(ID, setting, list);
 }
+const readSharedRings = () => readSharedList(ringFolder(), "rings.json", validRings);
+const writeSharedRings = (list) => writeSharedList(ringFolder(), "rings.json", list, "rings");
 /* On a GM's load: the first time, this world's own rings are added to the shared list (or start it).
    After that the shared list wins, so a ring added, replaced or removed in another world shows up here. */
 Hooks.once("ready", async () => {
@@ -196,6 +204,95 @@ Hooks.once("ready", async () => {
     await game.settings.set(ID, "rings", shared);
     ui.notifications.info(`${TITLE}: dynamic rings changed in another world. Reload to see them.`);
   } catch (e) { console.warn(`${TITLE} | shared rings`, e); }
+});
+
+// Shared turn markers
+// Turn markers uploaded from the tool are shared by every world on the server, like rings: the images sit in
+// one folder, listed in turn-markers.json beside them, and each world keeps a copy in its "turnMarkers"
+// setting for users who can't browse files. Foundry draws a marker straight from its file, so unlike a ring
+// a new or removed marker needs no reload.
+const markerFolder = () => cleanFolder(game.settings.get(ID, "markerFolder"));
+// Foundry's turn marker animation ids (its combat-config.mjs).
+const MARKER_ANIMS = ["spin", "pulse", "spinPulse"];
+/* A saved marker is { id, label, src }, and a marker saved from the tool's editor also keeps the animation and
+   whether Combat disposition colors it, so picking it brings those back. Anything else in the list is dropped. */
+const markerLooks = (m) => ({ ...(MARKER_ANIMS.includes(m?.animation) && { animation: m.animation }), ...(typeof m?.disposition === "boolean" && { disposition: m.disposition }) });
+const validMarkers = (list) => (Array.isArray(list)
+  ? list.filter((m) => m?.id && m.label && m.src).map((m) => ({ id: String(m.id), label: String(m.label), src: String(m.src), ...markerLooks(m) }))
+  : []);
+const readSharedMarkers = () => readSharedList(markerFolder(), "turn-markers.json", validMarkers);
+const writeSharedMarkers = (list) => writeSharedList(markerFolder(), "turn-markers.json", list, "turnMarkers");
+// Uploading needs Foundry's upload permission, and the file browser to read the list it adds to.
+const canUploadMarkers = () => game.user.isGM || (game.user.can("FILES_UPLOAD") && game.user.can("FILES_BROWSE"));
+// The id comes from the name, so uploading under the same name again replaces that marker (as with rings).
+const markerId = (name) => "ffm-" + (String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "marker");
+const MARKER_TYPES = ["webp", "png", "jpg", "jpeg", "gif", "avif"];
+
+/* The marker set in Foundry's Combat Tracker settings, or Foundry's own marker when none is set there, with the
+   animation and disposition coloring set there too. */
+function worldMarker() {
+  const tm = CONFIG.Combat.settings?.turnMarker ?? {}, src = tm.src || CONFIG.Combat.fallbackTurnMarker;
+  return { label: "World default", src, url: fullUrl(src), ...markerLooks({ animation: tm.animation, disposition: !!tm.disposition }) };
+}
+/* Whether a turn marker path the tool wants to link is the world default or one of the saved markers. A send only
+   links markers it can find here, so a token is never pointed at a file outside the list. The ?v= tag is ignored. */
+async function knownMarker(src) {
+  const plain = (s) => String(s ?? "").replace(/\?.*$/, "");
+  if (!plain(src)) return false;
+  if (plain(src) === plain(worldMarker().src)) return true;
+  const list = (canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null) ?? validMarkers(game.settings.get(ID, "turnMarkers"));
+  return list.some((m) => plain(m.src) === plain(src));
+}
+/* The world default and the saved markers, each with a full address the tool page can load. Users who can
+   browse files get the shared list as it is now; others get this world's copy. */
+async function turnMarkers() {
+  const shared = canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null;
+  const list = shared ?? validMarkers(game.settings.get(ID, "turnMarkers"));
+  return { world: worldMarker(), list: list.map((m) => ({ ...m, url: fullUrl(m.src) })), canUpload: canUploadMarkers(), canRemove: game.user.isGM };
+}
+async function uploadMarker({ name, image, type, animation, disposition }) {
+  if (!canUploadMarkers()) throw new Error("uploading turn markers needs Foundry's Upload New Files and Use File Browser permissions");
+  const ext = String(type || "").toLowerCase();
+  if (!MARKER_TYPES.includes(ext)) throw new Error(`turn markers can be ${MARKER_TYPES.join(", ")} images`);
+  const id = markerId(name), folder = markerFolder();
+  const src = await upload(new File([image], `${id}.${ext}`, { type: image.type }), folder);
+  const list = [...((await readSharedMarkers()) ?? validMarkers(game.settings.get(ID, "turnMarkers")))];
+  const entry = { id, label: String(name), src, ...markerLooks({ animation, disposition }) };
+  const i = list.findIndex((m) => m.id === id);
+  if (i < 0) list.push(entry); else list[i] = entry;
+  await writeSharedMarkers(list);
+  return { ...entry, url: fullUrl(src) };
+}
+/* The color Foundry gives a Combat disposition turn marker for this actor's tokens, as a CSS color, picked the way
+   Foundry's Token#getDispositionColor picks it: friendly tokens with a player owner get the party color, and
+   no actor gets the inactive color. value is a disposition to show instead of the actor's own (the tool's
+   Disposition picker). */
+// A disposition value from the tool or a player's request, or null when it isn't one of Foundry's.
+const validDisposition = (v) => (Object.values(CONST.TOKEN_DISPOSITIONS).includes(Number(v)) && v !== null && v !== "" ? Number(v) : null);
+function dispositionColor(actor, value = actor?.prototypeToken?.disposition) {
+  const colors = CONFIG.Canvas.dispositionColors, D = CONST.TOKEN_DISPOSITIONS;
+  let c = colors.INACTIVE;
+  switch (value) {
+    case D.SECRET: c = colors.SECRET; break;
+    case D.HOSTILE: c = colors.HOSTILE; break;
+    case D.NEUTRAL: c = colors.NEUTRAL; break;
+    case D.FRIENDLY: c = actor?.hasPlayerOwner ? colors.PARTY : colors.FRIENDLY; break;
+  }
+  return foundry.utils.Color.from(c).css;
+}
+/* Takes a marker off the shared list, for every world. Its file stays, since modules can't delete files. */
+async function removeMarker(id) {
+  if (!game.user.isGM) throw new Error("only a GM can remove turn markers");
+  await writeSharedMarkers(((await readSharedMarkers()) ?? validMarkers(game.settings.get(ID, "turnMarkers"))).filter((m) => m.id !== id));
+}
+/* On a GM's load, this world's copy follows the shared list. A missing file is written again from the copy. */
+Hooks.once("ready", async () => {
+  if (!game.user.isGM) return;
+  try {
+    const own = validMarkers(game.settings.get(ID, "turnMarkers")), shared = await readSharedMarkers();
+    if (shared === null) return own.length ? writeSharedMarkers(own) : undefined;
+    if (JSON.stringify(shared) !== JSON.stringify(own)) await game.settings.set(ID, "turnMarkers", shared);
+  } catch (e) { console.warn(`${TITLE} | shared turn markers`, e); }
 });
 
 // Dynamic ring
@@ -406,7 +503,7 @@ class FeatherFrameApp extends ApplicationV2 {
     id: "ccs-app",
     classes: ["ccs-app"],
     tag: "div",
-    window: { title: TITLE, icon: "fa-solid fa-crow", resizable: true },
+    window: { title: FULL_TITLE, icon: "fa-solid fa-crow", resizable: true },
     position: { width: Math.min(1500, window.innerWidth - 60), height: Math.min(950, window.innerHeight - 60) },
     actions: { ccsHelp: FeatherFrameApp.#onHelp },
   };
@@ -527,6 +624,11 @@ class FeatherFrameApp extends ApplicationV2 {
       dynamicRings: game.user.isGM ? () => dynamicRings() : null,
       ringImageFor: game.user.isGM ? (id, actorId, size, ownColors) => ringImageFor(id, getActor(actorId), size, ownColors !== false) : null,
       removeRing: (id) => removeRing(id),
+      turnMarkers: () => turnMarkers(),
+      uploadMarker: (opts) => uploadMarker(opts),
+      removeMarker: game.user.isGM ? (id) => removeMarker(id) : null,
+      disposition: (id, value) => { const a = getActor(id), v = validDisposition(value); return v === null ? dispositionColor(a) : dispositionColor(a, v); },
+      actorDisposition: (id) => getActor(id)?.prototypeToken?.disposition ?? null,
     };
   }
 
@@ -634,7 +736,7 @@ class FeatherFrameApp extends ApplicationV2 {
   /* Send to Actor. The token is rendered here; the uploads and actor changes happen in
      applyPackage, either right away or, for a player without upload permission, on a GM's
      computer after the GM approves. */
-  async send({ actorId, usePortrait, portraitFile, updatePlaced, wildcard = null, portraitFrom = null }, progress = () => {}) {
+  async send({ actorId, usePortrait, portraitFile, updatePlaced, wildcard = null, portraitFrom = null, marker = false, disposition = null }, progress = () => {}) {
     const tool = this.tool;
     const inPack = String(actorId ?? "").startsWith("Compendium.");
     const actor = inPack ? await freshPackActor(actorId) : getActor(actorId);
@@ -645,7 +747,7 @@ class FeatherFrameApp extends ApplicationV2 {
     if (!tool?.current()) throw new Error("Load an image first.");
     await this.previewStop();
 
-    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom }, progress);
+    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition }, progress);
     const message = needsApproval(!!pkg.wildcard) ? await requestApproval(pkg, progress) : await applyPackage(actor, pkg, progress);
     for (const item of pkg.items) tool.markSaved?.(item);
     return message;
@@ -689,7 +791,7 @@ function keepScale(scale, prefix = "") {
 }
 
 /* Everything a send needs, rendered in the tool: the token images, the portrait and the edit files. */
-async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom }, progress) {
+async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition }, progress) {
   const it = tool.current();
   const sent = wildcard ? tool.items().filter((i) => wildcard.ids.includes(i.id)) : [it];
   if (wildcard) {
@@ -714,8 +816,12 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
   progress("Saving edits...");
   const edits = [];
   for (const item of sent) edits.push({ id: item.id, name: item.outName, json: await tool.exportEdit(item.id) });
+  // The turn marker picked in the tool, drawn at its size and color (a wildcard set shares one). The Send dialog
+  // only offers it to users who upload themselves, so it never goes through GM approval.
+  let turnMarker = null;
+  if (marker && !needsApproval(!!wildcard)) { progress("Rendering turn marker..."); turnMarker = await tool.encodeMarker(); }
   return { actorId: keyOf(actor), tpl: it.tpl, baked: !!tool.baked?.(), cut: !!tool.overhang?.(), wildcard: wildcard ? { add: !!wildcard.add } : null,
-    updatePlaced: !!updatePlaced, tokens, portrait, edits, items: sent };
+    updatePlaced: !!updatePlaced, tokens, portrait, edits, items: sent, marker: turnMarker, disposition: validDisposition(disposition) };
 }
 
 // Each actor's files (token, portrait, saved edits, wildcard sets) share one folder named after the
@@ -781,12 +887,28 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   // world ring's spritesheet (its ?v= tag changes with every upload, so it pins the exact ring shape)
   // and whether Inner Ring Overhang was on. Baked tokens have their ring in the image, so they get none.
   update[`flags.${ID}.ring`] = baked ? null : { world: game.world.id, sheet: ringSheetPath(), cut: !!pkg.cut };
+
+  // The turn marker: an edited one goes in the actor's folder as its own image, overwriting the last one, and an
+  // unedited or video marker is linked as it is. Mode 2 is Foundry's "custom" mode, where the token uses its own
+  // marker, animation and disposition coloring instead of the Combat Tracker's.
+  let markerUpdate = null;
+  if (pkg.marker) {
+    let src = pkg.marker.src ?? null;
+    if (!pkg.marker.blob && !(await knownMarker(src))) throw new Error("that turn marker isn't on the turn marker list any more. Pick it again in Turn Markers");
+    if (pkg.marker.blob) { progress("Uploading turn marker..."); src = await upload(new File([pkg.marker.blob], `${name}-marker.webp`, { type: "image/webp" }), folder); }
+    const animation = MARKER_ANIMS.includes(pkg.marker.animation) ? pkg.marker.animation : "spin";
+    markerUpdate = { "turnMarker.mode": CONST.TOKEN_TURN_MARKER_MODES.CUSTOM, "turnMarker.src": src, "turnMarker.animation": animation, "turnMarker.disposition": !!pkg.marker.disposition };
+    for (const [k, v] of Object.entries(markerUpdate)) update[`prototypeToken.${k}`] = v;
+  }
+  // The disposition picked in the tool, sent only when it differs from the actor's own.
+  const dispositionUpdate = pkg.disposition === null || pkg.disposition === undefined ? null : { disposition: pkg.disposition };
+  if (dispositionUpdate) update["prototypeToken.disposition"] = pkg.disposition;
   // src is the plain token image: a random set image, the portrait, or the token itself.
   // The ring always shows the edited token (or, for a set, whichever image Foundry picked).
   const tokenUpdate = (src) => ({ ...(baked
     ? { "ring.enabled": false, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }
     : { "ring.enabled": true, "ring.subject.texture": wildPath ? null : tokenPath, "ring.subject.scale": correction, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }),
-    ...keepScale(scale) });
+    ...keepScale(scale), ...markerUpdate, ...dispositionUpdate });
   let placedSrc = () => tokenPath;
 
   let portraitPath = null;
@@ -838,6 +960,8 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   if (wildPath) parts.push(`${n} token${n > 1 ? "s" : ""} ${wildcard.add && setInfo.count > n ? `added, ${setInfo.count} in the set` : "in the wildcard set"}`);
   if (pkg.edits) parts.push("edits saved");
   if (portraitPath) parts.push("portrait set");
+  if (markerUpdate) parts.push("turn marker set");
+  if (dispositionUpdate) parts.push("disposition set");
   if (placed) parts.push(`${placed} placed token${placed > 1 ? "s" : ""} updated`);
   return `Sent to ${actor.name}: ${parts.join(", ")}.`;
 }
@@ -926,7 +1050,7 @@ async function requestApproval(pkg, progress) {
   if (!gm) throw new Error("No GM is online to approve this. Try again when your GM is connected.");
   progress("Packing the token for your GM...");
   const body = {
-    actorId: pkg.actorId, tpl: pkg.tpl, baked: pkg.baked, cut: pkg.cut, wildcard: pkg.wildcard, updatePlaced: pkg.updatePlaced,
+    actorId: pkg.actorId, tpl: pkg.tpl, baked: pkg.baked, cut: pkg.cut, wildcard: pkg.wildcard, updatePlaced: pkg.updatePlaced, disposition: pkg.disposition,
     tokens: await Promise.all(pkg.tokens.map(async (t) => ({ id: t.id, name: t.name, data: await blobToData(t.blob) }))),
     portrait: pkg.portrait ? { name: pkg.portrait.name, ext: pkg.portrait.ext, link: pkg.portrait.link, data: await blobToData(pkg.portrait.blob) } : null,
     edits: pkg.edits,
@@ -1040,6 +1164,8 @@ async function handleRequest(reqId, userId, text) {
     if (size > MAX_BYTES) throw new Error("The files are too large.");
     const tpl = body.tpl === "big" ? "big" : "standard";
     const wildcard = body.wildcard ? { add: !!body.wildcard.add } : null;
+    const disposition = validDisposition(body.disposition);
+    const dispositionName = disposition === null ? null : Object.entries(CONST.TOKEN_DISPOSITIONS).find(([, v]) => v === disposition)?.[0].toLowerCase();
 
     // Ask the GM.
     const esc = escapeHtml;
@@ -1049,6 +1175,7 @@ async function handleRequest(reqId, userId, text) {
       portrait ? "a new portrait" : null,
       edits?.length ? "saved edits" : null,
       body.updatePlaced ? "tokens already on scenes" : null,
+      dispositionName ? `disposition to ${dispositionName}` : null,
     ].filter(Boolean);
     const content = `
       <p><strong>${esc(user.name)}</strong> wants to send ${esc(changes[0])} to <strong>${esc(actor.name)}</strong>.</p>
@@ -1068,7 +1195,7 @@ async function handleRequest(reqId, userId, text) {
     if (choice !== "approve") return reply(false, `${game.user.name} declined the token.`);
 
     const pkg = {
-      actorId: actor.id, tpl, baked: !!body.baked, cut: !!body.cut, wildcard, updatePlaced: !!body.updatePlaced,
+      actorId: actor.id, tpl, baked: !!body.baked, cut: !!body.cut, wildcard, updatePlaced: !!body.updatePlaced, disposition,
       tokens: tokens.map((t, i) => ({ id: String(t.id ?? ""), name: String(t.name ?? "token"), blob: tokenBlobs[i] })),
       portrait: portrait ? { name: String(portrait.name ?? "portrait"), ext, blob: portraitBlob, link: portraitLink(portrait.link) } : null,
       edits: edits?.length ? edits.map((e) => ({ id: String(e.id ?? ""), name: String(e.name ?? "token"), json: e.json })) : null,

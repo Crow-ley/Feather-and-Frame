@@ -1,4 +1,4 @@
-<title>Feather &amp; Frame</title>
+<title>Feather &amp; Frame: Dynamic Token Studio</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <style>
 /* Fonts ship with the module (SIL Open Font License, see assets/fonts), so the page makes no outside requests. */
@@ -72,6 +72,8 @@ header p { margin: 0; color: var(--muted); font-size: .9rem; flex: 1 1 260px; mi
 .stage { position: relative; overflow: hidden;
   background-color: #0f0d12; background-image: linear-gradient(45deg, #17141b 25%, transparent 25%, transparent 75%, #17141b 75%), linear-gradient(45deg, #17141b 25%, transparent 25%, transparent 75%, #17141b 75%); background-size: 24px 24px; background-position: 0 0, 12px 12px; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; }
+/* The turn marker's own layer, under the view, so animating it doesn't redraw the token. Clicks pass through. */
+#markerLayer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #view.cross { cursor: crosshair; }
 #view.panning, #view.panning.brush { cursor: move; }
 .zoombar { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; align-items: center; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
@@ -141,13 +143,14 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-card[aria-current="true"] { border-color: var(--brass); }
 .lib-card .pic { aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; border-radius: 6px; background-color: #0f0d12; background-size: contain; background-position: center; background-repeat: no-repeat; }
 .lib-card input { font-size: .85rem; padding: 4px 6px; }
+.lib-card .pic canvas { display: block; width: 100%; height: 100%; } /* Turn Markers card pictures */
 .lib-card .row { justify-content: space-between; }
 .lib-card .btn { padding: 4px 8px; font-size: .82rem; }
 .rb-box { width: min(1100px, 100%); height: min(90vh, 900px); }
 .rb-body { flex: 1; display: flex; gap: 14px; padding: 14px; min-height: 0; }
 /* The preview box runs the full height of the window, with the Create Dynamic Ring button under it. */
 .rb-side { flex: none; width: min(360px, 38vw); display: flex; flex-direction: column; gap: 8px; }
-#ringUpDlg { z-index: 60; } /* opened from Rings & Backgrounds, so it sits above that window */
+#ringUpDlg, #tmSaveDlg { z-index: 60; } /* opened from Rings & Backgrounds or Turn Markers, so they sit above those windows */
 .rb-view { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 8px; background: #0f0d12; }
 .rb-canvas { flex: 1; display: flex; align-items: center; }
 .rb-canvas canvas { width: 100%; aspect-ratio: 1; }
@@ -256,7 +259,7 @@ header p { flex: 0 1 auto; }
 
 <div class="app">
   <header>
-    <h1>Feather &amp; Frame</h1>
+    <h1>Feather &amp; Frame: Dynamic Token Studio</h1>
     <p>Make Foundry ring tokens from your character art.</p>
     <button class="help-btn" id="helpBtn" aria-label="Help" aria-expanded="false" aria-controls="helpPop" title="Help">?</button>
     <input id="files" type="file" accept="image/*" multiple hidden>
@@ -298,6 +301,7 @@ header p { flex: 0 1 auto; }
     </div>
 
     <section class="pane stage" id="stage" aria-label="Token preview">
+      <canvas id="markerLayer" aria-hidden="true"></canvas>
       <canvas id="view" hidden></canvas>
       <div class="zoombar" id="zoombar" hidden>
         <button id="zoomOut" aria-label="Zoom out">−</button>
@@ -424,11 +428,27 @@ header p { flex: 0 1 auto; }
         <span class="label">Ring and Preview</span>
         <label class="check"><input type="checkbox" id="showRing" checked> Show Ring</label>
         <p class="hint">Preview only. A custom ring and its background are always saved into the token; otherwise Foundry adds its own ring.</p>
+        <div class="group" id="markerShowRow" hidden style="gap:6px">
+          <label class="check"><input type="checkbox" id="showMarker"> Show Turn Marker</label>
+          <p class="hint">Shows the marker picked in Turn Markers behind the token, the way it looks on its turn in combat.</p>
+          <span class="label">Disposition</span>
+          <div class="seg disp-pick">
+            <button data-v="1" aria-pressed="false">Friendly</button>
+            <button data-v="0" aria-pressed="false">Neutral</button>
+            <button data-v="-1" aria-pressed="false">Hostile</button>
+            <button data-v="-2" aria-pressed="false">Secret</button>
+          </div>
+          <p class="hint">How this actor's tokens appear in combat. Saved to the token when you send.</p>
+        </div>
         <button class="btn" id="rbOpen">Rings &amp; Backgrounds</button>
         <p class="hint">Manage rings &amp; backgrounds. Create dynamic rings and upload to foundry.</p>
         <div class="group" id="drRow" hidden style="gap:6px">
           <button class="btn" id="drOpen">Dynamic Rings</button>
           <p class="hint">See every ring in Foundry's list on this token and pick the world's ring.</p>
+        </div>
+        <div class="group" id="tmRow" hidden style="gap:6px">
+          <button class="btn" id="tmOpen">Turn Markers</button>
+          <p class="hint">Pick the turn marker shown behind this token in combat, or upload your own.</p>
         </div>
         <div class="group" id="backGroup" hidden style="gap:6px">
           <div class="group" id="backSizeRow" hidden style="gap:6px">
@@ -505,11 +525,30 @@ header p { flex: 0 1 auto; }
         <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
         <p class="hint">Also changes copies of this actor already on scenes.</p>
       </div>
+      <div class="send-sec" id="sendMarkerSec" hidden>
+        <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
+        <p class="hint">Saves the marker you picked, at its size and color, as this actor's turn marker, with the chosen animation.</p>
+      </div>
       <p class="hint info send-status" id="sendStatus"></p>
     </div>
     <div class="send-foot">
       <button class="btn" id="sendCancel">Cancel</button>
       <button class="btn primary" id="sendGo">Send to Actor</button>
+    </div>
+  </div>
+</div>
+<div class="lib" id="tmSaveDlg" hidden role="dialog" aria-modal="true" aria-labelledby="tmSaveTitle">
+  <div class="lib-box send-box">
+    <div class="lib-head"><h2 id="tmSaveTitle">Save Turn Marker</h2></div>
+    <div class="send-body">
+      <label class="label" for="tmSaveName">Marker name</label>
+      <input type="text" id="tmSaveName" spellcheck="false">
+      <p class="hint">Saves the marker at its size and tint as a new turn marker for every world on this server, with its animation and color choice. Saving under the name of a saved marker replaces it.</p>
+      <p class="hint info send-status" id="tmSaveStatus"></p>
+    </div>
+    <div class="send-foot">
+      <button class="btn" id="tmSaveCancel">Cancel</button>
+      <button class="btn primary" id="tmSaveGo">Save</button>
     </div>
   </div>
 </div>
@@ -603,6 +642,59 @@ header p { flex: 0 1 auto; }
     </div>
   </div>
 </div>
+<div class="lib" id="tm" hidden role="dialog" aria-modal="true" aria-labelledby="tmTitle">
+  <div class="lib-box rb-box">
+    <div class="lib-head">
+      <h2 id="tmTitle">Turn Markers</h2>
+      <button class="btn" id="tmClose">Close</button>
+    </div>
+    <div class="rb-body">
+      <div class="rb-side">
+        <div class="rb-view">
+          <div class="rb-tint">
+            <label class="label" for="markerScale">Turn marker size <span id="markerScaleVal">100%</span></label>
+            <input type="range" id="markerScale" min="50" max="150" step="1" value="100" title="Foundry always draws the marker at the same size, so this is saved into the marker image. Under 100% leaves room around it, over 100% crops its edges.">
+          </div>
+          <div class="rb-canvas"><canvas id="tmView"></canvas></div>
+          <p class="hint info" id="tmPicked"></p>
+          <div class="rb-tint">
+            <span class="label">Animation</span>
+            <div class="seg" id="markerAnim">
+              <button data-v="spin" aria-pressed="true">Spin</button>
+              <button data-v="pulse" aria-pressed="false">Pulse</button>
+              <button data-v="spinPulse" aria-pressed="false">Spin + Pulse</button>
+            </div>
+            <span class="label">Turn marker color</span>
+            <div class="seg" id="markerColor">
+              <button data-v="tint" aria-pressed="true" title="Colors the marker with your color; at 0% strength it keeps its own colors.">Own tint</button>
+              <button data-v="disposition" aria-pressed="false" title="Foundry colors the marker friendly, neutral or hostile for each token.">Combat disposition</button>
+            </div>
+            <span class="label">Disposition</span>
+            <div class="seg disp-pick" title="How this actor's tokens appear in combat. Saved to the token when you send.">
+              <button data-v="1" aria-pressed="false">Friendly</button>
+              <button data-v="0" aria-pressed="false">Neutral</button>
+              <button data-v="-1" aria-pressed="false">Hostile</button>
+              <button data-v="-2" aria-pressed="false">Secret</button>
+            </div>
+            <div class="rb-half" id="markerTintRow">
+              <div><label class="label" for="markerTint">Tint color</label>
+                <input type="color" id="markerTint" value="#ffffff"></div>
+              <div><label class="label" for="markerStrength">Strength <span id="markerStrengthVal">0%</span></label>
+                <input type="range" id="markerStrength" min="0" max="100" step="1" value="0"></div>
+            </div>
+          </div>
+        </div>
+        <button class="btn" id="tmSave" hidden>Save as new turn marker</button>
+      </div>
+      <div class="rb-lists">
+        <div class="rb-sec"><h3>Turn Markers</h3>
+          <label class="btn" for="tmFile" id="tmUpload" hidden>Upload Turn Markers</label><input id="tmFile" type="file" accept=".webp,.png,.jpg,.jpeg,.gif,.avif" hidden></div>
+        <p class="hint">Turn markers saved on this server are shared by every world. World default is the marker set in Foundry's Combat Tracker settings. Removing a marker takes it off every world's list; its file stays in the turn marker folder.</p>
+        <div class="lib-grid" id="tmList"></div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script>
 /* Plain ring for the standalone page. Inside Foundry it is swapped for the ring chosen in Foundry's settings. */
@@ -633,6 +725,7 @@ const loaded = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : 
   img.addEventListener("error", () => rej(new Error("the image didn't load")), { once: true });
 }));
 const view = $("view"), vctx = view.getContext("2d"), stage = $("stage");
+const markerLayer = $("markerLayer"), markerCtx = markerLayer.getContext("2d");
 let ring = new Image(); ring.src = defaultRing; ring.onload = () => draw();
 let items = [], cur = null, mode = "move", brush = 60, pointer = null, dirHandle = null;
 let cam = { s: 1, x: 0, y: 0 }, spaceDown = false, lasso = null, selOp = "new", selBrush = "protect", wandTol = 60;
@@ -648,7 +741,9 @@ const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff", 
 // The color ring: a plain white ring added to a saved ring, which takes the tint while the art keeps its colors.
 // Scale is its outer edge and thickness its width, in the same units as the tint. Scale is set when it's first added.
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
-let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, ...TINT, ...BAND };
+// The turn marker controls. Animation ids are Foundry's own; markerColor is "tint" (Own tint) or "disposition".
+const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
+let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, ...TINT, ...BAND, ...MARKER };
 let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
@@ -665,7 +760,7 @@ let inFoundry = false;
 try { inFoundry = !!window.frameElement?.closest(".ccs-wrap"); } catch (e) { /* standalone */ }
 const STANDALONE = !inFoundry && !BACKGROUND;
 if (STANDALONE) {
-  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "rbCreate"]) {
+  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "tmRow", "markerShowRow", "rbCreate"]) {
     const el = $(id);
     el.hidden = false; el.classList.add("foundry-only"); el.title = "Foundry Exclusive"; el.setAttribute("aria-disabled", "true");
     for (const c of el.children) c.inert = true; // the actor search and the Dynamic Rings button can't be clicked or tabbed to
@@ -1344,7 +1439,7 @@ function sizeView() {
   if (W === view.width && H === view.height) return;
   const fresh = !view.width;
   const oldS = cam.s, oldW = view.width, oldH = view.height;
-  view.width = comp.width = maskC.width = W; view.height = comp.height = maskC.height = H;
+  view.width = comp.width = maskC.width = markerLayer.width = W; view.height = comp.height = maskC.height = markerLayer.height = H;
   if (fresh || !oldW) fitView(); else { cam.x += (W - oldW) / 2; cam.y += (H - oldH) / 2; draw(); }
 }
 function zoomAt(f, sx, sy) {
@@ -1354,7 +1449,9 @@ function zoomAt(f, sx, sy) {
 function drawNow() {
   if (!$("rb").hidden) drawRB();
   if (!$("dr").hidden) drawDR();
+  if (!$("tm").hidden) drawTM();
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
+  drawMarkerLayer(); syncMarkerLoop();
   if (!cur) return;
   // The actor or the ring can change what size the grid box is, so the view is fitted again when it does.
   if (creatureScale() !== boxK) return fitView();
@@ -1418,7 +1515,7 @@ function newSelection(op, paint) {
   x.globalCompositeOperation = op === "sub" ? "destination-out" : "source-over";
   x.setTransform(SEL / 1024, 0, 0, SEL / 1024, 0, 0); x.fillStyle = "#fff";
   paint(x);
-  setSelection(c);
+  recSel(cur); setSelection(c);
 }
 function setSelection(c) {
   const d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, SEL, SEL).data;
@@ -1442,12 +1539,12 @@ function setSelection(c) {
   }
   $("selbar").hidden = !cur.sel; draw();
 }
-function clearSelection() { if (cur) cur.sel = null; lasso = null; $("selbar").hidden = true; draw(); }
+function clearSelection() { if (cur?.sel) { recSel(cur); cur.sel = null; } lasso = null; $("selbar").hidden = true; draw(); }
 function invertSelection() {
   if (!cur?.sel) return;
   const c = document.createElement("canvas"); c.width = c.height = SEL; const x = c.getContext("2d");
   x.fillStyle = "#fff"; x.fillRect(0, 0, SEL, SEL); x.globalCompositeOperation = "destination-out"; x.drawImage(cur.sel.canvas, 0, 0);
-  setSelection(c);
+  recSel(cur); setSelection(c);
 }
 function opFor(e) { return e.shiftKey ? "add" : e.altKey ? "sub" : selOp; }
 function finishLasso() {
@@ -1683,15 +1780,26 @@ $("zoomIn").onclick = () => zoomAt(1.4, view.width / 2, view.height / 2);
 $("zoomOut").onclick = () => zoomAt(1 / 1.4, view.width / 2, view.height / 2);
 $("zoomFit").onclick = fitView;
 new ResizeObserver(() => { if (!view.hidden) sizeView(); }).observe(stage);
-/* Undo history: brush strokes, moves and scaling, newest last. */
+/* Undo history: brush strokes, moves, scaling and selections, newest last. */
 const hist = (it) => (it.hist ??= []);
 function recXform(it) { hist(it).push({ t: "x", s: it.s, ox: it.ox, oy: it.oy }); }
+/* A selection step keeps only the mask canvas of the selection before it. Each mask is a 2048 px
+   canvas, so only the newest SEL_UNDO selection steps are kept. */
+const SEL_UNDO = 10;
+function recSel(it) {
+  const h = hist(it);
+  h.push({ t: "sel", c: it.sel?.canvas || null });
+  let n = 0;
+  for (let i = h.length - 1; i >= 0; i--) if (h[i].t === "sel" && ++n > SEL_UNDO) h.splice(i, 1);
+}
 let wheelRecAt = 0, zoomRec = false;
 function undo() {
   if (lasso) { lasso = null; draw(); return; }
   if (!cur) return;
   const h = cur.hist?.pop();
   if (!h) { if (cur.strokes.length) { cur.strokes.pop(); markEdited(cur); draw(); } return; }
+  // Selections aren't part of the token, so undoing one doesn't mark it as edited.
+  if (h.t === "sel") { if (h.c) setSelection(h.c); else { cur.sel = null; $("selbar").hidden = true; draw(); } return; }
   if (h.t === "x") { cur.s = h.s; cur.ox = h.ox; cur.oy = h.oy; syncControls(); }
   else if (h.t === "s") cur.strokes.pop();
   else if (h.t === "clear") cur.strokes = h.strokes;
@@ -1937,6 +2045,373 @@ $("drOpen").onclick = () => { $("dr").hidden = false; renderDR(); };
 $("drClose").onclick = () => { $("dr").hidden = true; };
 $("dr").addEventListener("click", (e) => { if (e.target === $("dr")) $("dr").hidden = true; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden) { $("dr").hidden = true; e.stopImmediatePropagation(); } }, true);
+
+// Turn Markers (inside Foundry): the world default from Foundry's Combat Tracker settings and the markers saved on
+// the server, as cards. The picked marker is kept per browser in prefs.markerId, like the picked ring; no id means
+// the world default.
+let tmData = null; // { world, list, canUpload, canRemove } from the last read of the list
+const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?|$)/i.test(src || "");
+const tmPick = () => tmData?.list.find((m) => m.id === prefs.markerId) ?? tmData?.world ?? null;
+async function loadTM() {
+  try { tmData = await host.turnMarkers(); }
+  catch (err) { tmData = null; toast("Couldn't read the turn markers: " + (err?.message || err), true); }
+  renderTM(); draw();
+}
+/* Picks a marker. A marker that keeps an animation or a Combat disposition choice (one saved from the editor, or the
+   world default's Combat Tracker settings) brings those back into the controls. */
+function useMarker(id) {
+  prefs.markerId = id;
+  const m = tmPick();
+  if (m?.animation) prefs.markerAnim = m.animation;
+  if (typeof m?.disposition === "boolean") prefs.markerColor = m.disposition ? "disposition" : "tint";
+  savePrefs(); syncMarkerControls(); renderTM(); draw();
+}
+function renderTM() {
+  if ($("tm").hidden || !tmData) return;
+  // A marker removed in another world goes back to the world default.
+  if (prefs.markerId && !tmData.list.some((m) => m.id === prefs.markerId)) { prefs.markerId = null; savePrefs(); }
+  $("tmUpload").hidden = $("tmSave").hidden = !tmData.canUpload;
+  const grid = $("tmList"); grid.replaceChildren();
+  const card = (m, saved) => {
+    const current = saved ? m.id === prefs.markerId : !prefs.markerId;
+    const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", current);
+    const pic = document.createElement("button"); pic.className = "pic";
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256; cv.dataset.url = m.url; pic.append(cv);
+    drawMarker(cv, null); // the ring alone until the marker has loaded
+    pic.title = "Use this turn marker"; pic.setAttribute("aria-label", "Use " + m.label);
+    pic.onclick = () => { useMarker(saved ? m.id : null); toast("Using " + m.label); };
+    const nm = document.createElement("div"); nm.textContent = m.label; nm.style.fontSize = ".9rem";
+    const row = document.createElement("div"); row.className = "row";
+    const use = document.createElement("button"); use.className = "btn"; use.textContent = current ? "In use" : "Use"; use.onclick = pic.onclick;
+    row.append(use);
+    if (saved && tmData.canRemove) {
+      const del = document.createElement("button"); del.className = "btn";
+      twoClick(del, "Remove", "Confirm removal", async () => {
+        try { await host.removeMarker(m.id); toast("Removed " + m.label); }
+        catch (err) { toast("Couldn't remove: " + (err?.message || err), true); }
+        loadTM();
+      });
+      row.append(del);
+    }
+    c.append(pic, nm, row); grid.append(c);
+  };
+  card(tmData.world, false);
+  for (const m of tmData.list) card(m, true);
+  $("tmPicked").textContent = tmPick()?.label ?? "";
+  drawTM(); tmCardPics();
+}
+// A marker can be an image or, for the world default, a video. A video shows its first frame.
+// Markers are asked for with cross-origin access first, which a tint needs to read their pixels when they come
+// from another server (the Forge's file server, for one). A server that refuses gets a plain load, and that
+// marker then shows untinted.
+const markerImg = (url) => markerLoad(url, true).catch(() => markerLoad(url, false));
+const markerLoad = (url, cors) => new Promise((res, rej) => {
+  const el = isVideo(url) ? document.createElement("video") : new Image();
+  if (cors) el.crossOrigin = "anonymous";
+  if (el.tagName === "VIDEO") { el.muted = true; el.preload = "auto"; }
+  el.addEventListener(el.tagName === "VIDEO" ? "loadeddata" : "load", () => res(el), { once: true });
+  el.addEventListener("error", () => rej(new Error("the turn marker didn't load")), { once: true });
+  el.src = url;
+});
+/* The marker in its chosen color: Own tint with its strength, or the actor's Combat disposition color at full
+   strength. This follows Foundry's disposition shader: in linear color, the marker is turned grey, then a pixel
+   darker than the tint becomes the tint darkened to match, and a lighter one runs from the tint toward white, so
+   highlights stay light. Strength mixes that back toward the marker's own colors. The colored copy is made at most
+   1024 px across and kept until the marker, color or strength changes. Without a color, the marker itself. */
+const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+const SRGB = Uint8ClampedArray.from({ length: 4096 }, (_, i) => { const v = i / 4095; return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055); });
+let markerTinted = null; // { key, canvas }
+function shownMarker() {
+  const img = pickedMarkerImg();
+  if (!img) return null;
+  const disp = prefs.markerColor === "disposition";
+  const color = disp ? host?.disposition?.($("actorSel").value, disposition) : prefs.markerTint, strength = disp ? 1 : prefs.markerStrength / 100;
+  if (!color || strength <= 0) return img;
+  const key = [tmImg.url, color, strength].join("|");
+  if (markerTinted?.key !== key) {
+    let canvas = null;
+    try { canvas = tintMarker(img, color, strength); } catch (e) { /* its pixels can't be read (see markerImg) */ }
+    markerTinted = { key, canvas };
+  }
+  return markerTinted.canvas ?? img;
+}
+function tintMarker(img, color, strength) {
+  const W0 = img.naturalWidth || img.videoWidth, H0 = img.naturalHeight || img.videoHeight, k = Math.min(1, 1024 / Math.max(W0, H0));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(W0 * k)); c.height = Math.max(1, Math.round(H0 * k));
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data, n = parseInt(color.slice(1), 16);
+  const tr = LIN[(n >> 16) & 255], tg = LIN[(n >> 8) & 255], tb = LIN[n & 255], t = 0.2126 * tr + 0.7152 * tg + 0.0722 * tb;
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue;
+    const r = LIN[p[i]], g = LIN[p[i + 1]], b = LIN[p[i + 2]], l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let cr, cg, cb;
+    if (l <= t) { const f = t > 0 ? l / t : 0; cr = tr * f; cg = tg * f; cb = tb * f; }
+    else { const f = (l - t) / (1 - t); cr = tr + (1 - tr) * f; cg = tg + (1 - tg) * f; cb = tb + (1 - tb) * f; }
+    p[i] = SRGB[Math.round((r + (cr - r) * strength) * 4095)];
+    p[i + 1] = SRGB[Math.round((g + (cg - g) * strength) * 4095)];
+    p[i + 2] = SRGB[Math.round((b + (cb - b) * strength) * 4095)];
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+/* The turn marker on its own layer under the main view, behind everything, as Foundry draws it behind the token.
+   It uses the view's zoom and pan. The marker is cut to Foundry's square first (a size over 100% crops it, since
+   that's what will be saved into its image), then placed around the token's center, so the whole cut image can
+   turn and pulse there the way Foundry moves it. time is in milliseconds, like requestAnimationFrame's. */
+function drawMarkerLayer(time = performance.now()) {
+  const x = markerCtx;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, markerLayer.width, markerLayer.height);
+  const marker = cur && prefs.markerOn && inFoundry ? shownMarker() : null;
+  if (!marker) return;
+  x.setTransform(cam.s, 0, 0, cam.s, cam.x, cam.y);
+  placeMarker(x, marker, markerRect(TPL[cur.tpl]), time);
+}
+/* Draws a marker into its square m on a canvas already set to the token's 1024 px frame, cut to the square, at
+   the Turn marker size, turned and pulsed for the given time. Both the main preview and Turn Markers use it. */
+function placeMarker(x, marker, m, time) {
+  const [mx, my, s] = m, k = prefs.markerScale / 100;
+  x.save();
+  x.translate(mx + s / 2, my + s / 2);
+  // Foundry's own formulas (its turn-marker.mjs): spin is in turns a minute and pulse in beats a minute.
+  const a = markerMotion();
+  if (a) {
+    const p = a.pulse, pulse = p.min + (p.max - p.min) * (0.5 + 0.5 * Math.sin((time * 2 * Math.PI * p.speed) / 60000));
+    x.rotate(((time * 2 * Math.PI * a.spin) / 60000) % (2 * Math.PI));
+    x.scale(pulse, pulse);
+  }
+  x.beginPath(); x.rect(-s / 2, -s / 2, s, s); x.clip();
+  x.imageSmoothingQuality = "high";
+  x.drawImage(marker, (-s * k) / 2, (-s * k) / 2, s * k, s * k);
+  x.restore();
+}
+// Foundry's turn marker animations, from its combat-config.mjs, under the same ids the Animation buttons use. Spin is
+// in turns a minute (negative turns anticlockwise); pulse is in beats a minute, between min and max size.
+const MARKER_ANIM = {
+  spin: { spin: -4, pulse: { speed: 0, min: 1, max: 1 } },
+  pulse: { spin: 0, pulse: { speed: 30, min: 0.9, max: 1.1 } },
+  spinPulse: { spin: -4, pulse: { speed: 30, min: 0.9, max: 1.1 } },
+};
+// With the computer set to reduce motion, the marker stays still.
+const stillMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const markerMotion = () => (stillMotion.matches ? null : MARKER_ANIM[prefs.markerAnim] ?? null);
+/* The animation loop redraws only the markers, once a frame, and runs only while there's something to move and the
+   page is in view: the main preview's marker layer (inside Foundry, Show Turn Marker ticked, a token loaded, the
+   marker loaded, and Turn Markers closed, since it covers the view) or the Turn Markers preview while that's open.
+   Each redraw of the view checks it again (syncMarkerLoop), so it stops or starts as soon as any of those change. */
+let markerRaf = 0;
+const layerMoves = () => !!(cur && prefs.markerOn && inFoundry && tmImg?.img && $("tm").hidden);
+const menuMoves = () => !$("tm").hidden && !!tmImg?.img;
+const markerAnimates = () => !!(markerMotion() && document.visibilityState === "visible" && (layerMoves() || menuMoves()));
+function syncMarkerLoop() {
+  if (markerAnimates()) { if (!markerRaf) markerRaf = requestAnimationFrame(markerFrame); }
+  else if (markerRaf) { cancelAnimationFrame(markerRaf); markerRaf = 0; }
+}
+function markerFrame(time) {
+  markerRaf = 0;
+  if (!markerAnimates()) return;
+  if (layerMoves()) drawMarkerLayer(time);
+  if (menuMoves()) paintTM(time);
+  markerRaf = requestAnimationFrame(markerFrame);
+}
+document.addEventListener("visibilitychange", syncMarkerLoop);
+stillMotion.addEventListener("change", () => draw());
+/* The picked turn marker for Send, drawn the way the preview shows it. Foundry stretches a marker to a square
+   1.5 times the token's width, so the image is that square: the marker stretched to it, scaled by Turn marker
+   size (smaller leaves room around it, bigger crops its edges) and with Own tint baked in. With Combat disposition
+   it keeps its own colors, since Foundry colors it for each token. The square is the marker's own size, up to
+   1024 px. A video marker is linked as it is, so Foundry still plays it; size and Own tint only apply to images.
+   Returns { blob } or { src } with the animation and whether disposition is on. */
+async function encodeMarker() {
+  const m = tmPick();
+  if (!m) throw new Error("no turn marker is picked");
+  const animation = prefs.markerAnim, disposition = prefs.markerColor === "disposition";
+  // An unedited marker (100% size and no Own tint to bake in) is linked as it is, so the send adds no file. A video
+  // marker is always linked, since only images can be resized or tinted.
+  const unedited = prefs.markerScale === 100 && (disposition || prefs.markerStrength <= 0);
+  if (unedited || isVideo(m.url)) return { src: m.src, animation, disposition };
+  const img = pickedMarkerImg() ?? (await markerImg(m.url));
+  const side = Math.min(1024, Math.max(img.naturalWidth, img.naturalHeight)), k = prefs.markerScale / 100;
+  const c = document.createElement("canvas"); c.width = c.height = side;
+  let blob = null;
+  try {
+    const art = disposition || prefs.markerStrength <= 0 ? img : tintMarker(img, prefs.markerTint, prefs.markerStrength / 100);
+    const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
+    x.drawImage(art, (side * (1 - k)) / 2, (side * (1 - k)) / 2, side * k, side * k);
+    blob = await new Promise((res) => c.toBlob(res, "image/webp", 0.9));
+  } catch (e) {
+    // The marker's server didn't allow reading its pixels (see markerImg).
+    throw new Error("this turn marker's server doesn't let the tool read it, so it can't be saved. Upload it in Turn Markers instead");
+  }
+  if (blob?.type !== "image/webp") throw new Error("this browser can't write WebP files");
+  return { blob, animation, disposition };
+}
+/* Where Foundry draws a token's turn marker: a square 1.5 times the token's grid box, centered on it. scale is
+   the Turn marker size (1 is 100%); the marker is saved into an image of that same square, so a bigger marker
+   is cropped to it (see drawNow). */
+function markerRect(T, scale = 1) {
+  const [gx, gy, gs] = gridBox(T), ms = gs * 1.5 * scale;
+  return [gx + gs / 2 - ms / 2, gy + gs / 2 - ms / 2, ms, ms];
+}
+/* Draws a marker the way Foundry places it, with the token's ring and background over it and no character art.
+   Foundry centers the marker on the token and stretches it to a square 1.5 times the token's width (the grid
+   box), behind the token. The canvas is zoomed to fit the marker square and the ring together. */
+function drawMarker(c, img) {
+  const size = c.width, x = c.getContext("2d");
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
+  if (!ring.naturalWidth) return;
+  const T = TPL[cur?.tpl ?? "standard"], m = markerRect(T), ms = m[2], r = ringRect(T);
+  const x0 = Math.min(m[0], r[0]), y0 = Math.min(m[1], r[1]), x1 = Math.max(m[0] + ms, r[0] + r[2]), y1 = Math.max(m[1] + ms, r[1] + r[3]);
+  const side = Math.max(x1 - x0, y1 - y0), k = size / side;
+  x.setTransform(k, 0, 0, k, -((x0 + x1) / 2 - side / 2) * k, -((y0 + y1) / 2 - side / 2) * k);
+  x.imageSmoothingQuality = "high";
+  if (img) x.drawImage(img, ...m);
+  drawBack(x, T); x.drawImage(shownRing().ring, ...r);
+}
+// The picked marker, loaded once and kept until another is picked. The menu's preview and the main preview both
+// draw it. Returns null while it loads; both previews are drawn again once it has.
+let tmImg = null; // { url, img }
+function pickedMarkerImg() {
+  const m = tmPick();
+  if (!m) return null;
+  if (tmImg?.url !== m.url) {
+    const url = m.url; tmImg = { url, img: null };
+    markerImg(url).then((img) => { if (tmImg?.url === url) { tmImg.img = img; draw(); } }).catch(() => {});
+  }
+  return tmImg.img;
+}
+/* The Turn Markers preview: the picked marker at its size and color behind the token, like the Rings & Backgrounds
+   preview (background, ring, token art, then the ring's inner parts over the art). The token part only changes when
+   the token or the settings do, so it's drawn once into tmStack here, and each animation frame (paintTM) only draws
+   the moving marker and lays that copy over it. The view is zoomed to the marker with room for its pulse, the ring
+   and the art. */
+const tmStack = document.createElement("canvas");
+let tmFrame = null; // { k, ox, oy }: canvas pixels per frame pixel, and the frame point at the canvas's corner
+function drawTM() {
+  const c = $("tmView"), size = Math.min(1024, Math.round(c.clientWidth * DPR()));
+  if (!size || !tmPick() || !ring.naturalWidth) return;
+  if (c.width !== size) c.width = c.height = size;
+  const T = TPL[cur?.tpl ?? "standard"], m = markerRect(T, 1.1), [fx, fy, fs] = fitBox(ringRect(T));
+  const x0 = Math.min(m[0], fx), y0 = Math.min(m[1], fy), x1 = Math.max(m[0] + m[2], fx + fs), y1 = Math.max(m[1] + m[3], fy + fs);
+  const side = Math.max(x1 - x0, y1 - y0), k = size / side, ox = (x0 + x1) / 2 - side / 2, oy = (y0 + y1) / 2 - side / 2;
+  tmFrame = { k, ox, oy };
+  tmStack.width = tmStack.height = size;
+  const x = tmStack.getContext("2d"), shown = shownRing(), at = (s) => x.setTransform(s, 0, 0, s, -ox * k, -oy * k);
+  x.imageSmoothingQuality = "high"; at(k);
+  drawBack(x, T, true);
+  x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
+  if (cur) {
+    at(1); x.drawImage(renderToken(cur, Math.round(1024 * k)), 0, 0);
+    at(k);
+    if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
+  }
+  paintTM();
+}
+function paintTM(time = performance.now()) {
+  const c = $("tmView"), x = c.getContext("2d");
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+  if (!tmFrame) return;
+  const { k, ox, oy } = tmFrame, marker = shownMarker();
+  if (marker) {
+    x.setTransform(k, 0, 0, k, -ox * k, -oy * k);
+    placeMarker(x, marker, markerRect(TPL[cur?.tpl ?? "standard"]), time);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  x.drawImage(tmStack, 0, 0);
+}
+// The card pictures, drawn one at a time. Each marker is loaded, drawn small and let go, so an open menu
+// doesn't hold every marker at full size. A newer fill or closing the menu stops an older one.
+async function tmCardPics() {
+  const run = (tmCardPics.run = (tmCardPics.run || 0) + 1);
+  for (const cv of $("tmList").querySelectorAll("canvas")) {
+    const img = await markerImg(cv.dataset.url).catch(() => null);
+    if (run !== tmCardPics.run || $("tm").hidden) return;
+    drawMarker(cv, img);
+  }
+}
+// The preview follows the window's size, and is drawn once it first has one.
+new ResizeObserver(() => { if (!$("tm").hidden) drawTM(); }).observe($("tmView"));
+
+// Turn marker controls in the main panel, kept per browser like the ring settings. Their options only show inside
+// Foundry with Show Turn Marker ticked; the tint color and strength step aside for Combat disposition.
+function syncMarkerControls() {
+  $("showMarker").checked = !!prefs.markerOn;
+  $("markerScale").value = prefs.markerScale; $("markerScaleVal").textContent = prefs.markerScale + "%";
+  for (const [id, v] of [["markerAnim", prefs.markerAnim], ["markerColor", prefs.markerColor]])
+    for (const b of $(id).children) b.setAttribute("aria-pressed", b.dataset.v === v);
+  $("markerTintRow").hidden = prefs.markerColor === "disposition";
+  $("markerTint").value = prefs.markerTint;
+  $("markerStrength").value = prefs.markerStrength; $("markerStrengthVal").textContent = prefs.markerStrength + "%";
+}
+function setMarker(key, value) { prefs[key] = value; savePrefs(); syncMarkerControls(); draw(); }
+/* The Disposition pickers, one in the main panel and one in Turn Markers, show the same choice. It belongs to the
+   picked actor (setActor sets it from the actor's token), so it isn't kept with the browser's settings. Foundry's
+   values: 1 friendly, 0 neutral, -1 hostile, -2 secret; null with no actor. */
+let disposition = null;
+function syncDisposition() {
+  for (const b of document.querySelectorAll(".disp-pick button")) b.setAttribute("aria-pressed", String(Number(b.dataset.v) === disposition));
+}
+for (const seg of document.querySelectorAll(".disp-pick")) seg.onclick = (e) => {
+  const v = e.target.closest("button")?.dataset.v;
+  if (v === undefined || !$("actorSel").value) return; // there's nothing to set without an actor
+  disposition = Number(v); syncDisposition(); draw();
+};
+const segPick = (key) => (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setMarker(key, v); };
+$("showMarker").onchange = (e) => setMarker("markerOn", e.target.checked);
+$("markerScale").oninput = (e) => setMarker("markerScale", +e.target.value);
+$("markerAnim").onclick = segPick("markerAnim");
+$("markerColor").onclick = segPick("markerColor");
+$("markerTint").oninput = (e) => setMarker("markerTint", e.target.value);
+$("markerStrength").oninput = (e) => setMarker("markerStrength", +e.target.value);
+syncMarkerControls();
+$("tmFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const name = f.name.replace(/\.[^.]+$/, ""), type = (f.name.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase();
+  toast("Uploading " + name + "...");
+  try { const m = await host.uploadMarker({ name, image: f, type }); prefs.markerId = m.id; savePrefs(); toast("Saved " + name + " to the turn markers"); }
+  catch (err) { toast("Couldn't upload: " + (err?.message || err), true); }
+  loadTM();
+};
+/* Save as new turn marker: the marker as the editor shows it (size and Own tint baked in by encodeMarker) goes on the
+   shared list under the name given, keeping its animation and Combat disposition choice. The new marker is then
+   picked with size back at 100% and no tint, since its look is now in its image and would otherwise apply twice. */
+$("tmSave").onclick = () => {
+  const m = tmPick(), st = $("tmSaveStatus"), video = !!m && isVideo(m.url);
+  $("tmSaveName").value = m?.label ?? "";
+  st.textContent = video ? "A video marker can't be saved as a new one. Pick an image marker to edit and save." : "";
+  st.className = "hint info send-status" + (video ? " err" : "");
+  $("tmSaveGo").disabled = video || !m;
+  $("tmSaveDlg").hidden = false; $("tmSaveName").focus(); $("tmSaveName").select();
+};
+const closeTMSave = () => { $("tmSaveDlg").hidden = true; };
+$("tmSaveCancel").onclick = closeTMSave;
+$("tmSaveName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("tmSaveGo").click(); });
+$("tmSaveGo").onclick = async () => {
+  const name = $("tmSaveName").value.trim(), st = $("tmSaveStatus");
+  if (!name) { st.textContent = "Give the marker a name."; st.className = "hint info send-status err"; return; }
+  $("tmSaveGo").disabled = $("tmSaveCancel").disabled = true;
+  st.textContent = "Saving..."; st.className = "hint info send-status";
+  try {
+    const { blob, animation, disposition } = await encodeMarker();
+    if (!blob) throw new Error("a video marker can't be saved as a new one");
+    const saved = await host.uploadMarker({ name, image: blob, type: "webp", animation, disposition });
+    Object.assign(prefs, { markerId: saved.id, markerScale: 100, markerStrength: 0 });
+    savePrefs(); syncMarkerControls(); closeTMSave(); toast("Saved " + name + " to the turn markers");
+    await loadTM();
+  } catch (err) {
+    st.textContent = "Couldn't save: " + (err?.message || err); st.className = "hint info send-status err";
+  } finally { $("tmSaveGo").disabled = $("tmSaveCancel").disabled = false; }
+};
+$("tmOpen").onclick = () => { $("tm").hidden = false; loadTM(); };
+// Closing redraws, so the main preview's marker picks up its animation again (it rests while Turn Markers is open).
+function closeTM() { $("tm").hidden = true; draw(); }
+$("tmClose").onclick = closeTM;
+$("tm").addEventListener("click", (e) => { if (e.target === $("tm")) closeTM(); });
+// Escape closes the Save Turn Marker dialog first, then Turn Markers itself.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("tm").hidden) return;
+  if (!$("tmSaveDlg").hidden) closeTMSave(); else closeTM();
+  e.stopImmediatePropagation();
+}, true);
 $("showGhost").onchange = (e) => { prefs.ghost = e.target.checked; savePrefs(); draw(); };
 $("size").onchange = (e) => { if (!cur) return; cur.size = e.target.value; markEdited(cur); };
 $("showBox").onchange = (e) => { prefs.box = e.target.checked; savePrefs(); draw(); };
@@ -2310,6 +2785,8 @@ function setActor(id) {
   $("actorImg").src = a?.img ?? "";
   $("actorImg").style.visibility = a ? "visible" : "hidden";
   host.selected(a?.id ?? "");
+  // The Disposition pickers start at this actor's own disposition.
+  disposition = a ? host.actorDisposition?.(a.id) ?? null : null; syncDisposition();
   foundryRing(a?.id ?? "");
   if (cur) fitView();
   syncLoadEdits();
@@ -2412,7 +2889,8 @@ async function foundryRing(id) {
 function attachHost(h, actorId) {
   host = h;
   $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
-  $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; bakeNote();
+  $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
+  if (host.turnMarkers) loadTM(); // so the main preview has the picked marker without opening the menu
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
   setActor(actorId || "");
@@ -2440,6 +2918,7 @@ $("sendActor").onclick = () => {
   fillWild(id);
   $("sendPlacedSec").hidden = !!host.isPack?.(id);   // compendium actors have no tokens on scenes
   $("sendStatus").textContent = ""; $("sendStatus").className = "hint info send-status";
+  $("sendMarker").checked = !!prefs.markerOn;
   syncApprovalNote();
   syncSendPortrait(); $("sendDlg").hidden = false; $("sendGo").focus();
 };
@@ -2472,6 +2951,8 @@ function syncWild() {
 }
 /* Players without upload permission send to the GM for approval; say so before they send. */
 function syncApprovalNote() {
+  // The turn marker box is only for Foundry and for users who upload directly (approval support comes later).
+  $("sendMarkerSec").hidden = !(inFoundry && host?.turnMarkers) || !!host?.needsGM?.($("sendWild").checked);
   const st = $("sendStatus");
   if (st.classList.contains("err") || $("sendGo").disabled) return;
   st.textContent = host?.needsGM?.($("sendWild").checked) ? "Your GM will be asked to approve this before it's uploaded." : "";
@@ -2519,6 +3000,9 @@ $("sendGo").onclick = async () => {
   try {
     const msg = await host.send({ actorId: $("actorSel").value, usePortrait: $("sendPortrait").checked,
       portraitFile: sendPortraitFile, updatePlaced: $("sendPlaced").checked, wildcard,
+      marker: !$("sendMarkerSec").hidden && $("sendMarker").checked,
+      // Only a changed disposition is sent, so a send never rewrites one it didn't change.
+      disposition: disposition !== null && disposition !== host.actorDisposition?.($("actorSel").value) ? disposition : null,
       portraitFrom: $("sendPortraitFromRow").hidden ? null : $("sendPortraitFrom").value || null },
       (m) => { st.textContent = m; st.className = "hint info send-status"; });
     closeSend(); toast(msg); syncLoadEdits();
@@ -2639,6 +3123,6 @@ async function rebuildToken(text, ringSrc, cut) {
   return encode(await importEdit(text));
 }
 
-window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw };
+window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw, encodeMarker };
 if (!BACKGROUND) loadKeptList();
 </script>
