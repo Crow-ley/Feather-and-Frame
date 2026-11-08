@@ -1569,8 +1569,36 @@ class SizeLockApp extends ApplicationV2 {
 }
 
 // Entry points
+/* Open the tool with an image already in the token list, for other modules. image is a Foundry path or a
+   full address; name is the file name to show. Resolves true once the image is added, false otherwise. */
+async function openWithImage({ actor = null, image, name } = {}) {
+  const app = openApp(actor);
+  if (!(app instanceof FeatherFrameApp)) return false;   // openApp already said why
+  const started = Date.now();
+  let tool = app.tool;
+  while (!tool?.addFromUrl) {
+    if (app.state === ApplicationV2.RENDER_STATES.CLOSED || Date.now() - started > 8000) return false;
+    await new Promise((r) => setTimeout(r, 100));
+    tool = app.tool;
+  }
+  try { return await tool.addFromUrl(fullUrl(image), name); }
+  catch (e) {
+    console.error(`${TITLE} | open image`, e);
+    ui.notifications.error(`${TITLE}: ${e?.message ?? e}`);
+    return false;
+  }
+}
+
 Hooks.once("ready", async () => {
-  game.modules.get(ID).api = { open: openApp };
+  game.modules.get(ID).api = {
+    /* open(), open(actor), or open({ actor, image, name }). With an image it returns a promise of true or
+       false; without one it returns the window, as before. */
+    open: (arg) => (arg == null || arg instanceof Actor ? openApp(arg) : "image" in arg ? openWithImage(arg) : openApp(arg.actor)),
+    /* Whether this user may open the tool at all (GMs always, players when the GM allows it). */
+    canOpen: () => canUse(),
+    /* What this version can do, so other modules can check before offering a button. */
+    features: { openImage: true },
+  };
 });
 
 // Actors sidebar button

@@ -61,6 +61,17 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 
 You can also open the tool from the Actors sidebar or an actor's right-click menu.
 
+### For other modules and macros
+
+```js
+const ff = game.modules.get("feather-and-frame")?.api;
+ff.open();                                   // open the tool
+ff.open(actor);                              // open it for an actor
+await ff.open({ image: "assets/art/hero.webp", actor, name: "hero.webp" });   // open it with an image loaded
+```
+
+With `image`, the picture is added to the token list and selected, ready to fit, and the call resolves to `true` once it is in. `actor` and `name` are optional. `ff.features?.openImage` is `true` in versions that take an image, and `ff.canOpen()` says whether the current user may open the tool.
+
 ## Without Foundry
 
 The tool also works on its own for other VTTs or plain token making. Each release has a download for this:

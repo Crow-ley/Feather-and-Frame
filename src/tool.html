@@ -3123,6 +3123,25 @@ async function rebuildToken(text, ringSrc, cut) {
   return encode(await importEdit(text));
 }
 
-window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw, encodeMarker };
-if (!BACKGROUND) loadKeptList();
+/* Add an image another module points at (the module's api.open({ image })) to the token list and
+   select it, as if the file had been dropped in. url must be a full address; name is the file name to
+   show, taken from the address when left out. Waits for the kept list so the new token is the one
+   selected. Returns true once it is added. */
+async function addFromUrl(url, name) {
+  await keptListReady;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`couldn't load the image (${res.status})`);
+  const blob = await res.blob();
+  let base = name;
+  if (!base) { try { base = decodeURIComponent(new URL(url).pathname.split("/").pop()); } catch (e) { /* fall through */ } }
+  const file = new File([blob], base || "image.png", { type: blob.type });
+  const before = items.length;
+  await addFiles([file]);
+  const it = items[before];
+  if (it && it !== cur) select(it);
+  return !!it;
+}
+
+window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw, encodeMarker, addFromUrl };
+const keptListReady = BACKGROUND ? Promise.resolve() : loadKeptList().catch(() => {});
 </script>
