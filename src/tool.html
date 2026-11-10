@@ -1,7 +1,7 @@
 <title>Feather &amp; Frame: Dynamic Token Studio</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <style>
-/* Fonts ship with the module (SIL Open Font License, see assets/fonts), so the page makes no outside requests. */
+/* Fonts ship with the module, so the page makes no outside requests. */
 @font-face { font-family: "IM Fell English SC"; font-weight: 400; font-display: swap; src: url("assets/fonts/im-fell-english-sc.woff") format("woff"); }
 @font-face { font-family: "Alegreya Sans"; font-weight: 400; font-display: swap; src: url("assets/fonts/alegreya-sans-400.woff") format("woff"); }
 @font-face { font-family: "Alegreya Sans"; font-weight: 500; font-display: swap; src: url("assets/fonts/alegreya-sans-500.woff") format("woff"); }
@@ -35,24 +35,26 @@ header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; positio
 .help-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .help-head h2 { margin: 0; font: 400 1.1rem/1.2 var(--display); color: var(--brass); }
 .help-pop p { margin: 0 0 10px; font-size: .85rem; color: var(--muted); line-height: 1.4; }
-.help-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); color: var(--text); text-decoration: none; text-align: left; cursor: pointer; font: inherit; }
+.help-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); color: var(--fg); text-decoration: none; text-align: left; cursor: pointer; font: inherit; }
 .help-link:hover { border-color: var(--brass); }
 .help-link img { width: 36px; height: 36px; border-radius: 50%; flex: none; }
 .help-link span { display: flex; flex-direction: column; min-width: 0; }
 .help-link small { color: var(--muted); font-size: .78rem; }
 .help-pop .help-ver { margin: 10px 0 0; font-size: .75rem; text-align: right; }
 h1 { font: 400 1.6rem/1 var(--display); letter-spacing: .02em; margin: 0; color: var(--brass); text-wrap: balance; }
-header p { margin: 0; color: var(--muted); font-size: .9rem; flex: 1 1 260px; min-width: 0; }
+header p { margin: 0; color: var(--muted); font-size: .9rem; min-width: 0; }
 .work { display: grid; grid-template-columns: 230px minmax(0, 1fr) 290px; gap: 12px; min-height: 0; }
 .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 0; min-width: 0; }
 .list { display: flex; flex-direction: column; overflow: hidden; }
-.list-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); gap: 8px; }
+.list-head { display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); gap: 8px; }
 .label { font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--brass); }
 .items { overflow-y: auto; flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .item { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 8px; align-items: center; padding: 5px 28px 5px 5px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; background: none; text-align: left; width: 100%; }
 .item .x { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 5px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; opacity: .55; }
+.item .x::after { content: ""; position: absolute; inset: -3px; } /* click area 28 px, look unchanged */
 .item:hover .x, .item[aria-current="true"] .x, .item .x:focus-visible { opacity: 1; }
 .item .x:hover { color: var(--fg); border-color: var(--blood); background: color-mix(in srgb, var(--blood) 25%, transparent); }
+.item .x.armed { opacity: 1; color: var(--fg); border-color: var(--blood); background: var(--blood); }
 .list-opts { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .list-opts select { flex: 1; min-width: 0; padding: 4px 6px; font-size: .85rem; }
 .icon-btn { border: 1px solid var(--line); background: var(--raise); border-radius: 5px; padding: 2px 8px; cursor: pointer; font-size: .8rem; color: var(--muted); }
@@ -72,7 +74,7 @@ header p { margin: 0; color: var(--muted); font-size: .9rem; flex: 1 1 260px; mi
 .stage { position: relative; overflow: hidden;
   background-color: #0f0d12; background-image: linear-gradient(45deg, #17141b 25%, transparent 25%, transparent 75%, #17141b 75%), linear-gradient(45deg, #17141b 25%, transparent 25%, transparent 75%, #17141b 75%); background-size: 24px 24px; background-position: 0 0, 12px 12px; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; }
-/* The turn marker's own layer, under the view, so animating it doesn't redraw the token. Clicks pass through. */
+/* The turn marker's own layer, so animating it doesn't redraw the token. */
 #markerLayer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #view.cross { cursor: crosshair; }
 #view.panning, #view.panning.brush { cursor: move; }
@@ -110,7 +112,6 @@ body.no-hints .tip { display: none; }
 .tip-wrap:has(> .foundry-only) .tip { display: none; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 .quad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; width: 112px; height: 112px; flex: none; position: relative; }
-.quad button:nth-child(1) { text-align: left; } 
 .quad button { border: 1px solid var(--line); background: var(--raise); cursor: pointer; font-size: .7rem; color: var(--muted); display: flex; padding: 4px; }
 .quad button:nth-child(1) { align-items: flex-start; justify-content: flex-start; }
 .quad button:nth-child(2) { align-items: flex-start; justify-content: flex-end; }
@@ -121,7 +122,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .quad-wrap { display: flex; gap: 12px; align-items: center; }
 .hint { font-size: .82rem; color: var(--muted); margin: 0; }
 .no-hints .hint:not(.info) { display: none !important; }
-.group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .check.small { font-size: .8rem; color: var(--muted); }
 .list-hint { padding: 0 10px 8px; border-bottom: 1px solid var(--line); }
 input[type=range] { width: 100%; accent-color: var(--brass); }
@@ -130,7 +130,8 @@ input[type=color] { background: var(--bg); border: 1px solid var(--line); border
 .check { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
 .check input { accent-color: var(--brass); }
 kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
-.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--raise); border: 1px solid var(--brass); padding: 8px 14px; border-radius: 6px; font-size: .9rem; max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--raise); border: 1px solid var(--brass); padding: 8px 14px; border-radius: 6px; font-size: .9rem; max-width: calc(100% - 32px); opacity: 0; pointer-events: none; } /* stays in the page so screen readers announce it */
+.toast.show { opacity: 1; }
 .toast.err { border-color: var(--blood); }
 .nav { display: flex; gap: 6px; }
 .nav .btn { flex: 1; }
@@ -144,41 +145,33 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-card .pic { aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; border-radius: 6px; background-color: #0f0d12; background-size: contain; background-position: center; background-repeat: no-repeat; }
 .lib-card input { font-size: .85rem; padding: 4px 6px; }
 .lib-card .pic canvas { display: block; width: 100%; height: 100%; } /* Turn Markers card pictures */
-.lib-card .row { justify-content: space-between; }
 .lib-card .btn { padding: 4px 8px; font-size: .82rem; }
 .rb-box { width: min(1100px, 100%); height: min(90vh, 900px); }
 .rb-body { flex: 1; display: flex; gap: 14px; padding: 14px; min-height: 0; }
-/* The preview box runs the full height of the window, with the Create Dynamic Ring button under it. */
-.rb-side { flex: none; width: min(360px, 38vw); display: flex; flex-direction: column; gap: 8px; }
-#ringUpDlg, #tmSaveDlg { z-index: 60; } /* opened from Rings & Backgrounds or Turn Markers, so they sit above those windows */
-.rb-view { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 8px; background: #0f0d12; }
+.rb-side { flex: none; width: min(360px, 38vw); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+#ringUpDlg, #tmSaveDlg { z-index: 60; } /* above the windows that open them */
+.rb-view { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 8px; background: #0f0d12; }
 .rb-canvas { flex: 1; display: flex; align-items: center; }
 .rb-canvas canvas { width: 100%; aspect-ratio: 1; }
 .rb-tint, .rb-band { display: flex; flex-direction: column; gap: 8px; }
-.rb-tint[hidden], .rb-band[hidden], .rb-half[hidden] { display: none; }
 .rb-half { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rb-half > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; }
 .rb-tint-color { display: flex; flex-wrap: wrap; gap: 6px; }
 .rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
 .rb-tint-color input { flex: 1; min-width: 60px; height: auto; }
-/* Rings and backgrounds each get half the height and scroll on their own. */
 .rb-lists { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.rb-sec h3 { margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
-/* The size slider gets the full width under the title and buttons, so the bar is long enough to be precise. */
+.rb-sec h3 { flex: 1; margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
 .rb-size { order: 1; flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
-.rb-sec h3 { flex: 1; }
-/* In Dynamic Rings the Preview Dynamic Tint checkbox sits right after the heading. */
 #dr .rb-sec { justify-content: flex-start; gap: 16px; }
 #dr .rb-sec h3 { flex: none; }
 .rb-size .label { white-space: nowrap; }
 .rb-size input { flex: 1; min-width: 0; }
-/* Sliders with nothing to change are greyed out along with their labels. */
+/* Disabled sliders grey out with their labels. */
 #rb input:disabled, #rb div:has(> input[type=range]:disabled) > .label { opacity: .45; }
 #rb input[type=color]:disabled { cursor: default; }
-/* Room for the scrollbar is always kept, so a list that starts or stops scrolling after an upload or a
-   remove keeps its width and its number of columns. */
+/* Always keeps room for the scrollbar, so the columns don't jump. */
 .rb-lists .lib-grid { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; align-content: start; padding: 8px 4px 8px 0;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 @media (max-width: 640px) { .rb-body { flex-direction: column; overflow-y: auto; } .rb-side { width: 100%; max-width: 360px; } .rb-lists { display: block; } .rb-lists .lib-grid { overflow: visible; } }
@@ -190,7 +183,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .actor-pick { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px; background: var(--panel); }
 .actor-pick.over { border-color: var(--brass); background: var(--raise); }
 .actor-pick img { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; flex: none; background: var(--bg); }
-/* The actor's picture runs the full height of the two fields, as a portrait, cropped from the top so faces stay in view. */
+/* Cropped from the top so faces stay in view. */
 .actor-pick > img { width: 54px; height: auto; align-self: stretch; object-position: center top; }
 .actor-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; position: relative; }
 .actor-hits { position: absolute; top: 34px; left: 0; right: 0; z-index: 20; max-height: 260px; overflow-y: auto; background: var(--panel); border: 1px solid var(--brass); border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
@@ -222,7 +215,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .portrait-from { gap: 8px; font-size: .9rem; flex-wrap: nowrap; }
 .portrait-from select { width: auto; max-width: 200px; padding: 3px 6px; text-overflow: ellipsis; }
 .send-body .wild-list { margin-left: 24px; width: fit-content; max-width: calc(100% - 24px); padding-right: 14px; }
-
 .send-status.err { color: var(--blood); } .send-status.ok { color: var(--ok); }
 .send-foot { display: flex; justify-content: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .send-foot .btn { min-width: 110px; }
@@ -234,14 +226,12 @@ header { justify-content: center; text-align: center; }
 header p { flex: 0 1 auto; }
 .side, .side .label, .side .hint, .list-head, .list-opts, .list-hint { text-align: center; }
 .side .label { display: block; }
-.side .check, .side .row, .group-head, .list-head, .list-opts, .quad-wrap { justify-content: center; }
-.group-head { gap: 14px; flex-wrap: wrap; }
-/* Section collapse buttons: the button sits in the heading's top right corner, and a collapsed
-   section keeps only its heading row. The heading gets room on both sides so it stays centered. */
+.side .check, .side .row, .list-head, .list-opts, .quad-wrap { justify-content: center; }
+/* Section collapse buttons */
 .side > .group[data-sec] { position: relative; }
 .side > .group[data-sec] > :first-child { padding-inline: 22px; }
 .side > .group.collapsed > :not(:first-child):not(.sec-btn) { display: none !important; }
-.sec-btn { position: absolute; top: -2px; right: 0; border: 0; background: none; padding: 2px 4px; line-height: 1; cursor: pointer; color: var(--muted); font-size: .9rem; transition: transform .15s; }
+.sec-btn { position: absolute; top: -7px; right: -3px; border: 0; background: none; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; line-height: 1; /* 28 px click area, arrow stays put */ cursor: pointer; color: var(--muted); font-size: .9rem; transition: transform .15s; }
 .sec-btn:hover { color: var(--fg); }
 .collapsed > .sec-btn { transform: rotate(-90deg); }
 .quad-wrap { flex-wrap: wrap; }
@@ -261,18 +251,19 @@ header p { flex: 0 1 auto; }
   <header>
     <h1>Feather &amp; Frame: Dynamic Token Studio</h1>
     <p>Make Foundry ring tokens from your character art.</p>
+    <label class="check small"><input type="checkbox" id="showHints" checked> Instruction text</label>
     <button class="help-btn" id="helpBtn" aria-label="Help" aria-expanded="false" aria-controls="helpPop" title="Help">?</button>
     <input id="files" type="file" accept="image/*" multiple hidden>
   </header>
 
   <div class="work">
-    <div class="col col-left">
+    <div class="col">
     <div class="actor-pick" id="actorPick" hidden title="Drag an actor from the Actors sidebar here, or choose one">
       <img id="actorImg" alt="">
       <div class="actor-fields">
         <input id="actorFind" type="text" placeholder="Search actors..." aria-label="Search actors" autocomplete="off" spellcheck="false">
         <div class="actor-hits" id="actorHits" hidden></div>
-        <select id="actorSel" aria-label="Actor"><option value="">Choose an actor...</option></select>
+        <select id="actorSel" aria-label="Actor"><option value="">Choose an Actor...</option></select>
       </div>
     </div>
     <button class="btn load-edits" id="loadEdits" hidden title="Bring back the edits saved the last time you sent to this actor">Load Edits</button>
@@ -315,34 +306,31 @@ header p { flex: 0 1 auto; }
         </span>
       </div>
       <div class="selbar" id="selbar" hidden>
-        <button class="btn" id="selKeep">Keep inside</button>
-        <button class="btn" id="selDel">Delete inside</button>
-        <button class="btn" id="selDelOut">Delete outside</button>
+        <button class="btn" id="selKeep">Keep Inside</button>
+        <button class="btn" id="selDel">Delete Inside</button>
+        <button class="btn" id="selDelOut">Delete Outside</button>
         <button class="btn" id="selInvert">Invert</button>
         <button class="btn" id="selCancel">Deselect</button>
         <div class="seg" id="selBrush" title="How Restore and Erase treat the selection">
-          <button data-v="protect" aria-pressed="true">Brushes skip it</button>
-          <button data-v="inside" aria-pressed="false">Only inside</button>
+          <button data-v="protect" aria-pressed="true">Brushes Skip It</button>
+          <button data-v="inside" aria-pressed="false">Only Inside</button>
         </div>
       </div>
       <div class="drop" id="drop">
         <strong>Drop token images here</strong>
         <span>PNG, WebP or JPG with no background. Drop several at once.</span>
-        <label class="btn" for="files">Choose files</label>
+        <label class="btn" for="files">Choose Files</label>
       </div>
     </section>
 
-    <div class="col col-right">
+    <div class="col">
     <div class="actions">
       <label class="btn primary" for="files">Upload Token Art</label>
       <button class="btn primary" id="sendActor" hidden>Send to Actor</button>
     </div>
     <aside class="pane side" aria-label="Token settings">
       <div class="group" data-sec="template">
-        <div class="group-head">
-          <span class="label">Template</span>
-          <label class="check small"><input type="checkbox" id="showHints" checked> Instruction Text</label>
-        </div>
+        <span class="label">Template</span>
         <div class="seg" id="tpl">
           <button data-v="standard" aria-pressed="true">Standard</button>
           <button data-v="big" aria-pressed="false">Oversized</button>
@@ -379,7 +367,8 @@ header p { flex: 0 1 auto; }
         <p class="hint">Size of the Restore and Erase brushes.</p>
       </div>
 
-      <div class="group">
+      <div class="group" data-sec="edits">
+        <span class="label">Edits and Shortcuts</span>
         <div class="group" id="selOpts" hidden>
           <span class="label">Selection</span>
           <div class="seg" id="selOp">
@@ -425,11 +414,11 @@ header p { flex: 0 1 auto; }
       </div>
 
       <div class="group" data-sec="ring">
-        <span class="label">Ring and Preview</span>
-        <label class="check"><input type="checkbox" id="showRing" checked> Show Ring</label>
+        <span class="label">Ring</span>
+        <label class="check"><input type="checkbox" id="showRing" checked> Show ring</label>
         <p class="hint">Preview only. A custom ring and its background are always saved into the token; otherwise Foundry adds its own ring.</p>
         <div class="group" id="markerShowRow" hidden style="gap:6px">
-          <label class="check"><input type="checkbox" id="showMarker"> Show Turn Marker</label>
+          <label class="check"><input type="checkbox" id="showMarker"> Show turn marker</label>
           <p class="hint">Shows the marker picked in Turn Markers behind the token, the way it looks on its turn in combat.</p>
           <span class="label">Disposition</span>
           <div class="seg disp-pick">
@@ -461,11 +450,15 @@ header p { flex: 0 1 auto; }
           <input type="range" id="ringScale" min="50" max="160" step="1" value="100">
           <p class="hint">Lines a custom ring up with the image circle.</p>
         </div>
-        <label class="check" id="ringCutRow"><input type="checkbox" id="ringCut" checked> Inner Ring Overhang</label>
-        <p class="hint" id="ringCutHint">Parts of the ring that reach inward sit over the image, except where Restore or an overhang region keeps it.</p>
-        <label class="check"><input type="checkbox" id="showGhost" checked> Show Cropped Image</label>
+        <label class="check"><input type="checkbox" id="ringCut" checked> Inner ring overhang</label>
+        <p class="hint">Parts of the ring that reach inward sit over the image, except where Restore or an overhang region keeps it.</p>
+      </div>
+
+      <div class="group" data-sec="view">
+        <span class="label">View Options</span>
+        <label class="check"><input type="checkbox" id="showGhost" checked> Show cropped image</label>
         <p class="hint">Faintly shows the parts of the image that get cut off.</p>
-        <label class="check"><input type="checkbox" id="showBox" checked> Show Grid Box</label>
+        <label class="check"><input type="checkbox" id="showBox" checked> Show grid box</label>
         <p class="hint">Outlines the token's grid square.</p>
         <p class="hint info" id="boxInfo"></p>
       </div>
@@ -474,7 +467,7 @@ header p { flex: 0 1 auto; }
         <label class="label" for="outName">File name</label>
         <input type="text" id="outName" spellcheck="false">
         <div class="group" style="gap:6px">
-          <select id="size" aria-label="Output size"><option value="auto">Size: from template</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select>
+          <select id="size" aria-label="Output size"><option value="auto">Size: From Template</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select>
           <select id="quality" aria-label="WebP quality"><option value="0.9">Quality 90</option><option value="0.95">Quality 95</option><option value="1">Lossless</option><option value="0.8">Quality 80</option></select>
         </div>
         <p class="hint">Size comes from the template unless you pick one. Higher quality means sharper, larger files.</p>
@@ -485,9 +478,9 @@ header p { flex: 0 1 auto; }
     </div>
   </div>
 </div>
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="help-pop" id="helpPop" hidden role="dialog" aria-labelledby="helpTitle">
-  <div class="help-head"><h2 id="helpTitle">Need help?</h2><button class="icon-btn" id="helpClose" aria-label="Close">×</button></div>
+  <div class="help-head"><h2 id="helpTitle">Need Help?</h2><button class="icon-btn" id="helpClose" aria-label="Close">×</button></div>
   <p>If something isn't working, or you have an idea, join my Discord server or send me a DM.</p>
   <a class="help-link" href="https://discord.gg/HXHdzXR6mC" target="_blank" rel="noopener">
     <img src="assets/discord-server.webp" alt="">
@@ -503,20 +496,20 @@ header p { flex: 0 1 auto; }
   <div class="lib-box send-box">
     <div class="lib-head"><h2 id="sendTitle">Send to Actor</h2></div>
     <div class="send-body">
-      <label class="check"><input type="checkbox" id="sendPortrait"> Original Image as Portrait</label>
+      <label class="check"><input type="checkbox" id="sendPortrait"> Original image as portrait</label>
       <p class="hint">Saves the originally uploaded image as the character sheet portrait.</p>
       <div class="row portrait-from" id="sendPortraitFromRow" hidden>
         <label for="sendPortraitFrom">Portrait from</label>
         <select id="sendPortraitFrom" title="Which token's original image becomes the portrait"></select>
       </div>
-      <div class="row" id="sendPortraitRow">
+      <div class="row">
         <button class="btn" id="sendPickPortrait">Alternative Portrait</button>
         <input type="file" id="sendPortraitFile" accept="image/*" hidden>
       </div>
       <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
-      <p class="hint" id="sendPortraitHint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
+      <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
       <div class="send-sec" id="sendWildSec" hidden>
-        <label class="check"><input type="checkbox" id="sendWild"> Send as a Wildcard Set</label>
+        <label class="check"><input type="checkbox" id="sendWild"> Send as a wildcard set</label>
         <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
         <div class="wild-list" id="sendWildList" hidden></div>
         <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
@@ -576,9 +569,9 @@ header p { flex: 0 1 auto; }
     <div class="rb-body">
       <div class="rb-side">
         <div class="rb-view">
-          <div class="rb-band" id="rbBandRow">
-            <button class="btn" id="rbBand">Add color ring</button>
-            <div class="rb-half" id="rbBandSliders">
+          <div class="rb-band">
+            <button class="btn" id="rbBand">Add Color Ring</button>
+            <div class="rb-half">
               <div><label class="label" for="rbBandScale">Ring scale <span id="rbBandScaleVal"></span></label>
                 <input type="range" id="rbBandScale" min="40" max="142" step="0.5"></div>
               <div><label class="label" for="rbBandWidth">Ring thickness <span id="rbBandWidthVal"></span></label>
@@ -594,26 +587,26 @@ header p { flex: 0 1 auto; }
                 <input type="range" id="rbTintEnd" min="40" max="142" step="0.5" value="100"></div>
             </div>
             <div class="rb-tint-color">
-              <button class="btn" id="rbNoTint" aria-pressed="false">No tint</button>
+              <button class="btn" id="rbNoTint" aria-pressed="false">No Tint</button>
               <button class="btn" id="rbDynTint" aria-pressed="false">Dynamic Tint</button>
-              <button class="btn" id="rbMaskTint" aria-pressed="false" title="Enables tint for the color ring only">Color ring only</button>
+              <button class="btn" id="rbMaskTint" aria-pressed="false" title="Enables tint for the color ring only">Color Ring Only</button>
               <input type="color" id="rbTintColor" value="#ffffff" aria-label="Tint color">
             </div>
           </div>
         </div>
-        <button class="btn" id="rbCreate" hidden>Create dynamic ring</button>
+        <button class="btn" id="rbCreate" hidden>Create Dynamic Ring</button>
       </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Saved Rings</h3>
           <div class="rb-size"><label class="label" for="rbRingScale">Ring scale <span id="rbRingScaleVal">100%</span></label>
             <input type="range" id="rbRingScale" min="50" max="160" step="1" value="100"></div>
-          <button class="btn" id="rbRingReset">Reset ring</button>
+          <button class="btn" id="rbRingReset">Reset Ring</button>
           <label class="btn" for="ringFile">Upload Rings</label><input id="ringFile" type="file" accept="image/*" hidden></div>
         <div class="lib-grid" id="rbRings"></div>
         <div class="rb-sec"><h3>Saved Backgrounds</h3>
           <div class="rb-size"><label class="label" for="rbBackScale">Background scale <span id="rbBackScaleVal">100%</span></label>
             <input type="range" id="rbBackScale" min="50" max="200" step="1" value="100"></div>
-          <button class="btn" id="rbBackReset">Reset background</button>
+          <button class="btn" id="rbBackReset">Reset Background</button>
           <label class="btn" for="backFile">Upload Backgrounds</label><input id="backFile" type="file" accept="image/*" hidden></div>
         <div class="lib-grid" id="rbBacks"></div>
       </div>
@@ -635,7 +628,7 @@ header p { flex: 0 1 auto; }
       </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Dynamic Rings</h3>
-          <label class="check" title="Colors the rings with this actor's own ring and background colors"><input type="checkbox" id="drTint"> Preview Dynamic Tint</label></div>
+          <label class="check" title="Colors the rings with this actor's own ring and background colors"><input type="checkbox" id="drTint"> Preview dynamic tint</label></div>
         <p class="hint">The rings in Foundry's Dynamic Token Rings setting. Making one the world's ring reloads Foundry. Only rings created here can be removed. They're shared by every world on this server, so removing one takes it off every world's list after their next reload, and a world using it goes back to Foundry's Steel ring. Its .json and .webp files stay in the ring spritesheet folder.</p>
         <div class="lib-grid" id="drRings"></div>
       </div>
@@ -666,8 +659,8 @@ header p { flex: 0 1 auto; }
             </div>
             <span class="label">Turn marker color</span>
             <div class="seg" id="markerColor">
-              <button data-v="tint" aria-pressed="true" title="Colors the marker with your color; at 0% strength it keeps its own colors.">Own tint</button>
-              <button data-v="disposition" aria-pressed="false" title="Foundry colors the marker friendly, neutral or hostile for each token.">Combat disposition</button>
+              <button data-v="tint" aria-pressed="true" title="Colors the marker with your color; at 0% strength it keeps its own colors.">Own Tint</button>
+              <button data-v="disposition" aria-pressed="false" title="Foundry colors the marker friendly, neutral or hostile for each token.">Combat Disposition</button>
             </div>
             <span class="label">Disposition</span>
             <div class="seg disp-pick" title="How this actor's tokens appear in combat. Saved to the token when you send.">
@@ -684,7 +677,7 @@ header p { flex: 0 1 auto; }
             </div>
           </div>
         </div>
-        <button class="btn" id="tmSave" hidden>Save as new turn marker</button>
+        <button class="btn" id="tmSave" hidden>Save as New Turn Marker</button>
       </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Turn Markers</h3>
@@ -697,7 +690,7 @@ header p { flex: 0 1 auto; }
 </div>
 
 <script>
-/* Plain ring for the standalone page. Inside Foundry it is swapped for the ring chosen in Foundry's settings. */
+/* Plain ring for the standalone page. */
 function drawPlainRing() {
   const c = document.createElement("canvas"); c.width = c.height = 1024; const x = c.getContext("2d");
   const ring = (r0, r1, fill) => { x.beginPath(); x.arc(512, 512, r1, 0, Math.PI * 2); x.arc(512, 512, r0, 0, Math.PI * 2, true); x.fillStyle = fill; x.fill(); };
@@ -718,8 +711,7 @@ const TPL = {
   big:      { cx: 512, cy: 511, r: 171, topk: 0.55, ring: 0.5, box: [256, 256, 512] },
 };
 const $ = (id) => document.getElementById(id);
-// Waits for an image to load. Used instead of img.decode(), which can wait forever while the page
-// isn't being drawn (a minimized window, or the hidden copy in background mode).
+// img.decode() can hang while the page isn't drawn.
 const loaded = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : new Promise((res, rej) => {
   img.addEventListener("load", () => res(), { once: true });
   img.addEventListener("error", () => rej(new Error("the image didn't load")), { once: true });
@@ -734,28 +726,20 @@ const tmpC = document.createElement("canvas"), tctx = tmpC.getContext("2d");
 const DPR = () => window.devicePixelRatio || 1;
 const comp = document.createElement("canvas"), cctx = comp.getContext("2d");
 const maskC = document.createElement("canvas"), mctx = maskC.getContext("2d");
-// Ring tint defaults. Start and end are percentages of the ring image's half-width; 86% is a custom ring's inner edge
-// and 142% reaches the image's corners.
-// tintMask is Color ring only: the tint goes on the visible parts of the color ring instead of the band between start and end.
+// Ring tint defaults, in percent of the ring image's half-width. tintMask is Color ring only.
 const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff", tintMask: false };
-// The color ring: a plain white ring added to a saved ring, which takes the tint while the art keeps its colors.
-// Scale is its outer edge and thickness its width, in the same units as the tint. Scale is set when it's first added.
+// The color ring: a white ring under a saved ring that takes the tint.
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
-// The turn marker controls. Animation ids are Foundry's own; markerColor is "tint" (Own tint) or "disposition".
+// Turn marker controls. markerColor is "tint" or "disposition".
 const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
 let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, ...TINT, ...BAND, ...MARKER };
 let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
-delete prefs.bakeRing; delete prefs.ringFront; // settings that no longer exist
-// Background mode: a hidden copy of the tool the module opens to rebuild tokens for a new ring (see
-// rebuildToken). It loads none of the user's saved rings, backgrounds or token list, and saves nothing,
-// so it can never change what the user has open or picked.
+// Background mode: a hidden copy that rebuilds tokens (see rebuildToken). It loads and saves nothing of the user's.
 const BACKGROUND = window.name === "ff-background";
 function savePrefs() { if (BACKGROUND) return; try { localStorage.setItem("ccs.settings", JSON.stringify(prefs)); } catch (e) {} }
-// Outside Foundry (the website page) the controls that need Foundry stay in view, greyed out with a
-// "Foundry Exclusive" tooltip, so the page looks the same in both places. Inside Foundry they stay hidden
-// until attachHost shows the ones that apply.
+// On the standalone page the Foundry-only controls show greyed out.
 let inFoundry = false;
 try { inFoundry = !!window.frameElement?.closest(".ccs-wrap"); } catch (e) { /* standalone */ }
 const STANDALONE = !inFoundry && !BACKGROUND;
@@ -763,7 +747,7 @@ if (STANDALONE) {
   for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "tmRow", "markerShowRow", "rbCreate"]) {
     const el = $(id);
     el.hidden = false; el.classList.add("foundry-only"); el.title = "Foundry Exclusive"; el.setAttribute("aria-disabled", "true");
-    for (const c of el.children) c.inert = true; // the actor search and the Dynamic Rings button can't be clicked or tabbed to
+    for (const c of el.children) c.inert = true; // can't be clicked or tabbed to
   }
   document.addEventListener("click", (e) => { if (e.target.closest?.(".foundry-only")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
@@ -773,13 +757,12 @@ $("backScale").value = prefs.backScale; $("backScaleVal").textContent = prefs.ba
 function loadRing(src, custom) {
   const im = new Image(); im.onload = () => {
     ringArt = im; ringCustom = custom; ring = custom ? withBand(im) : im; ringBase = custom ? 793 : 1024; ringPix = null;
-    // Foundry's ring comes with its background filled in, so its inner parts are taken from the ring
-    // drawn on its own (defaultRingOnly) rather than cut out of the filled image.
+    // Foundry's ring has its background filled in, so its inner parts come from defaultRingOnly.
     ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(ring);
     $("ringSizeRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
-    $("rbCreate").disabled = !custom && !STANDALONE; // only a saved ring can be made into a dynamic ring
-    applyRingSettings(); // greys the menu's ring controls out or back in
-    $("rbRingScale").disabled = $("rbRingReset").disabled = !custom; // Foundry's ring has no size to change
+    $("rbCreate").disabled = !custom && !STANDALONE; // only a saved ring can become a dynamic ring
+    applyRingSettings();
+    $("rbRingScale").disabled = $("rbRingReset").disabled = !custom;
   };
   im.onerror = () => { if (custom) { toast("Couldn't read that ring image.", true); loadRing(defaultRing, false); } };
   im.src = src;
@@ -809,12 +792,10 @@ const RingDB = {
 let ringRec = null, ringUrl = null;
 function applyRingSettings() {
   showSize("ringScale", ["ringScale", "rbRingScale"]);
-  // The tint and color ring controls in the Rings & Backgrounds menu. With Foundry's ring picked they're all
-  // greyed out, since only a saved ring can be tinted or given a color ring. Tint start and end don't apply
-  // while Color ring only is on, since the tint then follows the color ring.
+  // Greyed out with Foundry's ring. Tint start and end don't apply with Color ring only.
   const fixed = !ringCustom;
   for (const id of ["rbBand", "rbNoTint", "rbDynTint", "rbTintColor"]) $(id).disabled = fixed;
-  $("rbMaskTint").disabled = fixed || !prefs.bandOn; // needs a color ring to tint
+  $("rbMaskTint").disabled = fixed || !prefs.bandOn;
   for (const [k, id] of [["tintStart", "rbTintStart"], ["tintEnd", "rbTintEnd"]]) {
     $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%"; $(id).disabled = fixed || !prefs.tintOn || maskTint();
   }
@@ -822,9 +803,9 @@ function applyRingSettings() {
   $("rbNoTint").setAttribute("aria-pressed", !prefs.tintOn);
   $("rbDynTint").setAttribute("aria-pressed", prefs.tintOn && !maskTint());
   $("rbMaskTint").setAttribute("aria-pressed", prefs.tintOn && maskTint());
-  $("rbBand").textContent = prefs.bandOn ? "Remove color ring" : "Add color ring";
+  $("rbBand").textContent = prefs.bandOn ? "Remove Color Ring" : "Add Color Ring";
   $("rbBand").title = prefs.bandOn ? "Removes the color ring from the token." : "Adds a color ring for rings in which the original color is to be preserved.";
-  // Greyed out until a color ring is added, so people can see they're there.
+  // Greyed out until a color ring is added.
   for (const [k, id] of [["bandScale", "rbBandScale"], ["bandWidth", "rbBandWidth"]]) {
     $(id).disabled = fixed || !prefs.bandOn;
     if (prefs[k] == null) continue;
@@ -853,39 +834,36 @@ function rememberRingSettings() {
   clearTimeout(ringSaveT); ringSaveT = setTimeout(() => RingDB.put(ringRec).catch(() => {}), 300);
 }
 // What each kind of saved item is called in the cards' messages.
-const LIB = { rings: { what: "ring" }, backs: { what: "background" } };
-/* Fills a grid with the cards for one kind (rings or backgrounds): Foundry's ring or No background first,
-   then the saved ones. Each card's picture is an object URL; the ones from the last fill are freed first,
-   so they don't pile up in memory while the tool stays open. */
+const LIB = { rings: "ring", backs: "background" };
+// Fills a grid with one kind's cards. The last fill's object URLs are freed first.
 const libUrls = { rings: [], backs: [] };
 async function fillLib(grid, kind) {
-  const L = LIB[kind], inUse = kind === "rings" ? ringRec : backRec, use = kind === "rings" ? useRing : useBack;
+  const what = LIB[kind], inUse = kind === "rings" ? ringRec : backRec, use = kind === "rings" ? useRing : useBack;
   let recs = [];
-  try { recs = await RingDB.all(kind); } catch (e) { toast(`This browser can't store ${L.what}s, so they won't be saved between sessions.`, true); }
+  try { recs = await RingDB.all(kind); } catch (e) { toast(`This browser can't store ${what}s, so they won't be saved between sessions.`, true); }
   for (const u of libUrls[kind].splice(0)) URL.revokeObjectURL(u);
   grid.replaceChildren();
   const card = (name, url, current, rec) => {
     const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", current);
     const pic = document.createElement("button"); pic.className = "pic"; if (url) pic.style.backgroundImage = `url("${url}")`;
-    pic.title = "Use this " + L.what; pic.setAttribute("aria-label", "Use " + name);
+    pic.title = "Use this " + what; pic.setAttribute("aria-label", "Use " + name);
     pic.onclick = () => { use(rec); toast("Using " + name); };
     c.append(pic);
     if (rec) {
-      const nm = document.createElement("input"); nm.type = "text"; nm.value = rec.name; nm.setAttribute("aria-label", L.what + " name");
+      const nm = document.createElement("input"); nm.type = "text"; nm.value = rec.name; nm.setAttribute("aria-label", what + " name");
       nm.onchange = () => { rec.name = nm.value.trim() || rec.name; RingDB.put(rec, kind).catch(() => {}); };
       const row = document.createElement("div"); row.className = "row";
-      const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In use" : "Use"; btn.onclick = pic.onclick;
-      const del = document.createElement("button"); del.className = "btn"; del.textContent = "Remove";
-      del.onclick = async () => {
-        if (del.dataset.armed !== "1") { del.dataset.armed = "1"; del.textContent = "Confirm removal"; setTimeout(() => { del.dataset.armed = ""; del.textContent = "Remove"; }, 3000); return; }
+      const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
+      const del = document.createElement("button"); del.className = "btn";
+      twoClick(del, "Remove", "Confirm Removal", async () => {
         await RingDB.del(rec.id, kind).catch(() => {}); URL.revokeObjectURL(url);
         if (inUse?.id === rec.id) use(null); else renderRB();
         toast("Removed " + rec.name);
-      };
+      });
       row.append(btn, del); c.append(nm, row);
     } else {
       const lbl = document.createElement("div"); lbl.textContent = name; lbl.style.fontSize = ".9rem";
-      const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In use" : "Use"; btn.onclick = pic.onclick;
+      const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
       const row = document.createElement("div"); row.className = "row"; row.append(lbl, btn); c.append(row);
     }
     grid.append(c);
@@ -897,21 +875,19 @@ async function fillLib(grid, kind) {
     card(r.name, url, inUse?.id === r.id, r);
   }
 }
-// Rings & Backgrounds: both lists in one window, with a preview of the picked ring and background.
+// Rings & Backgrounds
 async function renderRB() {
   if ($("rb").hidden) return;
   await Promise.all([fillLib($("rbRings"), "rings"), fillLib($("rbBacks"), "backs")]);
   draw();
 }
-/* The Rings & Backgrounds preview: the picked background and ring, with the loaded token if there is one.
-   Unlike the main preview it shows the background with Foundry's ring too, drawing that ring without
-   its own fill so the background isn't hidden behind it. */
+// The menu's preview. It shows the background with Foundry's ring too.
 function drawRB() {
   const c = $("rbView"), size = Math.round(c.clientWidth * DPR());
   if (!size || !ring.naturalWidth) return;
   if (c.width !== size) c.width = c.height = size;
   const x = c.getContext("2d"), T = TPL[cur?.tpl ?? "standard"], shown = shownRing();
-  // Zoomed to the ring and the token art (k is canvas pixels per frame pixel), so an Oversized ring isn't tiny.
+  // Zoomed to the ring and the token art.
   const [bx, by, side] = fitBox(ringRect(T)), k = size / side, at = (s) => x.setTransform(s, 0, 0, s, -bx * k, -by * k);
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
   x.imageSmoothingQuality = "high"; at(k);
@@ -922,18 +898,15 @@ function drawRB() {
     at(k);
     if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
   }
-  // Dashed circles at the tint band's edges while the pointer or focus is on the menu's tint controls.
+  // Dashed circles at the tint band's edges while the tint controls are hovered or focused.
   if (!tintOn() || maskTint() || !$("rbTint").matches(":hover, :focus-within")) return;
   const half = ringRect(T)[2] / 2, px = 1 / k;
   x.strokeStyle = "#9fd39a"; x.lineWidth = 1.5 * px; x.setLineDash([6 * px, 4 * px]);
   for (const p of [prefs.tintStart, prefs.tintEnd]) { x.beginPath(); x.arc(T.cx, T.cy, (half * p) / 100, 0, Math.PI * 2); x.stroke(); }
   x.setLineDash([]);
 }
-/* Fits a newly uploaded ring by looking outward from the image's center along 360 lines.
-   The inner edge is the middle of where those lines first hit the ring, so gaps and inward spikes
-   don't throw it off. Ring size puts that edge on the image circle (radius 342) and the tint starts
-   there; the tint ends just past the farthest solid pixel. Returns null when the center is filled
-   or too few lines hit anything, and the ring comes in at 100%. */
+// Fits a new ring by looking outward from the center along 360 lines; the inner edge is the median first hit.
+// Null when the center is filled or too few lines hit.
 async function fitRing(file) {
   let bmp; try { bmp = await createImageBitmap(file); } catch (e) { return null; }
   const W = bmp.width, H = bmp.height, c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -955,7 +928,7 @@ async function fitRing(file) {
   if (inner.length < 180) return null;
   inner.sort((p, q) => p - q);
   const f = inner[inner.length >> 1] / half, step = (v) => Math.min(142, Math.max(40, Math.round(v * 2) / 2));
-  // A custom ring is drawn 793 px wide at 100%, so its inner edge sits at f * 793 / 2 px.
+  // A custom ring is drawn 793 px wide at 100%.
   return { scale: Math.min(160, Math.max(50, Math.round(68400 / (793 * f)))),
     tint: { ...TINT, tintStart: step(f * 100), tintEnd: step((outer / half) * 100 + 1) } };
 }
@@ -979,9 +952,7 @@ function ringPixels() {
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(ring, 0, 0);
   return (ringPix = { d: x.getImageData(0, 0, W, H).data, W, H });
 }
-/* The ring art with the color ring drawn under it, or the art alone when there's no color ring. The color ring
-   is white with darker edges, so Foundry's tint gives it a little shading like its own rings. The canvas is
-   given the image's size fields, since the rest of the code reads the ring like an image. */
+// The ring art with the color ring under it, as a canvas with an image's size fields.
 function withBand(im) {
   if (!prefs.bandOn || prefs.bandScale == null) return im;
   const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -996,8 +967,7 @@ function drawBand(x, W, H) {
 }
 // Color ring only needs a color ring to tint.
 function maskTint() { return prefs.tintMask && prefs.bandOn && prefs.bandScale != null; }
-/* Where the color ring shows: the color ring with the ring art cut out of it. With Color ring only, Foundry
-   tints exactly these pixels (the spritesheet's mask frame) instead of everything between Tint start and end. */
+// Where the color ring shows through the art: the pixels Foundry tints with Color ring only.
 function bandMask() {
   const W = ringArt.naturalWidth, H = ringArt.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d"); drawBand(x, W, H);
@@ -1009,10 +979,7 @@ function bandChanged() {
   if (ringCustom && ringArt) { ring = withBand(ringArt); ringPix = null; ringFrame = makeFrame(ring); }
   applyRingSettings(); savePrefs(); rememberRingSettings(); draw();
 }
-/* The solid parts of a Foundry ring, used for Inner Ring Overhang. Some rings carry a soft shadow that fades in
-   toward the center (Foundry's Steel ring reaches about 64% opacity inside the image circle). On the map the art
-   covers it, so it must not be drawn over the art or cut out of it. Pixels at 170 alpha or less are dropped, from
-   230 they're kept, and in between they fade, so solid edges stay smooth. */
+// A Foundry ring's solid parts, for Inner Ring Overhang: faint shadow pixels (170 alpha or less) are dropped.
 function solidParts(im) {
   const W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
   const c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -1022,7 +989,7 @@ function solidParts(im) {
   x.putImageData(d, 0, 0);
   return c;
 }
-/* Frame-only copy of a ring with an opaque center, used for Inner Ring Overhang. */
+// A ring with an opaque center, without that center.
 function makeFrame(im) {
   const { d, W, H } = ringPixels();
   if (d[((H >> 1) * W + (W >> 1)) * 4 + 3] <= 60) return null;
@@ -1034,7 +1001,7 @@ function makeFrame(im) {
 function setBack(file) {
   if (backUrl) { URL.revokeObjectURL(backUrl); backUrl = null; }
   back = null; $("backSizeRow").hidden = true; bakeNote();
-  $("rbBackScale").disabled = $("rbBackReset").disabled = true; // nothing to size with No background
+  $("rbBackScale").disabled = $("rbBackReset").disabled = true;
   if (!file) { draw(); return; }
   const im = new Image(); backUrl = URL.createObjectURL(file);
   im.onload = () => { back = im; $("backSizeRow").hidden = false; $("rbBackScale").disabled = $("rbBackReset").disabled = false; bakeNote(); draw(); };
@@ -1061,10 +1028,9 @@ async function addBackFile(f) {
   if (BACKGROUND) return;
   try { const rec = prefs.backId && (await RingDB.get(prefs.backId, "backs")); if (rec) useBack(rec); } catch (e) { /* storage unavailable */ }
 })();
-// A background only goes with a saved ring. It stays picked while Foundry's ring is in use, but isn't drawn.
+// A background is only drawn with a saved ring.
 const backOn = () => !!back && ringCustom;
-/* Sized like the ring image, since ring backgrounds come padded to match their ring. Clipped to the inner circle.
-   always draws it with Foundry's ring too (the Rings & Backgrounds preview). */
+// Clipped to the inner circle. always draws it with Foundry's ring too.
 function drawBack(x, T, always = false) {
   if (!(always ? back : backOn())) return;
   const r = T.r * (prefs.ringScale / 100), size = ringRect(T)[2] * (prefs.backScale / 100);
@@ -1078,10 +1044,7 @@ function ringRect(T) {
   return [T.cx - rs / 2, T.cy - rh / 2, rs, rh];
 }
 
-/* A custom ring as Foundry's ring shader colors it: inside the tint band, each pixel becomes the
-   tint color scaled by the pixel's red channel. With Color ring only, the mask's pixels are colored the
-   same way (scaled by the mask's red channel) and laid over the ring by the mask's opacity.
-   Rebuilt only when the ring or the tint changes. */
+// A custom ring as Foundry's shader tints it: in the band (or under the mask) a pixel is the tint times its red.
 let tintPix = null;
 const tintOn = () => prefs.tintOn && ringCustom;
 function tintedRing() {
@@ -1110,24 +1073,22 @@ function tintedRing() {
 const shownRing = () => (tintOn() ? tintedRing() : { ring, frame: ringFrame });
 
 const innerOverhang = () => prefs.ringCut;
-/* Draws the ring over the image, except where the image is kept by overhang regions or Restore.
-   With cut set, that same shape is cut out of the image instead (see composeToken). rect places the
-   ring; it's the tool's ring unless given (the Dynamic Rings preview places Foundry's rings itself). */
+// Draws the ring over the image, except where regions or Restore keep the image in front.
+// With cut set, that shape is cut out of the image instead.
 const overC = document.createElement("canvas"), octx = overC.getContext("2d");
 const prioC = document.createElement("canvas"), pctx = prioC.getContext("2d");
-function drawRingOver(x, it, img, circleOnly, cut = false, rect = ringRect(TPL[it.tpl])) {
+function drawRingOver(x, it, img, circleOnly, cut = false, rect = ringRect(TPL[it.tpl]), cache = null) {
   const T = TPL[it.tpl], tf = x.getTransform(), W = x.canvas.width, H = x.canvas.height;
   for (const c of [overC, prioC]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   octx.setTransform(1, 0, 0, 1, 0, 0); octx.globalCompositeOperation = "source-over"; octx.clearRect(0, 0, W, H);
   octx.setTransform(tf); octx.imageSmoothingQuality = "high";
   octx.save();
-  // The ring layer reaches 2 px past the image circle. The art's own edge there is softened, and an
-  // exact match would leave a thin line of art showing through where the two soft edges meet.
+  // 2 px past the circle, so no line of art shows at the edge.
   if (circleOnly) { octx.beginPath(); octx.arc(T.cx, T.cy, T.r + 2, 0, Math.PI * 2); octx.clip(); }
   octx.drawImage(img, ...rect);
   octx.restore();
   pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.globalCompositeOperation = "source-over"; pctx.clearRect(0, 0, W, H);
-  pctx.setTransform(tf); drawMaskShapes(pctx, it, true);
+  pctx.setTransform(tf); drawMaskShapes(pctx, it, true, cache);
   pctx.globalCompositeOperation = "destination-in"; pctx.imageSmoothingQuality = "high";
   pctx.drawImage(it.img, it.ox, it.oy, it.w * it.s, it.h * it.s);
   pctx.globalCompositeOperation = "source-over";
@@ -1137,16 +1098,44 @@ function drawRingOver(x, it, img, circleOnly, cut = false, rect = ringRect(TPL[i
 }
 
 function toast(msg, err) {
-  const t = $("toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : ""); t.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200);
+  const t = $("toast");
+  t.className = "toast show" + (err ? " err" : "");
+  t.setAttribute("role", err ? "alert" : "status"); t.setAttribute("aria-live", err ? "assertive" : "polite");
+  t.textContent = "";
+  clearTimeout(toast.fill); clearTimeout(toast.t);
+  toast.fill = setTimeout(() => (t.textContent = msg), 50); // after the live settings are set
+  toast.t = setTimeout(() => { t.className = "toast"; t.textContent = ""; }, 3200);
 }
 
-// Loading
-function cleanName(n) {
-  let b = n.replace(/\.[^.]+$/, "");
-  b = b.replace(/[\s_-]*(no[\s_-]?blue|no[\s_-]?mist|transparent)$/i, "");
-  return b;
+// Windows and dialogs: focus in on open, Tab stays inside, focus back on close.
+const modals = []; // open windows, newest last
+const FOCUSABLE = "button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])";
+const tabStops = (el) => [...el.querySelectorAll(FOCUSABLE)].filter((n) => !n.disabled && n.type !== "hidden" && n.getClientRects().length);
+function openModal(el, first) {
+  el.hidden = false;
+  if (!modals.some((m) => m.el === el)) modals.push({ el, from: document.activeElement });
+  (first ?? tabStops(el)[0])?.focus();
 }
+function closeModal(el) {
+  el.hidden = true;
+  const i = modals.findIndex((m) => m.el === el);
+  if (i < 0) return;
+  const [{ from }] = modals.splice(i, 1);
+  const back = from?.isConnected && from.getClientRects().length ? from : null; // opener gone: use the window below
+  (back ?? (modals.length ? tabStops(modals.at(-1).el)[0] : null))?.focus();
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !modals.length) return;
+  const box = modals.at(-1).el, stops = tabStops(box);
+  if (!stops.length) { e.preventDefault(); return; }
+  const at = stops.indexOf(document.activeElement);
+  if (at < 0 || (e.shiftKey && at === 0) || (!e.shiftKey && at === stops.length - 1)) {
+    e.preventDefault(); stops[e.shiftKey && at === 0 ? stops.length - 1 : 0].focus();
+  }
+}, true);
+
+// Loading
+const cleanName = (n) => n.replace(/\.[^.]+$/, "").replace(/[\s_-]*(no[\s_-]?blue|no[\s_-]?mist|transparent)$/i, "");
 async function addFiles(list) {
   const files = [...list].filter((f) => f.type.startsWith("image/") || /\.(webp|png|jpe?g)$/i.test(f.name));
   for (const f of files) {
@@ -1171,11 +1160,12 @@ function sourcePixels(it) {
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(it.img, 0, 0);
   return { c, x, data: x.getImageData(0, 0, it.w, it.h) };
 }
-/* Replace the source image with an edited copy of the same size. */
+// Replaces the source image with an edited copy.
 async function applyEditedImage(it, canvas, label) {
   const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
   const img = new Image(); img.src = URL.createObjectURL(blob); await loaded(img);
   (it.bgUndo ??= []).push({ img: it.img, file: it.file });
+  hist(it).push({ t: "bg" });
   it.origFile ??= it.file;
   it.img = img; it.file = new File([blob], it.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
   it.pix = null; it.small = alphaSample(img);
@@ -1183,7 +1173,7 @@ async function applyEditedImage(it, canvas, label) {
   $("bgStatus").textContent = label;
 }
 function syncBgButtons() { $("bgUndo").disabled = !cur?.bgUndo?.length; $("bgStatus").textContent = ""; }
-/* Removes border-connected pixels close to the median border color; feathers the cut edge by 1px. */
+// Removes border-connected pixels near the median border color, with a 1 px feather.
 function quickRemoveBackground(it, tol) {
   const { c, x, data } = sourcePixels(it), d = data.data, W = it.w, H = it.h, N = W * H;
   const R = [], G = [], B = [];
@@ -1225,13 +1215,21 @@ $("bgQuick").onclick = async () => {
     await applyEditedImage(cur, r.canvas, `Removed ${Math.round((r.removed / (cur.w * cur.h)) * 100)}% of the image as background.`);
   } finally { $("bgQuick").disabled = false; }
 };
+// Restores the image from before the last background change.
+function undoBackground(it) {
+  const prev = it.bgUndo?.pop(); if (!prev) return;
+  it.img = prev.img; it.file = prev.file; it.pix = null; it.small = alphaSample(prev.img);
+  markEdited(it); syncBgButtons(); draw(); $("bgStatus").textContent = "Background change undone.";
+}
+// Drops the matching history step so Ctrl+Z doesn't undo it twice.
 $("bgUndo").onclick = () => {
-  const prev = cur?.bgUndo?.pop(); if (!prev) return;
-  cur.img = prev.img; cur.file = prev.file; cur.pix = null; cur.small = alphaSample(prev.img);
-  markEdited(cur); syncBgButtons(); draw(); $("bgStatus").textContent = "Background change undone.";
+  if (!cur?.bgUndo?.length) return;
+  const h = hist(cur), i = h.findLastIndex((s) => s.t === "bg");
+  if (i >= 0) h.splice(i, 1);
+  undoBackground(cur);
 };
 // Token list persistence
-// Session storage lives on the host page so it survives closing the Foundry window.
+// The session list lives on the host page, so it survives closing the window.
 const SESSION = (() => {
   try { const t = window.parent; if (t && t !== window && t.document) return (t.__ccsSession ??= { items: null }); } catch (e) {}
   return (window.__ccsSession ??= { items: null });
@@ -1286,7 +1284,7 @@ async function restore(snap) {
 let persistT = 0;
 function persistSoon() {
   if (BACKGROUND) return;
-  if (listMode() === "session") SESSION.items = items.map(snapshot);  // instant, so closing the window never loses work
+  if (listMode() === "session") SESSION.items = items.map(snapshot); // so closing the window never loses work
   clearTimeout(persistT); persistT = setTimeout(persistNow, 700);
 }
 async function persistNow() {
@@ -1327,11 +1325,11 @@ function alphaSample(img) {
   return { m, w, h, k, rowN, rowX, top, bot };
 }
 
-/* Auto-fit: smallest scale at which the figure fills the lower band of the circle. */
+// Auto-fit: the smallest scale at which the figure fills the lower band of the circle.
 function autofit(it) {
   const T = TPL[it.tpl], S = it.small, { m, w, h } = S;
   if (it.tpl === "big") {
-    // Big template: fit the whole figure into a box ~1.55x the circle.
+    // Oversized: fit the whole figure into a box about 1.55x the circle.
     let x0 = w, x1 = 0;
     for (let y = S.top; y <= S.bot; y++) for (let x = 0; x < w; x++) if (m[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
     const bw = Math.max(1, x1 - x0), bh = Math.max(1, S.bot - S.top);
@@ -1374,7 +1372,7 @@ function autofit(it) {
 }
 
 // Rendering
-/* Keep-mask in token units (0..1024); the caller sets the transform. */
+// Keep-mask in token units (0..1024); the caller sets the transform.
 function traceOp(x, st) {
   x.strokeStyle = x.fillStyle = "#fff";
   if (st.fill) { x.fillRect(0, 0, 1024, 1024); return; }
@@ -1383,21 +1381,43 @@ function traceOp(x, st) {
   if (st.pts.length === 1) x.lineTo(st.pts[0][0] + 0.01, st.pts[0][1]);
   x.stroke();
 }
-function drawMaskShapes(x, it, regionsOnly = false) {
+// The keep-mask: regions, circle, then brush strokes in order. With a cache, all strokes but the newest are
+// drawn once into its canvas and reused until the view, regions or older strokes change.
+function drawMaskShapes(x, it, regionsOnly = false, cache = null) {
+  const n = it.strokes.length;
+  if (!cache || n < 2) return paintMask(x, it, regionsOnly, 0, n);
+  const tf = x.getTransform(), W = x.canvas.width, H = x.canvas.height, k = it.keep;
+  // Strokes only change at the end, so the count and last cached stroke identify them.
+  const key = [W, H, tf.a, tf.b, tf.c, tf.d, tf.e, tf.f, it.tpl, k.tl, k.tr, k.bl, k.br, regionsOnly, n - 1, objId(it.strokes[n - 2])].join("|");
+  if (cache.key !== key) {
+    const c = (cache.c ??= document.createElement("canvas")), cx = c.getContext("2d");
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H); cx.setTransform(tf);
+    paintMask(cx, it, regionsOnly, 0, n - 1);
+    cache.key = key;
+  }
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "copy"; x.drawImage(cache.c, 0, 0); x.restore();
+  paintMask(x, it, regionsOnly, n - 1, n);
+}
+// The shapes (when from is 0) and the strokes from..to.
+function paintMask(x, it, regionsOnly, from, to) {
   const T = TPL[it.tpl], tf = x.getTransform(), W = x.canvas.width, H = x.canvas.height;
   x.save();
   x.beginPath(); x.rect(0, 0, 1024, 1024); x.clip();
   x.fillStyle = "#fff";
-  // Single path with 1px overlap avoids antialiasing seams between regions.
-  x.beginPath();
-  const o = 1;
-  if (it.keep.tl) x.rect(-2, -2, T.cx + o + 2, T.cy + o + 2);
-  if (it.keep.tr) x.rect(T.cx - o, -2, 1026 - T.cx + o, T.cy + o + 2);
-  if (it.keep.bl) x.rect(-2, T.cy - o, T.cx + o + 2, 1026 - T.cy + o);
-  if (it.keep.br) x.rect(T.cx - o, T.cy - o, 1026 - T.cx + o, 1026 - T.cy + o);
-  x.fill("nonzero");
-  if (!regionsOnly) { x.beginPath(); x.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); x.fill(); }
-  for (const st of it.strokes) {
+  if (!from) {
+    // One path with 1 px overlap, so no seams between regions.
+    x.beginPath();
+    const o = 1;
+    if (it.keep.tl) x.rect(-2, -2, T.cx + o + 2, T.cy + o + 2);
+    if (it.keep.tr) x.rect(T.cx - o, -2, 1026 - T.cx + o, T.cy + o + 2);
+    if (it.keep.bl) x.rect(-2, T.cy - o, T.cx + o + 2, 1026 - T.cy + o);
+    if (it.keep.br) x.rect(T.cx - o, T.cy - o, 1026 - T.cx + o, 1026 - T.cy + o);
+    x.fill("nonzero");
+    if (!regionsOnly) { x.beginPath(); x.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); x.fill(); }
+  }
+  for (let i = from; i < to; i++) {
+    const st = it.strokes[i];
     const op = st.mode === "erase" ? "destination-out" : "source-over";
     if (!st.clip) { x.globalCompositeOperation = op; traceOp(x, st); continue; }
     if (tmpC.width !== W || tmpC.height !== H) { tmpC.width = W; tmpC.height = H; }
@@ -1425,9 +1445,10 @@ function renderToken(it, size) {
   x.drawImage(buildMask(it, size), 0, 0);
   return c;
 }
+const viewMask = {}, overMask = {}; // mask caches for the main view
 let raf = 0;
 function draw() { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawNow); }
-// The grid box takes up the same part of the view for any creature, so a Tiny or Small token shows smaller in it.
+// The grid box fills the same part of the view for any creature size.
 function fitView() {
   const W = view.width, H = view.height; if (!W || !H) return;
   boxK = creatureScale();
@@ -1437,10 +1458,9 @@ function fitView() {
 function sizeView() {
   const r = stage.getBoundingClientRect(), W = Math.round(r.width * DPR()), H = Math.round(r.height * DPR());
   if (W === view.width && H === view.height) return;
-  const fresh = !view.width;
-  const oldS = cam.s, oldW = view.width, oldH = view.height;
+  const oldW = view.width, oldH = view.height;
   view.width = comp.width = maskC.width = markerLayer.width = W; view.height = comp.height = maskC.height = markerLayer.height = H;
-  if (fresh || !oldW) fitView(); else { cam.x += (W - oldW) / 2; cam.y += (H - oldH) / 2; draw(); }
+  if (!oldW) fitView(); else { cam.x += (W - oldW) / 2; cam.y += (H - oldH) / 2; draw(); }
 }
 function zoomAt(f, sx, sy) {
   const ns = Math.min(Math.max(cam.s * f, 0.05), 60); f = ns / cam.s;
@@ -1453,7 +1473,7 @@ function drawNow() {
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
   drawMarkerLayer(); syncMarkerLoop();
   if (!cur) return;
-  // The actor or the ring can change what size the grid box is, so the view is fitted again when it does.
+  // The grid box size changed, so fit the view again.
   if (creatureScale() !== boxK) return fitView();
   const T = TPL[cur.tpl], S = cam.s;
   const fitS = (Math.min(view.width, view.height) / 1024) * 0.92 * boxK;
@@ -1466,17 +1486,17 @@ function drawNow() {
   if (prefs.ghost) { vctx.globalAlpha = 0.18; vctx.drawImage(cur.img, cur.ox, cur.oy, cur.w * cur.s, cur.h * cur.s); vctx.globalAlpha = 1; }
   const ringOn = prefs.ring && ring.complete && ring.naturalWidth;
   const shown = ringOn ? shownRing() : null;
-  drawBack(vctx, T); // background first, so the ring sits over it
+  drawBack(vctx, T);
   if (ringOn) vctx.drawImage(shown.ring, ...ringRect(T));
   // Token layer
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.clearRect(0, 0, comp.width, comp.height);
   toCam(cctx); cctx.imageSmoothingQuality = "high"; cctx.imageSmoothingEnabled = S * cur.s < 3;
   cctx.drawImage(cur.img, cur.ox, cur.oy, cur.w * cur.s, cur.h * cur.s);
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, maskC.width, maskC.height);
-  toCam(mctx); drawMaskShapes(mctx, cur);
+  toCam(mctx); drawMaskShapes(mctx, cur, false, viewMask);
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalCompositeOperation = "destination-in"; cctx.drawImage(maskC, 0, 0); cctx.globalCompositeOperation = "source-over";
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(comp, 0, 0); toCam(vctx);
-  if (ringOn && innerOverhang()) drawRingOver(vctx, cur, shown.frame || shown.ring, true);
+  if (ringOn && innerOverhang()) drawRingOver(vctx, cur, shown.frame || shown.ring, true, false, undefined, overMask);
   if (!prefs.ring) { vctx.strokeStyle = "rgba(201,164,106,.7)"; vctx.lineWidth = 2 / S * DPR(); vctx.beginPath(); vctx.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); vctx.stroke(); }
   if (prefs.box) drawBox(T);
   drawCompareUi(T);
@@ -1495,8 +1515,7 @@ function drawSel() {
   const S = cam.s, u = DPR() / S;
   if (cur.sel) {
     vctx.save(); vctx.imageSmoothingEnabled = false;
-    vctx.drawImage(cur.sel.tint, 0, 0, 1024, 1024);
-    vctx.drawImage(cur.sel.edge, 0, 0, 1024, 1024);
+    vctx.drawImage(cur.sel.over, 0, 0, 1024, 1024);
     vctx.restore();
   }
   if (!lasso || !lasso.pts.length) return;
@@ -1519,23 +1538,23 @@ function newSelection(op, paint) {
 }
 function setSelection(c) {
   const d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, SEL, SEL).data;
-  const tint = new ImageData(SEL, SEL), edge = new ImageData(SEL, SEL), t = tint.data, e = edge.data;
+  // One overlay: blue tint, dashed edge.
+  const over = new ImageData(SEL, SEL), t = over.data;
   let any = false;
-  const last = SEL - 1, up = SEL * 4;   // up: one row back in the pixel data
+  const last = SEL - 1, up = SEL * 4; // one row back
   for (let y = 0; y < SEL; y++) for (let x = 0; x < SEL; x++) {
     const j = (y * SEL + x) * 4;
     if (d[j + 3] <= 127) continue;
     any = true;
     t[j] = 80; t[j + 1] = 170; t[j + 2] = 255; t[j + 3] = 85;
-    // An edge pixel sits on the canvas border or next to a pixel that isn't selected. The border
-    // checks come first, so a neighbour is only read when it's inside the canvas.
+    // On the border or next to an unselected pixel.
     const edge = x === 0 || y === 0 || x === last || y === last
       || d[j - 1] <= 127 || d[j + 7] <= 127 || d[j - up + 3] <= 127 || d[j + up + 3] <= 127;
-    if (edge) { const k = (x + y) & 4 ? 255 : 0; e[j] = e[j + 1] = e[j + 2] = k; e[j + 3] = 255; }
+    if (edge) { const k = (x + y) & 4 ? 255 : 0; t[j] = t[j + 1] = t[j + 2] = k; t[j + 3] = 255; }
   }
   if (!any) { cur.sel = null; } else {
-    const mk = (img) => { const k = document.createElement("canvas"); k.width = k.height = SEL; k.getContext("2d").putImageData(img, 0, 0); return k; };
-    cur.sel = { canvas: c, tint: mk(tint), edge: mk(edge) };
+    const k = document.createElement("canvas"); k.width = k.height = SEL; k.getContext("2d").putImageData(over, 0, 0);
+    cur.sel = { canvas: c, over: k };
   }
   $("selbar").hidden = !cur.sel; draw();
 }
@@ -1571,14 +1590,11 @@ function closeHoles(o, W, H, r) {
 /* Fuzzy select: flood fill from the clicked pixel. */
 function fuzzySelect(p, op) {
   const it = cur;
-  let d, W, H, rect;
-  {
-    if (!it.pix) {
-      const c = document.createElement("canvas"); c.width = it.w; c.height = it.h;
-      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(it.img, 0, 0); it.pix = x.getImageData(0, 0, it.w, it.h).data;
-    }
-    d = it.pix; W = it.w; H = it.h; rect = [it.ox, it.oy, it.w * it.s, it.h * it.s];
+  if (!it.pix) {
+    const c = document.createElement("canvas"); c.width = it.w; c.height = it.h;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(it.img, 0, 0); it.pix = x.getImageData(0, 0, it.w, it.h).data;
   }
+  const d = it.pix, W = it.w, H = it.h, rect = [it.ox, it.oy, it.w * it.s, it.h * it.s];
   const sx = Math.floor(((p.x - rect[0]) / rect[2]) * W), sy = Math.floor(((p.y - rect[1]) / rect[3]) * H);
   if (sx < 0 || sy < 0 || sx >= W || sy >= H) { toast("Click on the image to fuzzy select.", true); return; }
   const N = W * H, s0 = (sy * W + sx) * 4, tol = wandTol;
@@ -1599,12 +1615,10 @@ function fuzzySelect(p, op) {
   const mc = document.createElement("canvas"); mc.width = W; mc.height = H; mc.getContext("2d").putImageData(out, 0, 0);
   newSelection(op, (x) => { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(mc, ...rect); });
 }
-/* How much of a grid square the picked actor's token fills on the map: 0.5 for Tiny, 0.8 for Small, 1 for
-   the rest. Large, Huge and Gargantuan creatures get a token of their own size, so they need no scaling. */
+// How much of a grid square the actor's token fills (see tokenScale in main.js).
 let boxK = 1;
 function creatureScale() { return cur && host?.tokenScale ? host.tokenScale($("actorSel").value, bakedRing()) : 1; }
-/* The grid box at the token's map size. A token that fills only part of its square sits in a bigger
-   box, so the box is drawn larger around the same middle. */
+// A token that fills part of its square sits in a bigger box.
 function gridBox(T) {
   const [bx, by, bs] = T.box, g = bs / boxK;
   return [bx + (bs - g) / 2, by + (bs - g) / 2, g];
@@ -1615,7 +1629,7 @@ function drawBox(T) {
   const u = DPR() / cam.s;
   vctx.save();
   if (!compare.length && !cmpHover) {
-    // Everything outside the box is dimmed, including the image's edges and a box bigger than the image.
+    // Dim everything outside the box.
     const o = Math.min(0, bx), e = Math.max(1024, bx + bs);
     vctx.fillStyle = "rgba(0,0,0,.35)";
     vctx.beginPath(); vctx.rect(o, o, e - o, e - o); vctx.rect(bx, by, bs, bs); vctx.fill("evenodd");
@@ -1657,7 +1671,17 @@ function addRow(it) {
   b.draggable = true;
   b.ondragstart = (e) => { e.dataTransfer.setData(CMP_TYPE, it.id); e.dataTransfer.effectAllowed = "copy"; };
   b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === b) { e.preventDefault(); select(it); } };
-  b.querySelector(".x").onclick = (e) => { e.stopPropagation(); removeItem(it); };
+  // The × needs a second click within 3 seconds.
+  const x = b.querySelector(".x");
+  x.onclick = (e) => {
+    e.stopPropagation();
+    if (!x.classList.contains("armed")) {
+      x.classList.add("armed"); x.textContent = "✓"; x.title = "Click again to remove"; x.setAttribute("aria-label", "Click again to remove");
+      setTimeout(() => { x.classList.remove("armed"); x.textContent = "×"; x.title = "Remove from list"; x.setAttribute("aria-label", "Remove"); }, 3000);
+      return;
+    }
+    removeItem(it);
+  };
   $("items").appendChild(b);
   thumb(it);
 }
@@ -1700,7 +1724,7 @@ function syncControls() {
   document.querySelectorAll("#quad button").forEach((b) => b.setAttribute("aria-pressed", !!cur.keep[b.dataset.q]));
   $("outName").value = cur.outName;
   $("size").value = cur.size || "auto";
-  $("size").options[0].textContent = "Size: " + (cur.tpl === "big" ? 2048 : 1024) + " px (template)";
+  $("size").options[0].textContent = "Size: " + (cur.tpl === "big" ? 2048 : 1024) + " px (Template)";
   $("zoom").value = Math.log2(cur.s / cur.base);
 }
 function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); }
@@ -1709,12 +1733,10 @@ function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach((b) 
 $("files").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
 const applyHints = () => {
   document.body.classList.toggle("no-hints", prefs.hints === false); $("showHints").checked = prefs.hints !== false;
-  try { window.frameElement?.closest(".ccs-wrap")?.classList.toggle("no-hints", prefs.hints === false); } catch (e) { /* standalone */ }
 };
 $("showHints").onchange = (e) => { prefs.hints = e.target.checked; savePrefs(); applyHints(); };
 applyHints();
-// Each named section in the side panel gets a button that collapses it to its heading and opens it again.
-// The names of collapsed sections are kept in prefs.collapsed, so they stay collapsed next time.
+// A collapse button per named section, remembered in prefs.collapsed.
 const sections = [...document.querySelectorAll(".side > .group[data-sec]")];
 for (const g of sections) {
   const b = document.createElement("button");
@@ -1757,7 +1779,9 @@ stage.addEventListener("drop", (e) => {
 document.addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) addFiles(f); });
 
 $("tpl").onclick = (e) => {
-  const v = e.target.dataset?.v; if (!v || !cur) return;
+  const v = e.target.dataset?.v; if (!v || !cur || v === cur.tpl) return;
+  // One undo step keeps what the switch replaces.
+  hist(cur).push({ t: "tpl", tpl: cur.tpl, strokes: cur.strokes, s: cur.s, ox: cur.ox, oy: cur.oy, base: cur.base });
   cur.tpl = v; cur.strokes = []; cur.sel = null; $("selbar").hidden = true; autofit(cur); markEdited(cur); syncControls(); draw();
 };
 $("quad").onclick = (e) => {
@@ -1780,11 +1804,10 @@ $("zoomIn").onclick = () => zoomAt(1.4, view.width / 2, view.height / 2);
 $("zoomOut").onclick = () => zoomAt(1 / 1.4, view.width / 2, view.height / 2);
 $("zoomFit").onclick = fitView;
 new ResizeObserver(() => { if (!view.hidden) sizeView(); }).observe(stage);
-/* Undo history: brush strokes, moves, scaling and selections, newest last. */
+// Undo history, newest last.
 const hist = (it) => (it.hist ??= []);
 function recXform(it) { hist(it).push({ t: "x", s: it.s, ox: it.ox, oy: it.oy }); }
-/* A selection step keeps only the mask canvas of the selection before it. Each mask is a 2048 px
-   canvas, so only the newest SEL_UNDO selection steps are kept. */
+// Each selection step keeps a 2048 px canvas, so only the newest SEL_UNDO stay.
 const SEL_UNDO = 10;
 function recSel(it) {
   const h = hist(it);
@@ -1798,12 +1821,14 @@ function undo() {
   if (!cur) return;
   const h = cur.hist?.pop();
   if (!h) { if (cur.strokes.length) { cur.strokes.pop(); markEdited(cur); draw(); } return; }
-  // Selections aren't part of the token, so undoing one doesn't mark it as edited.
+  // Undoing a selection doesn't mark the token edited.
   if (h.t === "sel") { if (h.c) setSelection(h.c); else { cur.sel = null; $("selbar").hidden = true; draw(); } return; }
+  if (h.t === "bg") { undoBackground(cur); return; }
   if (h.t === "x") { cur.s = h.s; cur.ox = h.ox; cur.oy = h.oy; syncControls(); }
   else if (h.t === "s") cur.strokes.pop();
   else if (h.t === "clear") cur.strokes = h.strokes;
-  markEdited(cur); persistSoon(); draw();
+  else if (h.t === "tpl") { cur.tpl = h.tpl; cur.strokes = h.strokes; cur.s = h.s; cur.ox = h.ox; cur.oy = h.oy; cur.base = h.base; syncControls(); }
+  markEdited(cur); draw();
 }
 function applySel(kind) {
   if (!cur?.sel) return;
@@ -1827,28 +1852,25 @@ $("zoom").oninput = (e) => {
 };
 $("zoom").onchange = () => { zoomRec = false; persistSoon(); };
 $("showRing").onchange = (e) => { prefs.ring = e.target.checked; savePrefs(); draw(); };
-// Ring size and background size have a slider in the main panel and one in the Rings & Backgrounds menu.
+// Ring and background size each have two sliders.
 function showSize(key, ids) { for (const id of ids) { $(id).value = prefs[key]; $(id + "Val").textContent = prefs[key] + "%"; } }
 function setRingScale(v) { prefs.ringScale = v; showSize("ringScale", ["ringScale", "rbRingScale"]); savePrefs(); rememberRingSettings(); draw(); }
 function setBackScale(v) { prefs.backScale = v; showSize("backScale", ["backScale", "rbBackScale"]); savePrefs(); rememberBackSettings(); draw(); }
 $("ringScale").oninput = $("rbRingScale").oninput = (e) => setRingScale(+e.target.value);
-// Reset ring goes back to the size the ring was fitted to when it was uploaded. Rings saved before
-// that size was kept are fitted again.
+// Back to the size fitted on upload.
 $("rbRingReset").onclick = async () => {
   if (!ringRec) return;
   ringRec.fit ??= (await fitRing(ringRec.blob))?.scale ?? 100;
   setRingScale(ringRec.fit);
 };
 $("ringCut").onchange = (e) => { prefs.ringCut = e.target.checked; savePrefs(); draw(); };
-// Tint start can't pass tint end; dragging one past the other pushes it along.
+// Tint start can't pass tint end.
 function setTintValue(key, value) {
   prefs[key] = value;
   if ((key === "tintStart" || key === "tintEnd") && prefs.tintStart > prefs.tintEnd) prefs[key === "tintStart" ? "tintEnd" : "tintStart"] = value;
   applyRingSettings(); savePrefs(); rememberRingSettings(); draw();
 }
-// The tint controls in the Rings & Backgrounds menu. The three buttons pick where the tint goes, one at a time:
-// nowhere (No tint, the art keeps its own colors), the band between Tint start and Tint end (Dynamic Tint), or the
-// visible color ring (Color ring only). The color bar sets the color on its own; picking one turns the tint on.
+// Where the tint goes: nowhere, the band, or the color ring. Picking a color turns it on.
 $("rbTintStart").oninput = (e) => setTintValue("tintStart", +e.target.value);
 $("rbTintEnd").oninput = (e) => setTintValue("tintEnd", +e.target.value);
 $("rbTintColor").oninput = (e) => { prefs.tintOn = true; setTintValue("tintColor", e.target.value); };
@@ -1856,8 +1878,7 @@ $("rbNoTint").onclick = () => setTintValue("tintOn", false);
 $("rbDynTint").onclick = () => { prefs.tintMask = false; setTintValue("tintOn", true); };
 $("rbMaskTint").onclick = () => { prefs.tintMask = true; setTintValue("tintOn", true); };
 for (const ev of ["pointerenter", "pointerleave", "focusin", "focusout"]) $("rbTint").addEventListener(ev, () => draw());
-// Adding the color ring places it just under the ring's inner edge and moves Tint start in to cover it.
-// The tint is turned on, since an untinted color ring stays white.
+// A new color ring sits just inside the ring's inner edge, tinted.
 $("rbBand").onclick = () => {
   prefs.bandOn = !prefs.bandOn;
   if (prefs.bandOn) {
@@ -1869,19 +1890,18 @@ $("rbBand").onclick = () => {
 $("rbBandScale").oninput = (e) => { prefs.bandScale = +e.target.value; bandChanged(); };
 $("rbBandWidth").oninput = (e) => { prefs.bandWidth = +e.target.value; bandChanged(); };
 
-// Create Dynamic Ring (GMs inside Foundry). A name that matches an uploaded ring asks before replacing it.
-// After uploading, the dialog offers Apply & Reload (make it the world's ring now) or Save to Options.
-let ringUpDone = null; // id of the ring just uploaded, while those two choices are shown
+// Create Dynamic Ring (GMs inside Foundry)
+let ringUpDone = null; // id of the ring just uploaded
 function ringUpReset() {
   const go = $("ringUpGo"), st = $("ringUpStatus");
   go.textContent = "Upload"; go.dataset.armed = ""; st.textContent = ""; st.className = "hint info send-status";
   ringUpDone = null; $("ringUpName").disabled = false; $("ringUpCancel").textContent = "Cancel";
 }
-$("rbCreate").onclick = () => { $("ringUpName").value = ringRec?.name ?? ""; ringUpReset(); $("ringUpDlg").hidden = false; $("ringUpName").focus(); };
+$("rbCreate").onclick = () => { $("ringUpName").value = ringRec?.name ?? ""; ringUpReset(); openModal($("ringUpDlg"), $("ringUpName")); };
 $("ringUpName").oninput = ringUpReset;
 $("ringUpCancel").onclick = () => {
   if (ringUpDone) toast(`${$("ringUpName").value.trim()} will be in Foundry's Dynamic Token Rings setting after the next reload.`);
-  $("ringUpDlg").hidden = true;
+  closeModal($("ringUpDlg"));
 };
 $("ringUpGo").onclick = async () => {
   const name = $("ringUpName").value.trim(), go = $("ringUpGo"), st = $("ringUpStatus");
@@ -1921,16 +1941,15 @@ $("backFile").onchange = (e) => {
 };
 $("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.target.value);
 $("rbBackReset").onclick = () => setBackScale(100);
-$("rbOpen").onclick = () => { $("rb").hidden = false; renderRB(); };
-$("rbClose").onclick = () => { $("rb").hidden = true; };
-$("rb").addEventListener("click", (e) => { if (e.target === $("rb")) $("rb").hidden = true; });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && $("ringUpDlg").hidden) { $("rb").hidden = true; e.stopImmediatePropagation(); } }, true);
+$("rbOpen").onclick = () => { openModal($("rb")); renderRB(); };
+$("rbClose").onclick = () => closeModal($("rb"));
+$("rb").addEventListener("click", (e) => { if (e.target === $("rb")) closeModal($("rb")); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && $("ringUpDlg").hidden) { closeModal($("rb")); e.stopImmediatePropagation(); } }, true);
 
-// Dynamic Rings (GMs inside Foundry): every ring in Foundry's list, as cards. Clicking a card shows that ring in the
-// preview. Any ring can be made the world's ring, and rings created here can be removed.
+// Dynamic Rings (GMs inside Foundry)
 let drPicked = null;          // the ring shown in the preview
-const drRemoved = new Set();  // removed rings stay in Foundry's list until a reload, so they're hidden here
-// A button that needs a second click within 3 seconds, like the other Remove buttons.
+const drRemoved = new Set(); // hidden until a reload drops them from Foundry's list
+// A button that needs a second click within 3 seconds.
 function twoClick(btn, label, confirm, fn) {
   btn.textContent = label;
   btn.onclick = () => {
@@ -1953,8 +1972,8 @@ function renderDR() {
     tags.textContent = [r.world && "World ring", r.mine && "Custom", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
     const row = document.createElement("div"); row.className = "row";
     const use = document.createElement("button"); use.className = "btn";
-    if (r.world) { use.textContent = "World ring"; use.disabled = true; }
-    else twoClick(use, "Set as Active", "Confirm and reload", async () => {
+    if (r.world) { use.textContent = "World Ring"; use.disabled = true; }
+    else twoClick(use, "Set as Active", "Confirm and Reload", async () => {
       use.disabled = true; use.textContent = "Reloading";
       try { await persistNow(); await host.applyRing(r.id); }
       catch (err) { toast("Couldn't change the ring: " + (err?.message || err), true); renderDR(); }
@@ -1962,7 +1981,7 @@ function renderDR() {
     row.append(use);
     if (r.mine) {
       const del = document.createElement("button"); del.className = "btn";
-      twoClick(del, "Remove", "Confirm removal", async () => {
+      twoClick(del, "Remove", "Confirm Removal", async () => {
         try {
           await host.removeRing(r.id); drRemoved.add(r.id);
           toast(r.world ? `Removed ${r.label}. The world's ring is back to Foundry's Steel ring after a reload.` : `Removed ${r.label}. It leaves Foundry's list after a reload.`);
@@ -1976,13 +1995,9 @@ function renderDR() {
   $("drPicked").textContent = list.find((r) => r.id === drPicked)?.label ?? "";
   drawDR(); drCardPics();
 }
-// The menu's pictures. Foundry draws a ring's background, then the ring, then the token art, and the tool puts
-// the ring's inner parts back over the art (Inner Ring Overhang), so the preview does the same. Each ring is
-// colored for the picked actor. Card pictures are small, drawn one at a time and kept for the session; the
-// big preview keeps only the ring it shows.
-// With Preview dynamic tint off (prefs.drTint, off by default), rings show their own default colors instead.
-const drPics = new Map();        // "ring id|actor|tint" -> the card picture being drawn or drawn
-let drBig = null, drWant = null; // the preview's loaded ring { key, imgs }, and the one being loaded
+// Layered as Foundry draws them: background, ring, art, then the ring's inner parts.
+const drPics = new Map(); // card pictures by "ring id|actor|tint"
+let drBig = null, drWant = null; // the preview's ring { key, imgs }, and the one loading
 const drActor = () => $("actorSel").value, drTint = () => !!prefs.drTint;
 $("drTint").checked = drTint();
 $("drTint").onchange = (e) => { prefs.drTint = e.target.checked; savePrefs(); renderDR(); };
@@ -1993,7 +2008,7 @@ async function drCardPics() {
     const key = [pic.dataset.ring, drActor(), drTint()].join("|");
     if (!drPics.has(key)) drPics.set(key, host.ringImageFor(pic.dataset.ring, drActor(), 256, drTint()).catch(() => null));
     const p = await drPics.get(key);
-    if (run !== drCardPics.run || $("dr").hidden) return; // the list was drawn again or closed
+    if (run !== drCardPics.run || $("dr").hidden) return; // redrawn or closed
     if (p) pic.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
   }
 }
@@ -2015,8 +2030,7 @@ function drawDR() {
   const x = c.getContext("2d"), im = drBig?.imgs;
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
   if (!im) return;
-  // Foundry's rings fill the token's frame: the whole image for Standard, the middle half for Oversized.
-  // The view is zoomed to what's drawn (z is canvas pixels per frame pixel), so an Oversized ring isn't tiny.
+  // Zoomed to what's drawn, so an Oversized ring isn't tiny.
   const T = TPL[cur?.tpl ?? "standard"], s = 1024 * T.ring, rect = [T.cx - s / 2, T.cy - s / 2, s, s];
   const [bx, by, side] = fitBox(rect), z = size / side, at = (k) => x.setTransform(k, 0, 0, k, -bx * z, -by * z);
   x.imageSmoothingQuality = "high"; at(z);
@@ -2027,8 +2041,7 @@ function drawDR() {
     if (innerOverhang()) drawRingOver(x, cur, im.frame, true, false, rect);
   }
 }
-/* The square of the token's 1024 px frame worth showing in the menu previews: the ring and whatever is drawn
-   of the token art, with a little room around them. The art is checked at 128 px, which is plenty to find its edges. */
+// The part of the 1024 px frame worth showing in the menu previews.
 function fitBox(rect) {
   let [x0, y0, x1, y1] = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
   if (cur) {
@@ -2041,15 +2054,13 @@ function fitBox(rect) {
   const side = Math.min(1024, Math.max(x1 - x0, y1 - y0) * 1.08);
   return [(x0 + x1) / 2 - side / 2, (y0 + y1) / 2 - side / 2, side];
 }
-$("drOpen").onclick = () => { $("dr").hidden = false; renderDR(); };
-$("drClose").onclick = () => { $("dr").hidden = true; };
-$("dr").addEventListener("click", (e) => { if (e.target === $("dr")) $("dr").hidden = true; });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden) { $("dr").hidden = true; e.stopImmediatePropagation(); } }, true);
+$("drOpen").onclick = () => { openModal($("dr")); renderDR(); };
+$("drClose").onclick = () => closeModal($("dr"));
+$("dr").addEventListener("click", (e) => { if (e.target === $("dr")) closeModal($("dr")); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden) { closeModal($("dr")); e.stopImmediatePropagation(); } }, true);
 
-// Turn Markers (inside Foundry): the world default from Foundry's Combat Tracker settings and the markers saved on
-// the server, as cards. The picked marker is kept per browser in prefs.markerId, like the picked ring; no id means
-// the world default.
-let tmData = null; // { world, list, canUpload, canRemove } from the last read of the list
+// Turn Markers (inside Foundry). prefs.markerId is the picked marker; none means the world default.
+let tmData = null; // { world, list, canUpload, canRemove }
 const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?|$)/i.test(src || "");
 const tmPick = () => tmData?.list.find((m) => m.id === prefs.markerId) ?? tmData?.world ?? null;
 async function loadTM() {
@@ -2057,8 +2068,7 @@ async function loadTM() {
   catch (err) { tmData = null; toast("Couldn't read the turn markers: " + (err?.message || err), true); }
   renderTM(); draw();
 }
-/* Picks a marker. A marker that keeps an animation or a Combat disposition choice (one saved from the editor, or the
-   world default's Combat Tracker settings) brings those back into the controls. */
+// Picks a marker and takes on its saved animation and color choice.
 function useMarker(id) {
   prefs.markerId = id;
   const m = tmPick();
@@ -2077,16 +2087,16 @@ function renderTM() {
     const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", current);
     const pic = document.createElement("button"); pic.className = "pic";
     const cv = document.createElement("canvas"); cv.width = cv.height = 256; cv.dataset.url = m.url; pic.append(cv);
-    drawMarker(cv, null); // the ring alone until the marker has loaded
+    drawMarker(cv, null); // the ring alone until the marker loads
     pic.title = "Use this turn marker"; pic.setAttribute("aria-label", "Use " + m.label);
     pic.onclick = () => { useMarker(saved ? m.id : null); toast("Using " + m.label); };
     const nm = document.createElement("div"); nm.textContent = m.label; nm.style.fontSize = ".9rem";
     const row = document.createElement("div"); row.className = "row";
-    const use = document.createElement("button"); use.className = "btn"; use.textContent = current ? "In use" : "Use"; use.onclick = pic.onclick;
+    const use = document.createElement("button"); use.className = "btn"; use.textContent = current ? "In Use" : "Use"; use.onclick = pic.onclick;
     row.append(use);
     if (saved && tmData.canRemove) {
       const del = document.createElement("button"); del.className = "btn";
-      twoClick(del, "Remove", "Confirm removal", async () => {
+      twoClick(del, "Remove", "Confirm Removal", async () => {
         try { await host.removeMarker(m.id); toast("Removed " + m.label); }
         catch (err) { toast("Couldn't remove: " + (err?.message || err), true); }
         loadTM();
@@ -2100,10 +2110,7 @@ function renderTM() {
   $("tmPicked").textContent = tmPick()?.label ?? "";
   drawTM(); tmCardPics();
 }
-// A marker can be an image or, for the world default, a video. A video shows its first frame.
-// Markers are asked for with cross-origin access first, which a tint needs to read their pixels when they come
-// from another server (the Forge's file server, for one). A server that refuses gets a plain load, and that
-// marker then shows untinted.
+// A marker is an image or a video (first frame). Cross-origin is tried first, since a tint must read its pixels.
 const markerImg = (url) => markerLoad(url, true).catch(() => markerLoad(url, false));
 const markerLoad = (url, cors) => new Promise((res, rej) => {
   const el = isVideo(url) ? document.createElement("video") : new Image();
@@ -2113,19 +2120,22 @@ const markerLoad = (url, cors) => new Promise((res, rej) => {
   el.addEventListener("error", () => rej(new Error("the turn marker didn't load")), { once: true });
   el.src = url;
 });
-/* The marker in its chosen color: Own tint with its strength, or the actor's Combat disposition color at full
-   strength. This follows Foundry's disposition shader: in linear color, the marker is turned grey, then a pixel
-   darker than the tint becomes the tint darkened to match, and a lighter one runs from the tint toward white, so
-   highlights stay light. Strength mixes that back toward the marker's own colors. The colored copy is made at most
-   1024 px across and kept until the marker, color or strength changes. Without a color, the marker itself. */
+// The marker in its chosen color, as Foundry's disposition shader does it: darker pixels become the tint
+// darkened, lighter ones run toward white. Strength mixes back toward the marker's own colors.
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 const SRGB = Uint8ClampedArray.from({ length: 4096 }, (_, i) => { const v = i / 4095; return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055); });
 let markerTinted = null; // { key, canvas }
+let dispColor = { actor: null, disp: null, color: null }; // asked again only when the actor or disposition changes
+function dispositionColor() {
+  const actor = $("actorSel").value;
+  if (dispColor.actor !== actor || dispColor.disp !== disposition) dispColor = { actor, disp: disposition, color: host?.disposition?.(actor, disposition) };
+  return dispColor.color;
+}
 function shownMarker() {
   const img = pickedMarkerImg();
   if (!img) return null;
   const disp = prefs.markerColor === "disposition";
-  const color = disp ? host?.disposition?.($("actorSel").value, disposition) : prefs.markerTint, strength = disp ? 1 : prefs.markerStrength / 100;
+  const color = disp ? dispositionColor() : prefs.markerTint, strength = disp ? 1 : prefs.markerStrength / 100;
   if (!color || strength <= 0) return img;
   const key = [tmImg.url, color, strength].join("|");
   if (markerTinted?.key !== key) {
@@ -2154,10 +2164,7 @@ function tintMarker(img, color, strength) {
   x.putImageData(d, 0, 0);
   return c;
 }
-/* The turn marker on its own layer under the main view, behind everything, as Foundry draws it behind the token.
-   It uses the view's zoom and pan. The marker is cut to Foundry's square first (a size over 100% crops it, since
-   that's what will be saved into its image), then placed around the token's center, so the whole cut image can
-   turn and pulse there the way Foundry moves it. time is in milliseconds, like requestAnimationFrame's. */
+// The turn marker on its own layer under the view. time is in milliseconds.
 function drawMarkerLayer(time = performance.now()) {
   const x = markerCtx;
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, markerLayer.width, markerLayer.height);
@@ -2166,13 +2173,12 @@ function drawMarkerLayer(time = performance.now()) {
   x.setTransform(cam.s, 0, 0, cam.s, cam.x, cam.y);
   placeMarker(x, marker, markerRect(TPL[cur.tpl]), time);
 }
-/* Draws a marker into its square m on a canvas already set to the token's 1024 px frame, cut to the square, at
-   the Turn marker size, turned and pulsed for the given time. Both the main preview and Turn Markers use it. */
+// Draws a marker into its square m, sized, turned and pulsed for the time.
 function placeMarker(x, marker, m, time) {
   const [mx, my, s] = m, k = prefs.markerScale / 100;
   x.save();
   x.translate(mx + s / 2, my + s / 2);
-  // Foundry's own formulas (its turn-marker.mjs): spin is in turns a minute and pulse in beats a minute.
+  // Foundry's formulas: spin in turns a minute, pulse in beats a minute.
   const a = markerMotion();
   if (a) {
     const p = a.pulse, pulse = p.min + (p.max - p.min) * (0.5 + 0.5 * Math.sin((time * 2 * Math.PI * p.speed) / 60000));
@@ -2184,20 +2190,16 @@ function placeMarker(x, marker, m, time) {
   x.drawImage(marker, (-s * k) / 2, (-s * k) / 2, s * k, s * k);
   x.restore();
 }
-// Foundry's turn marker animations, from its combat-config.mjs, under the same ids the Animation buttons use. Spin is
-// in turns a minute (negative turns anticlockwise); pulse is in beats a minute, between min and max size.
+// Foundry's turn marker animations.
 const MARKER_ANIM = {
   spin: { spin: -4, pulse: { speed: 0, min: 1, max: 1 } },
   pulse: { spin: 0, pulse: { speed: 30, min: 0.9, max: 1.1 } },
   spinPulse: { spin: -4, pulse: { speed: 30, min: 0.9, max: 1.1 } },
 };
-// With the computer set to reduce motion, the marker stays still.
+// Still when the computer asks for reduced motion.
 const stillMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const markerMotion = () => (stillMotion.matches ? null : MARKER_ANIM[prefs.markerAnim] ?? null);
-/* The animation loop redraws only the markers, once a frame, and runs only while there's something to move and the
-   page is in view: the main preview's marker layer (inside Foundry, Show Turn Marker ticked, a token loaded, the
-   marker loaded, and Turn Markers closed, since it covers the view) or the Turn Markers preview while that's open.
-   Each redraw of the view checks it again (syncMarkerLoop), so it stops or starts as soon as any of those change. */
+// The loop redraws only the markers, while one is showing and the page is in view.
 let markerRaf = 0;
 const layerMoves = () => !!(cur && prefs.markerOn && inFoundry && tmImg?.img && $("tm").hidden);
 const menuMoves = () => !$("tm").hidden && !!tmImg?.img;
@@ -2215,18 +2217,12 @@ function markerFrame(time) {
 }
 document.addEventListener("visibilitychange", syncMarkerLoop);
 stillMotion.addEventListener("change", () => draw());
-/* The picked turn marker for Send, drawn the way the preview shows it. Foundry stretches a marker to a square
-   1.5 times the token's width, so the image is that square: the marker stretched to it, scaled by Turn marker
-   size (smaller leaves room around it, bigger crops its edges) and with Own tint baked in. With Combat disposition
-   it keeps its own colors, since Foundry colors it for each token. The square is the marker's own size, up to
-   1024 px. A video marker is linked as it is, so Foundry still plays it; size and Own tint only apply to images.
-   Returns { blob } or { src } with the animation and whether disposition is on. */
+// The picked marker for Send: a square 1.5 times the token's width with size and Own tint baked in.
+// Returns { blob }, or { src } for a video or unedited marker.
 async function encodeMarker() {
   const m = tmPick();
   if (!m) throw new Error("no turn marker is picked");
   const animation = prefs.markerAnim, disposition = prefs.markerColor === "disposition";
-  // An unedited marker (100% size and no Own tint to bake in) is linked as it is, so the send adds no file. A video
-  // marker is always linked, since only images can be resized or tinted.
   const unedited = prefs.markerScale === 100 && (disposition || prefs.markerStrength <= 0);
   if (unedited || isVideo(m.url)) return { src: m.src, animation, disposition };
   const img = pickedMarkerImg() ?? (await markerImg(m.url));
@@ -2239,22 +2235,18 @@ async function encodeMarker() {
     x.drawImage(art, (side * (1 - k)) / 2, (side * (1 - k)) / 2, side * k, side * k);
     blob = await new Promise((res) => c.toBlob(res, "image/webp", 0.9));
   } catch (e) {
-    // The marker's server didn't allow reading its pixels (see markerImg).
+    // Its server didn't allow reading its pixels.
     throw new Error("this turn marker's server doesn't let the tool read it, so it can't be saved. Upload it in Turn Markers instead");
   }
   if (blob?.type !== "image/webp") throw new Error("this browser can't write WebP files");
   return { blob, animation, disposition };
 }
-/* Where Foundry draws a token's turn marker: a square 1.5 times the token's grid box, centered on it. scale is
-   the Turn marker size (1 is 100%); the marker is saved into an image of that same square, so a bigger marker
-   is cropped to it (see drawNow). */
+// Where Foundry draws the marker: a square 1.5 times the grid box, centered.
 function markerRect(T, scale = 1) {
   const [gx, gy, gs] = gridBox(T), ms = gs * 1.5 * scale;
   return [gx + gs / 2 - ms / 2, gy + gs / 2 - ms / 2, ms, ms];
 }
-/* Draws a marker the way Foundry places it, with the token's ring and background over it and no character art.
-   Foundry centers the marker on the token and stretches it to a square 1.5 times the token's width (the grid
-   box), behind the token. The canvas is zoomed to fit the marker square and the ring together. */
+// A marker as Foundry places it, under the ring and background, without the art.
 function drawMarker(c, img) {
   const size = c.width, x = c.getContext("2d");
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
@@ -2267,8 +2259,7 @@ function drawMarker(c, img) {
   if (img) x.drawImage(img, ...m);
   drawBack(x, T); x.drawImage(shownRing().ring, ...r);
 }
-// The picked marker, loaded once and kept until another is picked. The menu's preview and the main preview both
-// draw it. Returns null while it loads; both previews are drawn again once it has.
+// The picked marker's image, or null while it loads.
 let tmImg = null; // { url, img }
 function pickedMarkerImg() {
   const m = tmPick();
@@ -2279,13 +2270,9 @@ function pickedMarkerImg() {
   }
   return tmImg.img;
 }
-/* The Turn Markers preview: the picked marker at its size and color behind the token, like the Rings & Backgrounds
-   preview (background, ring, token art, then the ring's inner parts over the art). The token part only changes when
-   the token or the settings do, so it's drawn once into tmStack here, and each animation frame (paintTM) only draws
-   the moving marker and lays that copy over it. The view is zoomed to the marker with room for its pulse, the ring
-   and the art. */
+// The Turn Markers preview. The token part is drawn once into tmStack; each frame only draws the marker under it.
 const tmStack = document.createElement("canvas");
-let tmFrame = null; // { k, ox, oy }: canvas pixels per frame pixel, and the frame point at the canvas's corner
+let tmFrame = null; // { k, ox, oy }: scale, and the frame point at the canvas's corner
 function drawTM() {
   const c = $("tmView"), size = Math.min(1024, Math.round(c.clientWidth * DPR()));
   if (!size || !tmPick() || !ring.naturalWidth) return;
@@ -2318,8 +2305,7 @@ function paintTM(time = performance.now()) {
   }
   x.drawImage(tmStack, 0, 0);
 }
-// The card pictures, drawn one at a time. Each marker is loaded, drawn small and let go, so an open menu
-// doesn't hold every marker at full size. A newer fill or closing the menu stops an older one.
+// Card pictures, one at a time. A newer fill or closing stops an older one.
 async function tmCardPics() {
   const run = (tmCardPics.run = (tmCardPics.run || 0) + 1);
   for (const cv of $("tmList").querySelectorAll("canvas")) {
@@ -2328,11 +2314,9 @@ async function tmCardPics() {
     drawMarker(cv, img);
   }
 }
-// The preview follows the window's size, and is drawn once it first has one.
 new ResizeObserver(() => { if (!$("tm").hidden) drawTM(); }).observe($("tmView"));
 
-// Turn marker controls in the main panel, kept per browser like the ring settings. Their options only show inside
-// Foundry with Show Turn Marker ticked; the tint color and strength step aside for Combat disposition.
+// Turn marker controls
 function syncMarkerControls() {
   $("showMarker").checked = !!prefs.markerOn;
   $("markerScale").value = prefs.markerScale; $("markerScaleVal").textContent = prefs.markerScale + "%";
@@ -2343,16 +2327,14 @@ function syncMarkerControls() {
   $("markerStrength").value = prefs.markerStrength; $("markerStrengthVal").textContent = prefs.markerStrength + "%";
 }
 function setMarker(key, value) { prefs[key] = value; savePrefs(); syncMarkerControls(); draw(); }
-/* The Disposition pickers, one in the main panel and one in Turn Markers, show the same choice. It belongs to the
-   picked actor (setActor sets it from the actor's token), so it isn't kept with the browser's settings. Foundry's
-   values: 1 friendly, 0 neutral, -1 hostile, -2 secret; null with no actor. */
+// Both Disposition pickers show the picked actor's choice: 1 friendly, 0 neutral, -1 hostile, -2 secret, null with no actor.
 let disposition = null;
 function syncDisposition() {
   for (const b of document.querySelectorAll(".disp-pick button")) b.setAttribute("aria-pressed", String(Number(b.dataset.v) === disposition));
 }
 for (const seg of document.querySelectorAll(".disp-pick")) seg.onclick = (e) => {
   const v = e.target.closest("button")?.dataset.v;
-  if (v === undefined || !$("actorSel").value) return; // there's nothing to set without an actor
+  if (v === undefined || !$("actorSel").value) return; // needs an actor
   disposition = Number(v); syncDisposition(); draw();
 };
 const segPick = (key) => (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setMarker(key, v); };
@@ -2371,18 +2353,16 @@ $("tmFile").onchange = async (e) => {
   catch (err) { toast("Couldn't upload: " + (err?.message || err), true); }
   loadTM();
 };
-/* Save as new turn marker: the marker as the editor shows it (size and Own tint baked in by encodeMarker) goes on the
-   shared list under the name given, keeping its animation and Combat disposition choice. The new marker is then
-   picked with size back at 100% and no tint, since its look is now in its image and would otherwise apply twice. */
+// Save as new turn marker. The new one is picked at 100% with no tint, since its look is in its image.
 $("tmSave").onclick = () => {
   const m = tmPick(), st = $("tmSaveStatus"), video = !!m && isVideo(m.url);
   $("tmSaveName").value = m?.label ?? "";
   st.textContent = video ? "A video marker can't be saved as a new one. Pick an image marker to edit and save." : "";
   st.className = "hint info send-status" + (video ? " err" : "");
   $("tmSaveGo").disabled = video || !m;
-  $("tmSaveDlg").hidden = false; $("tmSaveName").focus(); $("tmSaveName").select();
+  openModal($("tmSaveDlg"), $("tmSaveName")); $("tmSaveName").select();
 };
-const closeTMSave = () => { $("tmSaveDlg").hidden = true; };
+const closeTMSave = () => closeModal($("tmSaveDlg"));
 $("tmSaveCancel").onclick = closeTMSave;
 $("tmSaveName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("tmSaveGo").click(); });
 $("tmSaveGo").onclick = async () => {
@@ -2401,12 +2381,12 @@ $("tmSaveGo").onclick = async () => {
     st.textContent = "Couldn't save: " + (err?.message || err); st.className = "hint info send-status err";
   } finally { $("tmSaveGo").disabled = $("tmSaveCancel").disabled = false; }
 };
-$("tmOpen").onclick = () => { $("tm").hidden = false; loadTM(); };
-// Closing redraws, so the main preview's marker picks up its animation again (it rests while Turn Markers is open).
-function closeTM() { $("tm").hidden = true; draw(); }
+$("tmOpen").onclick = () => { openModal($("tm")); loadTM(); };
+// Redraw, so the main preview's marker animates again.
+function closeTM() { closeModal($("tm")); draw(); }
 $("tmClose").onclick = closeTM;
 $("tm").addEventListener("click", (e) => { if (e.target === $("tm")) closeTM(); });
-// Escape closes the Save Turn Marker dialog first, then Turn Markers itself.
+// Escape closes the Save dialog first, then Turn Markers.
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || $("tm").hidden) return;
   if (!$("tmSaveDlg").hidden) closeTMSave(); else closeTM();
@@ -2464,8 +2444,7 @@ view.addEventListener("pointermove", (e) => {
     const [lx, ly] = lasso.pts[lasso.pts.length - 1];
     if (Math.hypot((lx - p.x) * cam.s, (ly - p.y) * cam.s) > 3 * DPR()) { lasso.pts.push([p.x, p.y]); drag.moved = true; }
   }
-  // The pointer only shows on screen as the brush circle or the lasso's last line, so with nothing
-  // dragged in the other modes there's nothing to redraw.
+  // In the other modes the pointer draws nothing.
   if (drag || lasso || mode === "restore" || mode === "erase") draw();
 });
 const endDrag = () => {
@@ -2511,7 +2490,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("keyup", (e) => { if (e.code === "Space") { spaceDown = false; view.classList.remove("panning"); draw(); } });
 
 // Saving
-/* Zip writer (store only). */
+// Zip writer (store only)
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(d) { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 function makeZip(files) {
@@ -2538,38 +2517,33 @@ function makeZip(files) {
   e.setUint32(12, cSize, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...central, e.buffer], { type: "application/zip" });
 }
-let downloads = null;
 
-// A saved ring (with its background) is always baked in; Foundry's ring too when the GM turned dynamic rings off.
-const bakeAll = () => !!host?.bakeRings?.();
-const baking = () => ringCustom || bakeAll();
+// A saved ring is always baked in; Foundry's ring too when dynamic rings are off.
+const baking = () => ringCustom || !!host?.bakeRings?.();
 function bakedRing() { return baking() && !!ring.naturalWidth; }
 function bakeNote() {
   $("bakeInfo").hidden = !baking();
   $("bakeInfo").textContent = backOn() ? "The ring and background are saved into the token image."
     : ringCustom ? "The custom ring is saved into the token image." : "Dynamic rings are turned off, so the ring is saved into the token image.";
 }
-/* The finished token at a given size, with the ring drawn in when withRing is set. */
+// The finished token, with the ring drawn in when withRing is set.
 function composeToken(it, size, withRing) {
   let c = renderToken(it, size);
   if (withRing && ring.naturalWidth) {
     const out = document.createElement("canvas"); out.width = out.height = size;
     const x = out.getContext("2d"), k = size / 1024, [rx, ry, rw, rh] = ringRect(TPL[it.tpl]);
-    // The ring as the preview shows it, so a baked token keeps the tint (Foundry can't tint a baked ring).
+    // The ring as previewed, so a baked token keeps its tint.
     const shown = shownRing();
     x.imageSmoothingQuality = "high";
-    const ringLayer = (img) => x.drawImage(img, rx * k, ry * k, rw * k, rh * k);
     x.setTransform(k, 0, 0, k, 0, 0); drawBack(x, TPL[it.tpl]); x.setTransform(1, 0, 0, 1, 0, 0);
-    ringLayer(shown.ring);
+    x.drawImage(shown.ring, rx * k, ry * k, rw * k, rh * k);
     x.drawImage(c, 0, 0);
     x.setTransform(k, 0, 0, k, 0, 0);
     if (innerOverhang()) drawRingOver(x, it, shown.frame || shown.ring, true);
     x.setTransform(1, 0, 0, 1, 0, 0);
     c = out;
   } else if (!withRing && host && ring.naturalWidth && innerOverhang()) {
-    // Dynamic ring: Foundry draws its ring behind the token image, so the ring's inner parts are cut
-    // out of the image. The live ring shows through the holes with its tint and effects. Only inside
-    // Foundry, where the tool's ring is the world's real ring; the standalone page's ring is a stand-in.
+    // Dynamic ring: the ring's inner parts are cut out of the image so Foundry's live ring shows through.
     const x = c.getContext("2d"), k = size / 1024;
     x.setTransform(k, 0, 0, k, 0, 0); drawRingOver(x, it, ringFrame || ring, true, true); x.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -2580,14 +2554,8 @@ function encode(it) {
   const c = composeToken(it, size, bakedRing());
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/webp", q));
 }
-/* Spritesheet for a Foundry dynamic ring, built from the ring, background and tint in the tool.
-   Each size has a background frame and a ring frame side by side. Every frame matches the 1024 token
-   canvas, so the ring sits on the token the way the preview shows it. Frame names start with the
-   ring's id so they can't clash with other sheets.
-   The sheet stays in every player's graphics memory while it's the world's ring, so by default it
-   stops at 1024 (2048 x 1536, about 12 MB): 1024 on the top row, 512 and 256 below. Tokens 3 squares
-   and bigger then use the 1024 frame. The "High resolution rings" setting adds 2048 frames for them
-   (4096 x 3072, about 50 MB). */
+// Spritesheet for a Foundry dynamic ring: a background and a ring frame per size. It stops at 1024 px frames
+// (about 12 MB of graphics memory per player) unless high res adds 2048 px ones (about 50 MB).
 const SHEET = { w: 2048, h: 1536, frames: [
   { size: 1024, x: 0, y: 0, grid: 2 },
   { size: 512, x: 0, y: 1024, grid: 1 },
@@ -2599,9 +2567,7 @@ const SHEET_HI = { w: 4096, h: 3072, frames: [
   { size: 512, x: 2048, y: 2048, grid: 1 },
   { size: 256, x: 3072, y: 2048, grid: 0.5 },
 ] };
-/* With Color ring only, each size also gets a mask frame (name ending in -msk) to the right of its ring
-   frame. Foundry then tints the mask's pixels instead of the band. Three frames per row make the sheet
-   half again as wide: 3072 x 1536 (about 19 MB), or 6144 x 3072 (about 75 MB) in high resolution. */
+// With Color ring only, each size also gets a mask frame (-msk).
 const SHEET_MASK = { w: 3072, h: 1536, frames: [
   { size: 1024, x: 0, y: 0, grid: 2 },
   { size: 512, x: 0, y: 1024, grid: 1 },
@@ -2630,20 +2596,16 @@ async function buildRingSheet(id, hiRes = false) {
     frames[name] = frame(fx + s, fy, s, { gridTarget: grid });
     if (mask) { layer(2, mask); frames[`${name}-msk`] = frame(fx + 2 * s, fy, s); }
   }
-  // Foundry measures the band from the center, with 1 at the frame's edge (512 px on the canvas).
+  // Foundry measures the band from the center, 1 at the frame's edge.
   const half = rw / 2 / 512, r = (p) => Math.round((p / 100) * half * 1e4) / 1e4;
   const band = prefs.tintOn ? { startRadius: r(prefs.tintStart), endRadius: r(prefs.tintEnd) } : { startRadius: 0, endRadius: 0 };
   const json = { frames, config: { defaultColorBand: band, defaultRingColor: prefs.tintColor },
     meta: { app: "Feather & Frame", image: `${id}.webp`, format: "RGBA8888", size: { w: img.width, h: img.height }, scale: "1" } };
-  // A fixed quality, not the token Quality setting: every player downloads this file, so Lossless would cost them all.
+  // Fixed quality: every player downloads this file.
   const image = await new Promise((res, rej) => img.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/webp", 0.9));
   return { image, json };
 }
-async function saveBlob(name, blob) {
-  if (downloads) {
-    try { await downloads.save({ filename: name, data: blob }); return true; }
-    catch (e) { if (e?.code === "declined") return false; if (!["unavailable", "not_granted", "capability_disabled", "capability_removed"].includes(e?.code)) { toast("Save failed: " + (e?.message || e?.code), true); return false; } }
-  }
+function saveBlob(name, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   return true;
@@ -2687,7 +2649,7 @@ $("pickDir").onclick = async () => {
     toast("Wrote " + items.length + " tokens to " + dirHandle.name);
   } catch (e) { if (e?.name !== "AbortError") toast("Couldn't write to that folder: " + e.message, true); }
 };
-// Comparison tokens: read-only renders of other list items, placed in grid cells around the edited token.
+// Comparison tokens: renders of other list items in grid cells around the edited token.
 const CMP_TYPE = "application/x-ccs-item";
 let compare = [], cmpHover = null, cmpHits = [];
 const cmpCache = new Map();
@@ -2709,7 +2671,7 @@ function setCompare(list) {
   for (const id of cmpCache.keys()) if (!compare.some((c) => c.id === id)) cmpCache.delete(id);
   draw();
 }
-// Grid cell under a point, relative to the edited token's grid box (0,0 is the token itself).
+// Grid cell under a point; 0,0 is the edited token.
 function cmpCell(p) {
   const [bx, by, g] = TPL[cur.tpl].box;
   let dx = Math.floor((p.x - bx) / g), dy = Math.floor((p.y - by) / g);
@@ -2763,7 +2725,7 @@ function drawCompareUi(T) {
     vctx.fillStyle = "rgba(20,17,23,.85)"; vctx.strokeStyle = "rgba(235,229,221,.8)"; vctx.lineWidth = 1.2 * u;
     vctx.beginPath(); vctx.arc(bx, by, r, 0, Math.PI * 2); vctx.fill(); vctx.stroke();
     const k = r * 0.45; vctx.beginPath(); vctx.moveTo(bx - k, by - k); vctx.lineTo(bx + k, by + k); vctx.moveTo(bx + k, by - k); vctx.lineTo(bx - k, by + k); vctx.stroke();
-    cmpHits.push({ slot, sx: bx * cam.s + cam.x, sy: by * cam.s + cam.y, r: r * cam.s * 1.2 });
+    cmpHits.push({ slot, sx: bx * cam.s + cam.x, sy: by * cam.s + cam.y, r: 14 * DPR() }); // 28 px click area
   }
   vctx.restore();
 }
@@ -2777,7 +2739,7 @@ function setActor(id) {
   const sel = $("actorSel");
   if (a && ![...sel.options].some((o) => o.value === a.id)) {
     const o = new Option(a.name, a.id);
-    // World actors go above the Compendiums heading, compendium actors under it.
+    // World actors above the Compendiums heading, compendium actors under it.
     if (host.isPack?.(a.id)) packGroup().append(o); else sel.add(o, sel.querySelector("optgroup.packs"));
   }
   sel.value = a?.id ?? "";
@@ -2792,16 +2754,14 @@ function setActor(id) {
   syncLoadEdits();
   if (mapPrev) setMapPrev(!!a, true);
 }
-/* Hide the actors whose names don't contain the search text. The first option ("Choose an
-   actor...") and the actor already picked always stay, so the dropdown never looks empty and
-   never loses its selection. */
+// Hides actors that don't match the search. The first option and the picked actor stay.
 function filterActors() {
   const sel = $("actorSel");
   for (const o of sel.options) o.hidden = !!o.value && o.value !== sel.value && !matchesSearch(o);
   // A heading with nothing left under it is hidden too.
   for (const g of sel.querySelectorAll("optgroup")) g.hidden = [...g.children].every((o) => o.hidden);
 }
-/* Does this actor's name contain the search text? An empty search matches everyone. */
+// An empty search matches everyone.
 function matchesSearch(o) {
   const q = $("actorFind").value.trim().toLowerCase();
   return !q || o.text.toLowerCase().includes(q);
@@ -2810,8 +2770,7 @@ $("actorFind").oninput = () => { filterActors(); showHits(); };
 $("actorFind").onfocus = showHits;
 $("actorFind").onblur = () => { $("actorHits").hidden = true; };
 
-/* The actors listed under the search box: from the second letter on, and no more than the user's
-   "Actor search results" setting (5 unless changed), so a big world doesn't load hundreds of pictures. */
+// Hits under the search box: from the second letter, up to the search limit.
 function searchHits() {
   if ($("actorFind").value.trim().length < 2) return [];
   return [...$("actorSel").options].filter((o) => o.value && matchesSearch(o)).slice(0, host?.searchLimit?.() || 5);
@@ -2834,19 +2793,16 @@ function showHits() {
   box.querySelector(".on")?.scrollIntoView({ block: "nearest" });
 }
 
-/* Keys in the search box: Up and Down step through the matching actors and pick each one,
-   Enter picks the first match (unless the picked actor already matches), Escape clears the
-   search. The cursor stays in the box, so you can keep typing. */
+// Up and Down step through matches, Enter picks the first, Escape clears.
 $("actorFind").onkeydown = (e) => {
   const sel = $("actorSel");
-  // Arrow keys step through the listed actors; before the list appears, through every match.
   const hits = searchHits(), found = hits.length ? hits : [...sel.options].filter((o) => o.value && matchesSearch(o));
   const at = found.findIndex((o) => o.value === sel.value);
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     if (!found.length) return;
     const down = e.key === "ArrowDown";
-    // From nothing picked (or a pick that doesn't match), Down starts at the top and Up at the bottom.
+    // With nothing picked, Down starts at the top and Up at the bottom.
     const next = at < 0 ? (down ? 0 : found.length - 1) : (at + (down ? 1 : -1) + found.length) % found.length;
     setActor(found[next].value);
     showHits();
@@ -2862,8 +2818,7 @@ $("actorFind").onkeydown = (e) => {
   }
 };
 
-/* The "Compendiums" heading in the dropdown, made the first time a compendium actor is added.
-   It goes last, so world actors stay at the top. */
+// The "Compendiums" heading, made when first needed.
 function packGroup() {
   const sel = $("actorSel");
   let g = sel.querySelector("optgroup.packs");
@@ -2871,7 +2826,7 @@ function packGroup() {
   return g;
 }
 
-/* Ask Foundry for its ring, colored for this actor, and use it as the default ring. */
+// Foundry's ring, colored for this actor, as the default ring.
 let ringAsk = 0;
 async function foundryRing(id) {
   if (!host?.ring) return;
@@ -2890,7 +2845,7 @@ function attachHost(h, actorId) {
   host = h;
   $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
   $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
-  if (host.turnMarkers) loadTM(); // so the main preview has the picked marker without opening the menu
+  if (host.turnMarkers) loadTM(); // so the main preview has the marker
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
   setActor(actorId || "");
@@ -2904,25 +2859,25 @@ function attachHost(h, actorId) {
     if (a) setActor(a.id); else toast("Drag an actor from the Actors sidebar or a compendium.", true);
   });
 }
-function closeSend() { $("sendDlg").hidden = true; }
+function closeSend() { closeModal($("sendDlg")); }
 $("sendActor").onclick = () => {
   if (!host) return;
   const id = $("actorSel").value;
   if (!id) return toast("Choose an actor first, or drag one onto the actor box.", true);
   if (!cur) return toast("Upload an image first.", true);
-  const prefs = host.prefs();
+  const hostPrefs = host.prefs();
   $("sendTitle").textContent = "Send to " + (host.actor(id)?.name ?? "Actor");
   $("sendTitle").title = $("sendTitle").textContent;   // full name on hover when it's cut off
-  $("sendPortrait").checked = !!prefs.usePortrait; $("sendPlaced").checked = !!prefs.updatePlaced;
+  $("sendPortrait").checked = !!hostPrefs.usePortrait; $("sendPlaced").checked = !!hostPrefs.updatePlaced;
   sendPortraitFile = null;
   fillWild(id);
   $("sendPlacedSec").hidden = !!host.isPack?.(id);   // compendium actors have no tokens on scenes
   $("sendStatus").textContent = ""; $("sendStatus").className = "hint info send-status";
-  $("sendMarker").checked = !!prefs.markerOn;
+  $("sendMarker").checked = !!prefs.markerOn; // the page's own setting, not the host's
   syncApprovalNote();
-  syncSendPortrait(); $("sendDlg").hidden = false; $("sendGo").focus();
+  syncSendPortrait(); openModal($("sendDlg"), $("sendGo"));
 };
-/* Wildcard set: every token in the list with the same template as the one being edited can join. */
+// Wildcard set: tokens with the same template can join.
 let wildInfo = null;
 function fillWild(id) {
   wildInfo = host.wildcard?.(id) ?? null;
@@ -2949,15 +2904,15 @@ function syncWild() {
   $("sendGo").textContent = on ? "Send Wildcard Set" : "Send to Actor";
   syncPortraitFrom(); syncApprovalNote();
 }
-/* Players without upload permission send to the GM for approval; say so before they send. */
+// Tell players when their send needs GM approval.
 function syncApprovalNote() {
-  // The turn marker box is only for Foundry and for users who upload directly (approval support comes later).
+  // Only for users who upload directly.
   $("sendMarkerSec").hidden = !(inFoundry && host?.turnMarkers) || !!host?.needsGM?.($("sendWild").checked);
   const st = $("sendStatus");
   if (st.classList.contains("err") || $("sendGo").disabled) return;
   st.textContent = host?.needsGM?.($("sendWild").checked) ? "Your GM will be asked to approve this before it's uploaded." : "";
 }
-/* With a wildcard set and the original image as portrait, pick which ticked token gives the portrait. */
+// Which ticked token gives the portrait.
 function syncPortraitFrom() {
   const show = $("sendWild").checked && $("sendPortrait").checked && !sendPortraitFile;
   $("sendPortraitFromRow").hidden = !show;
@@ -3001,7 +2956,7 @@ $("sendGo").onclick = async () => {
     const msg = await host.send({ actorId: $("actorSel").value, usePortrait: $("sendPortrait").checked,
       portraitFile: sendPortraitFile, updatePlaced: $("sendPlaced").checked, wildcard,
       marker: !$("sendMarkerSec").hidden && $("sendMarker").checked,
-      // Only a changed disposition is sent, so a send never rewrites one it didn't change.
+      // Only a changed disposition is sent.
       disposition: disposition !== null && disposition !== host.actorDisposition?.($("actorSel").value) ? disposition : null,
       portraitFrom: $("sendPortraitFromRow").hidden ? null : $("sendPortraitFrom").value || null },
       (m) => { st.textContent = m; st.className = "hint info send-status"; });
@@ -3012,7 +2967,7 @@ $("sendGo").onclick = async () => {
   } finally { $("sendGo").disabled = $("sendCancel").disabled = false; }
 };
 
-// Preview on Map: the module draws the current token on the actor's token in the open scene.
+// Preview on Map
 let mapPrev = false, prevSig = "", prevT = 0, prevBusy = false, prevAgain = false;
 async function setMapPrev(on, quiet) {
   if (!host?.previewStart) return;
@@ -3060,14 +3015,12 @@ $("helpDm").onclick = async () => {
   toast("Copied " + name + ". Paste it into Discord's friend search to send a DM.");
 };
 
-/* API used by the Foundry module. */
-// Saved edits: a token's edit state as one JSON file the module keeps with the actor.
-// The images (and selection masks) are written in as data URLs so the file stands alone.
+// API used by the Foundry module
+// Saved edits: one JSON file with its images as data URLs.
 const EDIT_FORMAT = "feather-and-frame-edit";
 const blobToData = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 const fileToJson = async (f) => (f ? { name: f.name || "image", type: f.type || "image/png", data: await blobToData(f) } : null);
-// Saved edits carry their images as data URLs; any other address is refused, so loading an edit
-// never fetches from somewhere else.
+// Only data URLs, so loading an edit never fetches from elsewhere.
 const DATA_URL = /^data:[\w.+-]+\/[\w.+-]+;base64,/;
 const fromData = async (d) => { if (typeof d !== "string" || !DATA_URL.test(d)) throw new Error("not a saved edit"); return (await fetch(d)).blob(); };
 const jsonToFile = async (o) => (o ? new File([await fromData(o.data)], String(o.name ?? "image"), { type: String(o.type ?? "") }) : null);
@@ -3077,11 +3030,26 @@ async function exportEdit(id) {
   const strokes = await Promise.all(snap.strokes.map(async (st) => (st.clip ? { ...st, clip: { invert: st.clip.invert, png: await blobToData(st.clip.png) } } : st)));
   return JSON.stringify({ format: EDIT_FORMAT, version: 1, item: { ...snap, saved: false, file: await fileToJson(snap.file), origFile: await fileToJson(snap.origFile), strokes } });
 }
+// The actor's owner writes edit files and a GM may open them, so fields are checked.
+const finite = (v) => typeof v === "number" && Number.isFinite(v);
+const CORNERS = ["tl", "tr", "bl", "br"];
+// A fill stroke has a clip instead of a size and points.
+const strokeOk = (st) => st && typeof st === "object" && ["erase", "restore"].includes(st.mode)
+  && (st.fill === true ? !!st.clip : finite(st.size) && Array.isArray(st.pts) && st.pts.length > 0 && st.pts.every((p) => Array.isArray(p) && p.length === 2 && finite(p[0]) && finite(p[1])));
+function editOk(it) {
+  return Object.hasOwn(TPL, it.tpl) && it.keep && typeof it.keep === "object" && CORNERS.every((c) => typeof it.keep[c] === "boolean")
+    && [it.s, it.ox, it.oy, it.base].every(finite) && (it.size == null || ["auto", "1024", "2048"].includes(it.size))
+    && (it.strokes == null || (Array.isArray(it.strokes) && it.strokes.every(strokeOk)));
+}
 async function importEdit(text) {
-  const doc = JSON.parse(text);
-  if (doc?.format !== EDIT_FORMAT || !doc.item?.file) throw new Error("not a saved edit");
-  const snap = { ...doc.item, file: await jsonToFile(doc.item.file), origFile: await jsonToFile(doc.item.origFile) };
-  snap.strokes = await Promise.all((snap.strokes || []).map(async (st) => (st.clip ? { ...st, clip: { invert: st.clip.invert, png: await fromData(st.clip.png) } } : st)));
+  const doc = JSON.parse(text), it = doc?.item;
+  if (doc?.format !== EDIT_FORMAT || !it?.file || !editOk(it)) throw new Error("not a saved edit");
+  // Ids go into querySelector strings, so an odd one is replaced.
+  const id = typeof it.id === "string" && /^[a-z0-9]+$/i.test(it.id) ? it.id : Math.random().toString(36).slice(2);
+  const snap = { ...it, id, name: String(it.name ?? ""), outName: String(it.outName ?? "token"), keep: Object.fromEntries(CORNERS.map((c) => [c, it.keep[c]])),
+    file: await jsonToFile(it.file), origFile: await jsonToFile(it.origFile) };
+  snap.strokes = await Promise.all((it.strokes || []).map(async ({ mode, size, pts, fill, clip }) => (clip
+    ? { mode, size, pts, fill, clip: { invert: !!clip.invert, png: await fromData(clip.png) } } : { mode, size, pts, fill })));
   return restore(snap);
 }
 function syncLoadEdits() {
@@ -3097,7 +3065,7 @@ $("loadEdits").onclick = async () => {
     for (const text of texts) {
       let it; try { it = await importEdit(text); } catch (e) { continue; }
       const have = items.find((i) => i.id === it.id);
-      if (have) { first ??= have; continue; }   // already in the list: just go to it
+      if (have) { first ??= have; continue; } // already in the list
       items.push(it); addRow(it); added++; first ??= it;
     }
     updateListState(); persistSoon();
@@ -3108,13 +3076,11 @@ $("loadEdits").onclick = async () => {
   finally { btn.disabled = false; }
 };
 
-/* Background mode's one job: rebuild a sent token from its saved edit, cut for a ring. ringSrc is the
-   world's ring as the module draws it, and cut is the Inner Ring Overhang choice recorded at the send.
-   Returns the token image, ready to upload. */
+// Background mode's one job: rebuild a sent token from its saved edit, cut for the given ring.
 let bgRingSrc = null;
 async function rebuildToken(text, ringSrc, cut) {
   if (!BACKGROUND) throw new Error("rebuildToken only runs in background mode");
-  host ??= { bakeRings: () => false };   // composeToken only cuts inside Foundry, which this is
+  host ??= { bakeRings: () => false }; // composeToken only cuts with a host
   if (bgRingSrc !== ringSrc) {
     const im = new Image(); im.src = ringSrc; await loaded(im);
     ring = im; ringCustom = false; ringBase = 1024; ringPix = null; ringFrame = solidParts(im); bgRingSrc = ringSrc;
@@ -3123,10 +3089,7 @@ async function rebuildToken(text, ringSrc, cut) {
   return encode(await importEdit(text));
 }
 
-/* Add an image another module points at (the module's api.open({ image })) to the token list and
-   select it, as if the file had been dropped in. url must be a full address; name is the file name to
-   show, taken from the address when left out. Waits for the kept list so the new token is the one
-   selected. Returns true once it is added. */
+// Adds an image from another module (api.open({ image })) and selects it, after the kept list has loaded.
 async function addFromUrl(url, name) {
   await keptListReady;
   const res = await fetch(url);

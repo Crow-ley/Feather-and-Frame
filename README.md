@@ -22,7 +22,7 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 - **Overhang corners** for quick tokens.
 - **Restore and Erase brushes**, plus **Lasso and Fuzzy select**.
 - **One-click removal** for plain backgrounds.
-- <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes brush strokes, moves and scaling.
+- <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes brush strokes, moves, scaling, background removal and template switches.
 - **Drag tokens** from the list next to the one you're editing to compare them.
 - **Collapse** the side panel's sections you don't use. The tool remembers which ones you closed.
 
@@ -33,10 +33,18 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 - **Color ring:** add a plain ring inside a saved ring. It takes Foundry's ring color, damage flashes and pulses while the ring art keeps its own colors.
 - **Ring tint** for saved rings: tint the band between two edges, or only the color ring. Tokens with the ring baked in keep the tint.
 - **Combine custom rings and backgrounds into dynamic rings**, built into Foundry.
-- **Dynamic Rings menu (GM):** see every ring in Foundry's list on your token, set one as the world's ring, and remove your custom ones. Preview Dynamic Tint shows them in the actor's own ring colors.
-- **Inner Ring Overhang** for dynamic rings.
+- **Dynamic Rings menu (GM):** see every ring in Foundry's list on your token, set one as the world's ring, and remove your custom ones. Preview dynamic tint shows them in the actor's own ring colors.
+- **Inner ring overhang** for dynamic rings.
 - **Tokens keep up with ring changes.** Switch the world’s ring and the next time the world loads, tokens are rebuilt from their saved edits to fit the new ring. Hand changed tokens are left alone.
 - **Bake the ring** into the image for VTTs without dynamic rings.
+
+### Turn markers
+
+- **Turn Markers menu:** pick the marker Foundry shows behind a token on its turn, from the world's default or the ones saved on your server, or upload your own.
+- **Edit a marker:** change its size, tint it, pick its animation (Spin, Pulse or both), and save the result as a new marker.
+- **Combat disposition colors:** let Foundry color the marker friendly, neutral, hostile or secret, and set the actor's disposition from the tool.
+- **Show turn marker** previews it behind your token, moving the way it will in combat.
+- **Send turn marker** saves it to the actor with the token.
 
 ### Sending to Foundry
 

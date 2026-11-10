@@ -1,10 +1,4 @@
-// Builds the Foundry module and the standalone page from src/.
-// Run with Node 18 or newer:  node build.mjs
-// Output goes to dist/:
-//   dist/feather-and-frame/        the module folder (copy into Data/modules to test)
-//   dist/feather-and-frame.zip     the release zip (goes to burnbininn.live, see BUILDING.md)
-//   dist/module.json               the release manifest (same)
-//   dist/feather-and-frame.html    the standalone tool page
+// Builds the Foundry module and the standalone page from src/ into dist/. Run: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -16,26 +10,25 @@ const manifest = JSON.parse(read("module.json"));
 const v = manifest.version;
 const id = manifest.id;
 
-// 1. The tool page. src/tool.html refers to its images as assets/<name>.
+// 1. The tool page
 const ASSETS = {
   "assets/favicon.png": "image/png", "assets/discord-server.webp": "image/webp", "assets/discord-user.webp": "image/webp",
   "assets/fonts/im-fell-english-sc.woff": "font/woff", "assets/fonts/alegreya-sans-400.woff": "font/woff",
   "assets/fonts/alegreya-sans-500.woff": "font/woff", "assets/fonts/alegreya-sans-700.woff": "font/woff",
 };
-// Shipped with the module but not used by the page: the font licenses.
+// Font licenses: shipped, not used by the page.
 const EXTRA = ["LICENSE", "assets/fonts/OFL-im-fell-english-sc.txt", "assets/fonts/OFL-alegreya-sans.txt"];
-// The help popup shows the version from module.json, so you can tell which release a copy of the page is.
+// The help popup shows the version.
 const page = read("src/tool.html").toString();
 if (!page.includes("__FF_VERSION__")) throw new Error("src/tool.html has no __FF_VERSION__ for the help popup");
 const source = page.split("__FF_VERSION__").join(v);
 for (const a of Object.keys(ASSETS)) if (!source.includes(`"${a}"`)) throw new Error(`src/tool.html doesn't use ${a}`);
 const wrap = (body) => `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n</head>\n<body>\n${body}\n</body>\n</html>\n`;
-// The standalone page has nowhere to load images from, so they are written in as base64.
+// The standalone page gets its images as base64.
 let standalone = source;
 for (const [a, type] of Object.entries(ASSETS)) standalone = standalone.split(`"${a}"`).join(`"data:${type};base64,${b64(a)}"`);
 
-// 2. The module folder. The script and style names carry the version so Foundry never runs
-//    a cached older copy. tool.html and the images are shipped as they are, readable.
+// 2. The module folder. Script and style names carry the version, so Foundry never runs a cached copy.
 const out = join(root, "dist", id);
 rmSync(join(root, "dist"), { recursive: true, force: true });
 for (const d of ["scripts", "styles", "assets/fonts"]) mkdirSync(join(out, d), { recursive: true });
@@ -45,20 +38,16 @@ writeFileSync(join(out, "styles", `ccs-${v}.css`), read("src/ccs.css"));
 writeFileSync(join(out, "tool.html"), wrap(source));
 for (const a of [...Object.keys(ASSETS), ...EXTRA]) writeFileSync(join(out, a), read(a));
 
-// The download link names this version's zip (feather-and-frame-2.1.0.zip), so installing from a
-// release's own module.json gets that release's files. The manifest link has no version in it,
-// which is how Foundry finds updates. Both live on burnbininn.live under modules/feather-and-frame/.
+// The download link names this version's zip; the manifest link has no version.
 const download = manifest.download.replace(/feather-and-frame-[\d.]+\.zip$/, `feather-and-frame-${v}.zip`);
 const built = { ...manifest, download, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
 const manifestText = JSON.stringify(built, null, 2) + "\n";
 writeFileSync(join(out, "module.json"), manifestText);
 writeFileSync(join(root, "dist", "module.json"), manifestText);
-// Wrapped like the module's copy: the doctype keeps the page out of the browser's old "quirks mode", and the
-// charset line keeps symbols like ‹ › from showing as garbage when the file is opened straight from disk.
+// The doctype avoids quirks mode; the charset keeps ‹ › readable from disk.
 writeFileSync(join(root, "dist", `${id}.html`), wrap(standalone));
 
-// 3. The release zip, files at its root as Foundry expects. A small store-only zip writer
-//    (no compression) so the build needs nothing beyond Node itself.
+// 3. The release zip, files at its root (store only, no compression).
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -69,7 +58,7 @@ const crc32 = (buf) => {
   for (const byte of buf) c = crcTable[(c ^ byte) & 255] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 };
-// Zip entries need a valid date; 1 January 2026 in the DOS format zip uses.
+// Zip entries need a date: 1 January 2026.
 const DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1;
 const files = [];
 const walk = (dir) => {

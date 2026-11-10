@@ -9,14 +9,12 @@ const FULL_TITLE = "Feather & Frame: Dynamic Token Studio";
 Hooks.once("init", () => {
   const reg = (key, data) => game.settings.register(ID, key, { scope: "world", config: true, ...data });
   reg("allowPlayers", { name: "Let players conjure their own tokens", hint: "Players can open Feather & Frame for actors they own and update their token and portrait. Players without Foundry's Upload New Files permission (or Use File Browser, for wildcard sets) send their token to a GM, who approves it before anything is uploaded.", type: Boolean, default: false });
-  // Foundry lists settings in the order they're registered: folders, then rings, then how the tool
-  // opens, and the scale values at the bottom.
   reg("tokenFolder", { name: "Token upload folder", hint: "Folder inside your Foundry data where finished tokens are saved. Each world saves into its own subfolder, with a folder per actor for its token, portrait and saved edits.", type: String, default: "tokens/actors" });
   reg("ringFolder", { name: "Ring spritesheet upload folder", hint: "Folder for dynamic rings uploaded from the tool. Every world on this server that uses the same folder shares its rings.", type: String, default: "tokens/ring-spritesheets" });
   reg("markerFolder", { name: "Turn marker upload folder", hint: "Folder for turn markers uploaded from the tool. Every world on this server that uses the same folder shares its turn markers.", type: String, default: "tokens/turn-markers" });
   reg("bakeRings", { name: "Disable dynamic rings", hint: "Every token is sent with its ring saved into the image, even without a saved ring or background, and Foundry's dynamic ring is turned off for it. Baked rings don't get ring effects, and keep the ring color they had when sent.", type: Boolean, default: false });
   reg("hiResRings", { name: "High res for 3x3 and 4x4 rings", hint: "Rings created while this is on include a sharper version for tokens 3 squares and bigger. It only affects rings created after it's changed, and uses about four times the graphics memory on every player's computer while that ring is the world's ring.", type: Boolean, default: false });
-  // Off by default when Tokenizer is also installed and active, so the two don't both claim the click.
+  // Off by default with Tokenizer active, so both don't claim the click.
   const tokenizer = ["vtta-tokenizer", "tokenizer-2"].some((m) => game.modules.get(m)?.active);
   reg("portraitClick", { name: "Portrait click opens Feather & Frame", hint: "Clicking an actor's portrait while its sheet is in edit mode opens Feather & Frame for that actor. Hold Shift while clicking to get Foundry's file picker instead. Sheets that have no edit mode open Feather & Frame on every portrait click.", type: Boolean, default: !tokenizer });
   reg("compendiumActors", { name: "Compendium actors", hint: "Lets GMs make tokens for actors stored in compendiums: drag one from a compendium onto the tool's actor box, or click its portrait. Sending changes the compendium entry, so the compendium has to be unlocked.", type: Boolean, default: true });
@@ -25,23 +23,21 @@ Hooks.once("init", () => {
   reg("stdCorrection", { name: "Standard: ring scale correction", type: Number, default: 1 });
   reg("bigScale", { name: "Oversized: token scale", hint: "Token scale enlarges the ring and the image together.", type: Number, default: 2 });
   reg("bigCorrection", { name: "Oversized: ring scale correction", hint: "Scale correction enlarges only the image inside the ring. Oversized images are drawn at half size, so 2 makes it fill the ring.", type: Number, default: 2 });
-  // GM-only button that opens the size lock list (dnd5e only, see "dnd5e size locks").
+  // dnd5e only.
   if (game.system.id === "dnd5e") game.settings.registerMenu(ID, "sizeLocks", { name: LOCK_TEXT.menuName, label: LOCK_TEXT.menuLabel, hint: LOCK_TEXT.menuHint, icon: "fa-solid fa-lock", type: SizeLockApp, restricted: true });
   game.settings.register(ID, "usePortrait", { scope: "client", config: false, type: Boolean, default: true });
   game.settings.register(ID, "updatePlaced", { scope: "client", config: false, type: Boolean, default: true });
-  // This world's copy of the shared ring list, each { id, label, spritesheet } (see "Shared ring list").
+  // This world's copy of the shared ring list.
   game.settings.register(ID, "rings", { scope: "world", config: false, type: Array, default: [] });
-  // Whether this world's own rings have been added to the shared list yet (done once).
+  // Set once this world's rings are on the shared list.
   game.settings.register(ID, "ringsShared", { scope: "world", config: false, type: Boolean, default: false });
-  // An uploaded ring waiting to become the world's ring on the next load (see the ready hook below).
+  // A ring waiting to become the world's ring on the next load.
   game.settings.register(ID, "applyRing", { scope: "world", config: false, type: String, default: "" });
-  // This world's copy of the shared turn marker list, each { id, label, src } (see "Shared turn markers").
+  // This world's copy of the shared turn marker list.
   game.settings.register(ID, "turnMarkers", { scope: "world", config: false, type: Array, default: [] });
 });
 
-/* Apply & Reload. A new ring can't be the world's ring until Foundry has registered it, which only
-   happens while loading. So the ring's id is kept in applyRing, the page reloads, and once loaded
-   the first GM sets Foundry's Dynamic Token Rings setting to it and reloads again to draw it. */
+// Apply & Reload: Foundry only registers rings while loading, so the id waits in applyRing.
 Hooks.once("ready", async () => {
   const id = game.user.isGM && game.settings.get(ID, "applyRing");
   if (!id) return;
@@ -51,13 +47,10 @@ Hooks.once("ready", async () => {
   foundry.utils.debouncedReload();
 });
 
-// Uploaded rings join Foundry's ring list. Foundry only takes new rings during this hook,
-// so a ring added later appears after a reload. They use Foundry's own ring shader; a ring's
-// inner overhang is cut out of each token image instead (see composeToken in the tool).
+// Foundry only takes new rings during this hook.
 Hooks.once("initializeDynamicTokenRingConfig", (ringConfig) => {
   const RingData = foundry.canvas.placeables.tokens.DynamicRingData;
-  for (const r of game.settings.get(ID, "rings")) {
-    if (!r?.id) continue;
+  for (const r of validRings(game.settings.get(ID, "rings"))) {
     try { ringConfig.addConfig(r.id, new RingData({ id: r.id, label: r.label, spritesheet: r.spritesheet })); }
     catch (e) { console.warn(`${TITLE} | Couldn't add ring "${r.label}"`, e); }
   }
@@ -67,14 +60,14 @@ Hooks.once("initializeDynamicTokenRingConfig", (ringConfig) => {
 const FP = () => foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
 const fileSource = () => (globalThis.ForgeVTT?.usingTheForge ? "forgevtt" : "data");
 const cleanFolder = (f) => String(f || "").trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
-// File names keep letters, digits and a few marks; ".." and leading dots can't survive, so a name
-// can never climb out of its folder.
+// A path without its ?v= tag; a path's file name.
+const stripV = (p) => String(p ?? "").replace(/\?.*$/, "");
+const baseName = (p) => stripV(p).split("/").pop();
+// No ".." or leading dots, so a name can't leave its folder.
 const safeName = (n) => String(n || "token").replace(/[^\w\-. ()']+/g, "_").replace(/\.{2,}/g, ".").replace(/^[._ ]+|[._ ]+$/g, "") || "token";
-// A folder setting plus this world's own subfolder. Worlds on one server (and actors shared
-// through compendiums) then never overwrite each other's files.
+// A folder setting plus this world's subfolder.
 const worldFolder = (key) => `${cleanFolder(game.settings.get(ID, key))}/${safeName(game.world.id)}`;
-// A folder below the token folder, made only of the marks safeName keeps and with no "." or ".."
-// parts. Folders read from actor flags must pass this: an actor's owner can write those flags.
+// Folders from actor flags must pass this: the actor's owner can write them.
 function inTokenFolder(f) {
   const base = cleanFolder(game.settings.get(ID, "tokenFolder")), path = cleanFolder(f);
   if (!base || !path.startsWith(`${base}/`)) return false;
@@ -82,15 +75,13 @@ function inTokenFolder(f) {
   return /^[\w\-. ()'/]+$/.test(rest) && !rest.split("/").some((p) => !p || p === "." || p === "..");
 }
 
-// Folders already found or made this session. A send uploads several files into the same folder, so
-// after the first one the server isn't asked about it again. A failed upload forgets its folder, so the
-// next try looks again in case the folder was removed outside Foundry.
+// Folders known to exist this session.
 const knownFolders = new Set();
 async function ensureFolder(source, folder) {
   const key = `${source}:${folder}`;
   if (knownFolders.has(key)) return;
   const fp = FP();
-  // The whole path first: one call when it's already there. Otherwise each part is checked and made in turn.
+  // One call when the path exists; otherwise each part is made in turn.
   try { await fp.browse(source, folder); knownFolders.add(key); return; } catch (e) { /* some part is missing */ }
   let path = "";
   for (const part of folder.split("/").filter(Boolean)) {
@@ -108,20 +99,17 @@ async function upload(file, folder) {
   try { res = await fp.upload(source, folder, file, {}, { notify: false }); }
   catch (e) { knownFolders.delete(`${source}:${folder}`); throw e; }
   if (res === false || res?.status === "error") { knownFolders.delete(`${source}:${folder}`); throw new Error(res?.message || "the upload was refused"); }
-  let path = res?.path ?? `${folder}/${file.name}`;
-  // Version tag so cached textures aren't reused and repeat sends still count as a change. It also gets
-  // the new file past the Forge's CDN after an overwrite (tested on the Forge, 2026-10-28).
-  return path.replace(/\?.*$/, "") + "?v=" + Date.now().toString(36);
+  // ?v= makes clients load the new file after an overwrite.
+  return stripV(res?.path ?? `${folder}/${file.name}`) + "?v=" + Date.now().toString(36);
 }
 
-// Dynamic rings uploaded from the tool. The id comes from the name, so names that differ only in
-// capitals, spaces or marks share an id, and uploading under that name again replaces the ring.
+// Same name, same id: uploading again replaces the ring.
 const ringId = (name) => "ff-" + (String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ring");
 async function uploadRing({ name, image, json }) {
   if (!game.user.isGM) throw new Error("only a GM can upload dynamic rings");
   const id = ringId(name), folder = ringFolder();
   const img = await upload(new File([image], `${id}.webp`, { type: "image/webp" }), folder);
-  // The sheet names its image relative to itself; the version tag makes a replaced image load fresh.
+  // The sheet names its image relative to itself.
   json.meta.image = img.split("/").pop();
   const sheet = await upload(new File([JSON.stringify(json)], `${id}.json`, { type: "application/json" }), folder);
   const rings = [...((await readSharedRings()) ?? game.settings.get(ID, "rings"))], entry = { id, label: name, spritesheet: sheet };
@@ -129,20 +117,14 @@ async function uploadRing({ name, image, json }) {
   if (i < 0) rings.push(entry); else rings[i] = entry;
   await writeSharedRings(rings);
 }
-// Takes an uploaded ring off the shared list, for every world. Its files stay, since Foundry gives
-// modules no way to delete files; uploading under the same name later just writes over them. If it was
-// this world's ring, the world goes back to Foundry's Steel ring so it never points at a ring that
-// isn't there; other worlds using it fall back to Steel on their next load.
+// Takes a ring off the shared list. Its files stay; modules can't delete files.
 async function removeRing(id) {
   if (!game.user.isGM) throw new Error("only a GM can remove dynamic rings");
   await writeSharedRings(((await readSharedRings()) ?? game.settings.get(ID, "rings")).filter((r) => r?.id !== id));
   if (game.settings.get(ID, "applyRing") === id) await game.settings.set(ID, "applyRing", "");
   if (game.settings.get("core", "dynamicTokenRing") === id) await game.settings.set("core", "dynamicTokenRing", "coreSteel");
 }
-/* Every ring in Foundry's Dynamic Token Rings list (core rings, other modules' rings and the ones uploaded
-   from the tool), named the way Foundry names them. Uploaded rings are "mine" and can be removed. A ring
-   uploaded since the page loaded isn't in Foundry's list yet, so it is added from the shared list with
-   waiting set. */
+// Every ring in Foundry's list, plus ones uploaded since the page loaded (waiting).
 function dynamicRings() {
   const rc = CONFIG.Token.ring, world = game.settings.get("core", "dynamicTokenRing");
   const mine = validRings(game.settings.get(ID, "rings"));
@@ -150,8 +132,7 @@ function dynamicRings() {
   for (const r of mine) if (!rc.configIDs.includes(r.id)) list.push({ id: r.id, label: r.label, mine: true, world: false, waiting: true });
   return list;
 }
-/* Makes a ring the world's ring. A ring Foundry already has is set now and drawn after one reload. A ring
-   uploaded since the page loaded waits in applyRing for the next load (see Apply & Reload above). */
+// Makes a ring the world's ring, now or on the next load.
 async function applyRing(id) {
   if (CONFIG.Token.ring.configIDs.includes(id)) await game.settings.set("core", "dynamicTokenRing", id);
   else await game.settings.set(ID, "applyRing", id);
@@ -159,33 +140,31 @@ async function applyRing(id) {
 }
 
 // Shared ring list
-// Uploaded rings are shared by every world on the server: their spritesheets sit in one folder,
-// listed in rings.json beside them. Foundry registers rings while a world loads and can't wait for a
-// file then, so each world registers from its own copy in the "rings" setting, and a GM's client
-// brings that copy up to date on load. Only GMs read the file (it needs the file browser permission).
+// rings.json in the ring folder is shared by every world. Each world registers from its own copy in "rings".
 const ringFolder = () => cleanFolder(game.settings.get(ID, "ringFolder"));
-const validRings = (list) => (Array.isArray(list) ? list.filter((r) => r?.id && r.label && r.spritesheet) : []);
-/* A shared list file (rings.json or turn-markers.json) read from its folder, or null when it isn't there yet.
-   Finding it needs the file browser, so only GMs and players allowed to browse files can read it. */
+// Anyone who can upload can write rings.json, so paths are checked.
+const validRings = (list) => (Array.isArray(list)
+  ? list.filter((r) => r?.id && r.label && r.spritesheet).map((r) => ({ id: String(r.id), label: String(r.label), spritesheet: String(r.spritesheet) }))
+    .filter((r) => pathOk(stripV(r.spritesheet), /\.json$/i))
+  : []);
+// A shared list file, or null when it isn't there.
 async function readSharedList(folder, name, valid) {
   let files = [];
   try { files = (await FP().browse(fileSource(), folder))?.files ?? []; } catch (e) { return null; }
-  const file = files.find((f) => f.replace(/\?.*$/, "").split("/").pop() === name);
+  const file = files.find((f) => baseName(f) === name);
   if (!file) return null;
-  const res = await fetch(`${routeOf(file.replace(/\?.*$/, ""))}?v=${Date.now().toString(36)}`, { cache: "no-store" });
+  const res = await fetch(`${routeOf(stripV(file))}?v=${Date.now().toString(36)}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return valid(await res.json());
 }
-/* Writes a shared list file, and this world's copy of it in the given setting. Only a GM can change world
-   settings, so after a player's write the copy catches up on a GM's next load. */
+// Writes a shared list file and, for a GM, this world's copy.
 async function writeSharedList(folder, name, list, setting) {
   await upload(new File([JSON.stringify(list, null, 1)], name, { type: "application/json" }), folder);
   if (game.user.isGM) await game.settings.set(ID, setting, list);
 }
 const readSharedRings = () => readSharedList(ringFolder(), "rings.json", validRings);
 const writeSharedRings = (list) => writeSharedList(ringFolder(), "rings.json", list, "rings");
-/* On a GM's load: the first time, this world's own rings are added to the shared list (or start it).
-   After that the shared list wins, so a ring added, replaced or removed in another world shows up here. */
+// On a GM's load the world's rings join the shared list once; after that the shared list wins.
 Hooks.once("ready", async () => {
   if (!game.user.isGM) return;
   try {
@@ -198,7 +177,7 @@ Hooks.once("ready", async () => {
       await game.settings.set(ID, "ringsShared", true);
       shared = merged;
     }
-    // A missing file never empties a world's rings: it is written again from this world's copy.
+    // A missing file is written again from this world's copy.
     if (shared === null) return own.length ? writeSharedRings(own) : undefined;
     if (JSON.stringify(shared) === JSON.stringify(own)) return;
     await game.settings.set(ID, "rings", shared);
@@ -206,45 +185,38 @@ Hooks.once("ready", async () => {
   } catch (e) { console.warn(`${TITLE} | shared rings`, e); }
 });
 
-// Shared turn markers
-// Turn markers uploaded from the tool are shared by every world on the server, like rings: the images sit in
-// one folder, listed in turn-markers.json beside them, and each world keeps a copy in its "turnMarkers"
-// setting for users who can't browse files. Foundry draws a marker straight from its file, so unlike a ring
-// a new or removed marker needs no reload.
+// Shared turn markers (like rings, but they need no reload)
 const markerFolder = () => cleanFolder(game.settings.get(ID, "markerFolder"));
-// Foundry's turn marker animation ids (its combat-config.mjs).
+// Foundry's animation ids.
 const MARKER_ANIMS = ["spin", "pulse", "spinPulse"];
-/* A saved marker is { id, label, src }, and a marker saved from the tool's editor also keeps the animation and
-   whether Combat disposition colors it, so picking it brings those back. Anything else in the list is dropped. */
+// A saved marker: { id, label, src }, plus animation and disposition when saved from the editor.
 const markerLooks = (m) => ({ ...(MARKER_ANIMS.includes(m?.animation) && { animation: m.animation }), ...(typeof m?.disposition === "boolean" && { disposition: m.disposition }) });
+// Paths are checked, as with rings.json.
 const validMarkers = (list) => (Array.isArray(list)
   ? list.filter((m) => m?.id && m.label && m.src).map((m) => ({ id: String(m.id), label: String(m.label), src: String(m.src), ...markerLooks(m) }))
+    .filter((m) => pathOk(stripV(m.src), MARKER_PATH))
   : []);
 const readSharedMarkers = () => readSharedList(markerFolder(), "turn-markers.json", validMarkers);
 const writeSharedMarkers = (list) => writeSharedList(markerFolder(), "turn-markers.json", list, "turnMarkers");
-// Uploading needs Foundry's upload permission, and the file browser to read the list it adds to.
 const canUploadMarkers = () => game.user.isGM || (game.user.can("FILES_UPLOAD") && game.user.can("FILES_BROWSE"));
-// The id comes from the name, so uploading under the same name again replaces that marker (as with rings).
 const markerId = (name) => "ffm-" + (String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "marker");
 const MARKER_TYPES = ["webp", "png", "jpg", "jpeg", "gif", "avif"];
+const MARKER_PATH = new RegExp(`\\.(${MARKER_TYPES.join("|")})$`, "i");
 
-/* The marker set in Foundry's Combat Tracker settings, or Foundry's own marker when none is set there, with the
-   animation and disposition coloring set there too. */
+// The marker set in Foundry's Combat Tracker settings.
 function worldMarker() {
   const tm = CONFIG.Combat.settings?.turnMarker ?? {}, src = tm.src || CONFIG.Combat.fallbackTurnMarker;
   return { label: "World default", src, url: fullUrl(src), ...markerLooks({ animation: tm.animation, disposition: !!tm.disposition }) };
 }
-/* Whether a turn marker path the tool wants to link is the world default or one of the saved markers. A send only
-   links markers it can find here, so a token is never pointed at a file outside the list. The ?v= tag is ignored. */
+// A send only links markers that are the world default or on the saved list.
 async function knownMarker(src) {
-  const plain = (s) => String(s ?? "").replace(/\?.*$/, "");
-  if (!plain(src)) return false;
-  if (plain(src) === plain(worldMarker().src)) return true;
+  const path = stripV(src);
+  if (!path) return false;
+  if (path === stripV(worldMarker().src)) return true;
   const list = (canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null) ?? validMarkers(game.settings.get(ID, "turnMarkers"));
-  return list.some((m) => plain(m.src) === plain(src));
+  return list.some((m) => stripV(m.src) === path);
 }
-/* The world default and the saved markers, each with a full address the tool page can load. Users who can
-   browse files get the shared list as it is now; others get this world's copy. */
+// The world default and the saved markers, for the tool page.
 async function turnMarkers() {
   const shared = canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null;
   const list = shared ?? validMarkers(game.settings.get(ID, "turnMarkers"));
@@ -263,12 +235,9 @@ async function uploadMarker({ name, image, type, animation, disposition }) {
   await writeSharedMarkers(list);
   return { ...entry, url: fullUrl(src) };
 }
-/* The color Foundry gives a Combat disposition turn marker for this actor's tokens, as a CSS color, picked the way
-   Foundry's Token#getDispositionColor picks it: friendly tokens with a player owner get the party color, and
-   no actor gets the inactive color. value is a disposition to show instead of the actor's own (the tool's
-   Disposition picker). */
-// A disposition value from the tool or a player's request, or null when it isn't one of Foundry's.
+// A valid Foundry disposition, or null.
 const validDisposition = (v) => (Object.values(CONST.TOKEN_DISPOSITIONS).includes(Number(v)) && v !== null && v !== "" ? Number(v) : null);
+// The color Foundry gives a Combat disposition marker (as Token#getDispositionColor).
 function dispositionColor(actor, value = actor?.prototypeToken?.disposition) {
   const colors = CONFIG.Canvas.dispositionColors, D = CONST.TOKEN_DISPOSITIONS;
   let c = colors.INACTIVE;
@@ -280,12 +249,12 @@ function dispositionColor(actor, value = actor?.prototypeToken?.disposition) {
   }
   return foundry.utils.Color.from(c).css;
 }
-/* Takes a marker off the shared list, for every world. Its file stays, since modules can't delete files. */
+// Takes a marker off the shared list. Its file stays.
 async function removeMarker(id) {
   if (!game.user.isGM) throw new Error("only a GM can remove turn markers");
   await writeSharedMarkers(((await readSharedMarkers()) ?? validMarkers(game.settings.get(ID, "turnMarkers"))).filter((m) => m.id !== id));
 }
-/* On a GM's load, this world's copy follows the shared list. A missing file is written again from the copy. */
+// On a GM's load, this world's copy follows the shared list.
 Hooks.once("ready", async () => {
   if (!game.user.isGM) return;
   try {
@@ -295,15 +264,12 @@ Hooks.once("ready", async () => {
   } catch (e) { console.warn(`${TITLE} | shared turn markers`, e); }
 });
 
-// Dynamic ring
-// The module ships no ring art. It reads the spritesheet of the ring this actor's token uses and
-// draws it at 1024 px, coloured the way Foundry's ring shader would colour it.
+// Dynamic ring: drawn from the world ring's spritesheet the way Foundry's shader colours it.
 const routeOf = (p) => (/^(https?:|data:|blob:)/.test(p) ? p : foundry.utils.getRoute(p));
-// The tool page has a <base> pointing at this module's folder, so Foundry paths it shows
-// (like an actor's image) are passed as full addresses.
+// The tool page's <base> is this module's folder, so it gets full addresses.
 const fullUrl = (p) => new URL(routeOf(p), window.location.href).href;
 
-/* The spritesheet of the world's ring: the one picked in Foundry's "Dynamic Token Rings" setting. */
+// The world ring's spritesheet.
 function ringSheetPath() {
   const rc = CONFIG.Token.ring;
   let id = null;
@@ -313,13 +279,12 @@ function ringSheetPath() {
   return path || rc?.spritesheet || null;
 }
 
-// Waits for an image to load. Used instead of img.decode(), which can wait forever while the page
-// isn't being drawn (a minimized Foundry window, for instance).
+// img.decode() can hang while the page isn't drawn.
 const imageLoaded = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : new Promise((res, rej) => {
   img.addEventListener("load", () => res(), { once: true });
   img.addEventListener("error", () => rej(new Error(`couldn't load ${img.src}`)), { once: true });
 }));
-// Loaded sheets are kept for later draws, except with keep false (the Dynamic Rings menu's other rings).
+// Sheets are kept unless keep is false.
 const ringSheets = new Map();
 function loadRingSheet(path, keep = true) {
   if (!path) return Promise.resolve(null);
@@ -340,7 +305,7 @@ function loadRingSheet(path, keep = true) {
   return load;
 }
 
-// Draws one spritesheet frame scaled to fill a size x size square (handles trimmed and rotated frames).
+// Draws one spritesheet frame into a size x size square.
 function drawFrame(ctx, img, f, size) {
   const k = size / f.sourceSize.w;
   const s = f.trimmed ? f.spriteSourceSize : { x: 0, y: 0, w: f.sourceSize.w, h: f.sourceSize.h };
@@ -362,8 +327,7 @@ function framePixels(img, f, size) {
   return x.getImageData(0, 0, size, size);
 }
 
-/* Foundry's colour rule: the token's own colour, unless it is white or unset, in which case the
-   frame's colour, then the sheet's default. White when none is given. Returns [r, g, b] from 0 to 1. */
+// Foundry's colour rule: the token's own unless white or unset, then the frame's, then the sheet's. [r, g, b], 0 to 1.
 function ringColour(own, frameColour, sheetColour) {
   const C = foundry.utils.Color;
   const c = C.from(own ?? 0xFFFFFF);
@@ -376,25 +340,13 @@ function ringColour(own, frameColour, sheetColour) {
   return [1, 1, 1];
 }
 
-// Foundry's ring as a PNG (1024 px unless a size is given), coloured the way the actor's token would
-// be. This follows Foundry's ring shader: the background is tinted with an overlay blend, and inside
-// the colour band (or under the "-msk" mask frame, when a sheet has one) the ring colour is multiplied
-// by the art's red channel.
-// part picks what is drawn: "all", "ring" (no background: the tool needs the ring on its own to know
-// which of its parts reach in over the art, since a background fills the whole inside) or "back" (the
-// background only, for previews that put the token art between the two).
-// The world's ring is used unless an already loaded sheet is passed. With ownColors false the actor's own
-// ring and background colors are left out, so the ring shows its default colors.
-// Finished drawings are kept by everything that went into them (sheet, frame, part, size and the two
-// colours), so picking the same actor again, or updating many actors with the same colours, draws once.
-// A 1024 px drawing is a string of about a megabyte, so only the last few are kept.
+// Foundry's ring as a PNG data URL, coloured for the actor. part: "all", "ring" or "back". The last few are kept.
 const ringImages = new Map();
 const RING_IMAGES_KEPT = 8;
 async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = true } = {}) {
   sheet ??= await loadRingSheet(ringSheetPath());
   if (!sheet) return null;
-  // Like Foundry, use the ring frame made for this token's grid size (a sheet can draw small and
-  // large rings differently). "-bkg" and "-msk" frames are not rings. Ties go to the larger frame.
+  // The ring frame for this token's grid size; ties go to the larger.
   const tok = actor?.prototypeToken, grid = Math.min(Number(tok?.width) || 1, Number(tok?.height) || 1);
   const rings = Object.entries(sheet.frames).filter(([n]) => !n.includes("-bkg") && !n.includes("-msk"))
     .sort((a, b) => Math.abs((a[1].gridTarget ?? 1) - grid) - Math.abs((b[1].gridTarget ?? 1) - grid) || b[1].sourceSize.w - a[1].sourceSize.w);
@@ -408,7 +360,7 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
   const bc = ringColour(colours.background, ring.backgroundColor, config.defaultBackgroundColor);
   const key = [sheet.path, name, part, size, rc.join(), bc.join()].join("|");
   const kept = ringImages.get(key);
-  if (kept) { ringImages.delete(key); ringImages.set(key, kept); return kept; }   // back to the end: newest last
+  if (kept) { ringImages.delete(key); ringImages.set(key, kept); return kept; } // newest last
   const [rr, rg, rb] = rc, [br, bg, bb] = bc;
   const tinted = br !== 1 || bg !== 1 || bb !== 1;
   const band = msk ? { startRadius: 0, endRadius: 0 } : (ring.colorBand ?? config.defaultColorBand ?? { startRadius: 0.59, endRadius: 0.7225 });
@@ -418,12 +370,11 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
   const R = part !== "back" ? framePixels(img, ring, size).data : null;
   const B = bkg && part !== "ring" ? framePixels(img, bkg, size).data : null;
   const M = msk && part !== "back" ? framePixels(img, msk, size).data : null;
-  // Plain numbers all the way through: a million pixels is too many to make arrays for.
   for (let y = 0; y < size; y++) {
     const dy = y + 0.5 - half;
     for (let x = 0; x < size; x++) {
       const i = (y * size + x) * 4;
-      // Background, overlay-blended with its tint (premultiplied while compositing)
+      // Background, overlay-blended with its tint
       let r = 0, g = 0, b = 0, a = 0;
       if (B && B[i + 3]) {
         a = B[i + 3] / 255;
@@ -435,7 +386,7 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
         }
         r = cr * a; g = cg * a; b = cb * a;
       }
-      // Ring: inside the colour band the ring colour is scaled by the art's red channel
+      // Ring: in the colour band, ring colour times the art's red
       const ra = R ? R[i + 3] / 255 : 0;
       if (ra) {
         const dx = x + 0.5 - half, dist = Math.sqrt(dx * dx + dy * dy) / half;
@@ -443,7 +394,7 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
         if (dist >= band0 && dist < band1) { const red = cr; cr = rr * red; cg = rg * red; cb = rb * red; }
         r = cr * ra + r * (1 - ra); g = cg * ra + g * (1 - ra); b = cb * ra + b * (1 - ra); a = ra + a * (1 - ra);
       }
-      // Mask: ring colour times the mask's red channel, laid over the top
+      // Mask: ring colour times the mask's red
       if (M && M[i + 3]) {
         const ma = M[i + 3] / 255, k = M[i] / 255;
         r = rr * k * ma + r * (1 - ma); g = rg * k * ma + g * (1 - ma); b = rb * k * ma + b * (1 - ma); a = ma + a * (1 - ma);
@@ -460,9 +411,7 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
   return url;
 }
 
-/* Any ring in Foundry's list, for the Dynamic Rings menu: its background and its ring as two images,
-   since the token art goes between them. Its sheet isn't kept (only the world's ring stays loaded), and
-   rings are drawn one at a time, so the menu never holds more than one extra sheet. ownColors as in ringImage. */
+// A ring for the Dynamic Rings menu, as background and ring images, drawn one at a time.
 let ringDraws = Promise.resolve();
 function ringImageFor(id, actor, size, ownColors = true) {
   const path = CONFIG.Token.ring.getConfig(id)?.spritesheet ?? validRings(game.settings.get(ID, "rings")).find((r) => r.id === id)?.spritesheet;
@@ -478,14 +427,11 @@ function ringImageFor(id, actor, size, ownColors = true) {
   return draw;
 }
 
-// Tool page
-// The tool page ships as a normal file (tool.html) next to its images in assets/.
-// It is read once, given a <base> tag so its relative image paths point at this module's
-// folder, and loaded into the window's iframe with srcdoc.
+// Tool page: tool.html, read once and given a <base> for its image paths.
 let toolPage = null;
 async function loadToolPage() {
   if (toolPage) return toolPage;
-  // getRoute drops trailing slashes, so the slash is added after it.
+  // getRoute drops the trailing slash.
   const folder = new URL(`${foundry.utils.getRoute(`modules/${ID}`)}/`, window.location.href).href;
   const version = game.modules.get(ID)?.version ?? "";
   const res = await fetch(`${folder}tool.html?v=${encodeURIComponent(version)}`, { cache: "no-cache" });
@@ -510,7 +456,7 @@ class FeatherFrameApp extends ApplicationV2 {
 
   static #onHelp() { this.tool?.toggleHelp?.(); }
 
-  // Help button in the title bar, left of the menu and close buttons.
+  // Help button in the title bar.
   async _renderFrame(options) {
     const frame = await super._renderFrame(options);
     const header = frame.querySelector(".window-header");
@@ -555,7 +501,7 @@ class FeatherFrameApp extends ApplicationV2 {
     const el = this.element;
     if (this.#hosted === el) return;
     this.#hosted = el;
-    // Connect to the tool once it has started; report a frame that never starts (e.g. blocked by a host's CSP).
+    // Connect to the tool once it starts; report a frame that never does.
     const started = Date.now();
     const attach = () => {
       if (this.element !== el || !el.isConnected) return;
@@ -567,7 +513,7 @@ class FeatherFrameApp extends ApplicationV2 {
     attach();
   }
 
-  // Persist the token list before the frame is destroyed.
+  // Save the token list before the frame is destroyed.
   async _preClose(options) {
     try { await this.previewStop(); } catch (e) { console.warn(`${TITLE} | preview`, e); }
     try { await this.tool?.flush?.(); } catch (e) { /* ignore */ }
@@ -603,7 +549,7 @@ class FeatherFrameApp extends ApplicationV2 {
       loadEdits: (id) => loadEdits(getActor(id)),
       wildcard: (id) => wildcardSet(getActor(id)),
       needsGM: (wild) => needsApproval(!!wild),
-      // Only the tool's own per-user choices; module and world settings stay in Foundry's settings window.
+      // Only the tool's own per-user choices.
       savePref: (key, value) => (["usePortrait", "updatePlaced"].includes(key) ? game.settings.set(ID, key, !!value) : null),
       selected: (id) => { this.actor = getActor(id); },
       send: (opts, progress) => this.send(opts, progress),
@@ -616,7 +562,7 @@ class FeatherFrameApp extends ApplicationV2 {
       bakeRings: () => game.settings.get(ID, "bakeRings"),
       searchLimit: () => game.settings.get(ID, "searchLimit"),
       ringId: (name) => ringId(name),
-      // Checked against the shared list, so a ring made in another world counts too.
+      // Checked against the shared list.
       ringLabel: async (id) => ((await readSharedRings().catch(() => null)) ?? game.settings.get(ID, "rings")).find((r) => r?.id === id)?.label ?? null,
       uploadRing: game.user.isGM ? (opts) => uploadRing(opts) : null,
       hiResRings: () => game.settings.get(ID, "hiResRings"),
@@ -632,11 +578,7 @@ class FeatherFrameApp extends ApplicationV2 {
     };
   }
 
-  /* Scale and ring settings a token gets for a template. */
-  #tokenConfig(tpl, baked) { return tokenConfig(tpl, baked); }
-
-  // Preview on Map. Changes are local to this client: token data is set with updateSource and the
-  // mesh texture is swapped. Everything is restored on stop, close, send or scene change.
+  // Preview on Map: local to this client, undone on stop, close, send or scene change.
   #prev = null;
 
   async previewStart(actorId) {
@@ -679,7 +621,7 @@ class FeatherFrameApp extends ApplicationV2 {
     const x = P.c.getContext("2d"); x.clearRect(0, 0, P.c.width, P.c.height); x.drawImage(src, 0, 0);
     if (!P.tex || resized || P.tex.baseTexture?.destroyed) P.tex = new PIXI.Texture(new PIXI.BaseTexture(P.c));
     else P.tex.baseTexture.update();
-    P.cfg = this.#tokenConfig(opts.tpl, opts.baked);
+    P.cfg = tokenConfig(opts.tpl, opts.baked);
     await this.#previewApplyAll();
   }
 
@@ -733,9 +675,7 @@ class FeatherFrameApp extends ApplicationV2 {
     this.#prev = null;
   }
 
-  /* Send to Actor. The token is rendered here; the uploads and actor changes happen in
-     applyPackage, either right away or, for a player without upload permission, on a GM's
-     computer after the GM approves. */
+  // Send to Actor: rendered here, applied by applyPackage now or after GM approval.
   async send({ actorId, usePortrait, portraitFile, updatePlaced, wildcard = null, portraitFrom = null, marker = false, disposition = null }, progress = () => {}) {
     const tool = this.tool;
     const inPack = String(actorId ?? "").startsWith("Compendium.");
@@ -762,12 +702,8 @@ function tokenConfig(tpl, baked) {
   return { big, baked, scale, correction };
 }
 
-/* How much of a grid square an actor's token fills on the map, for the tool's grid box. Only
-   creatures smaller than a square count: Tiny fills half (its token is 0.5 wide) and dnd5e draws
-   Small at 80%. Larger creatures get a token of their own size, so they come out as 1.
-   dnd5e takes the token size from the actor's size when its Autosize setting is on (a locked size
-   keeps the token's own). The 80% applies in dnd5e 6 whenever Autosize is on (unless the scale is
-   locked) and in dnd5e 5 only to tokens with a dynamic ring. */
+// How much of a grid square the actor's token fills (under 1 only for small creatures). Follows dnd5e's Autosize
+// and its lockSize and lockScale flags; the Small scale applies in dnd5e 6, or on ring tokens in dnd5e 5.
 function tokenScale(actor, ring) {
   if (!actor) return 1;
   const proto = actor.prototypeToken;
@@ -782,15 +718,12 @@ function tokenScale(actor, ring) {
   return Math.round(Math.min(1, width) * shrink * 100) / 100;
 }
 
-/* PF2e's "Autoscale" token option sets a token's scale back to 1 (0.8 for small creatures) every
-   time the token is drawn, which would undo an Oversized scale of 2. When the scale isn't 1 it
-   is turned off for that token, the same as unticking Autoscale in its Token Config. Other
-   systems get nothing extra. prefix is "prototypeToken." for the actor's prototype token. */
+// PF2e's Autoscale resets a token's scale on every draw, so it's turned off when the scale isn't 1.
 function keepScale(scale, prefix = "") {
   return game.system?.id === "pf2e" && scale !== 1 ? { [`${prefix}flags.pf2e.autoscale`]: false } : {};
 }
 
-/* Everything a send needs, rendered in the tool: the token images, the portrait and the edit files. */
+// Everything a send needs, rendered in the tool.
 async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition }, progress) {
   const it = tool.current();
   const sent = wildcard ? tool.items().filter((i) => wildcard.ids.includes(i.id)) : [it];
@@ -806,46 +739,39 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
     if (blob.type !== "image/webp") throw new Error("This browser can't write WebP files.");
     tokens.push({ id: item.id, name: item.outName, blob });
   }
-  // For a wildcard set the portrait can come from any token in the set; otherwise the one being edited.
+  // A set's portrait can come from any of its tokens.
   const from = (wildcard && portraitFrom && sent.find((i) => i.id === portraitFrom)) || it;
   const pf = portraitFile ?? (usePortrait ? (from.origFile ?? from.file) : null);
-  // A portrait that is the token's own original image is linked from that token's edit (linkPortrait).
+  // A portrait that is the token's own original is linked from its edit (linkPortrait).
   const link = portraitFile ? null : { id: from.id, field: from.origFile ? "origFile" : "file" };
   const portrait = pf ? { name: from.outName, ext: (pf.name?.match(/\.[^.]+$/) || [".webp"])[0].toLowerCase(), blob: pf, link } : null;
-  // Every send saves its edits, so the token can be loaded back later and rebuilt for another ring.
   progress("Saving edits...");
   const edits = [];
   for (const item of sent) edits.push({ id: item.id, name: item.outName, json: await tool.exportEdit(item.id) });
-  // The turn marker picked in the tool, drawn at its size and color (a wildcard set shares one). The Send dialog
-  // only offers it to users who upload themselves, so it never goes through GM approval.
+  // Not offered to users who need GM approval.
   let turnMarker = null;
   if (marker && !needsApproval(!!wildcard)) { progress("Rendering turn marker..."); turnMarker = await tool.encodeMarker(); }
   return { actorId: keyOf(actor), tpl: it.tpl, baked: !!tool.baked?.(), cut: !!tool.overhang?.(), wildcard: wildcard ? { add: !!wildcard.add } : null,
     updatePlaced: !!updatePlaced, tokens, portrait, edits, items: sent, marker: turnMarker, disposition: validDisposition(disposition) };
 }
 
-// Each actor's files (token, portrait, saved edits, wildcard sets) share one folder named after the
-// actor, so each send overwrites the last instead of adding files. The id keeps actors with the same
-// name apart; compendium actors also carry their pack.
+// One folder per actor, so each send overwrites the last.
 const fileBase = (actor) => safeName(`${actor.name || "actor"}-${actor.pack ? `${actor.pack.replace(/\./g, "-")}-` : ""}${actor.id}`).replace(/\s+/g, "-");
 const fileName = (actor) => safeName(actor.name || "actor").replace(/\s+/g, "-");
-// Compendium actors' folders go in a folder of their own. A world actor imported from a compendium
-// keeps the compendium's id, so with a name like "Goblin-dnd5e-monsters" it would otherwise get the
-// same folder as the compendium Goblin, and its sends would overwrite that actor's files.
+// Compendium actors get their own folder, apart from imported world copies.
 const actorFolder = (actor) => `${worldFolder("tokenFolder")}${actor.pack ? "/compendiums" : ""}/${fileBase(actor)}`;
 
-/* When the portrait is a token's untouched original image, that token's edit file points to the
-   uploaded portrait instead of carrying a second copy of the same picture. loadEdits fetches it back. */
+// A portrait that is a token's untouched original is linked from the edit, not stored twice.
 function linkPortrait(e, portrait, portraitPath) {
   const link = portrait?.link;
   if (!link || !portraitPath || link.id !== e.id) return e.json;
   const doc = JSON.parse(e.json), f = doc.item?.[link.field];
   if (!f) return e.json;
-  doc.item[link.field] = { name: f.name, type: f.type, link: portraitPath.replace(/\?.*$/, "") };
+  doc.item[link.field] = { name: f.name, type: f.type, link: stripV(portraitPath) };
   return JSON.stringify(doc);
 }
 
-/* Upload a package's files and update the actor and its placed tokens. */
+// Uploads a package's files and updates the actor and its placed tokens.
 async function applyPackage(actor, pkg, progress = () => {}) {
   const { baked, wildcard } = pkg;
   const name = fileName(actor);
@@ -853,7 +779,7 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   const folder = actorFolder(actor);
   const n = pkg.tokens.length;
 
-  // One token, or a wildcard set: several tokens in their own folder, picked at random by Foundry.
+  // One token, or a wildcard set in its own folder.
   let tokenPath, wildPath = null, setPaths = [], setInfo = null;
   if (!wildcard) {
     progress("Uploading token...");
@@ -867,8 +793,8 @@ async function applyPackage(actor, pkg, progress = () => {}) {
       progress(`Uploading token ${i + 1} of ${n}...`);
       setPaths.push(await upload(new File([t.blob], `${safeName(t.name)}-${stamp}-${i + 1}.webp`, { type: "image/webp" }), setFolder));
     }
-    // The wildcard goes in the folder the files actually landed in (on the Forge that is a full URL).
-    const landed = setPaths[0].replace(/\?.*$/, "").replace(/\/[^/]*$/, "");
+    // The folder the files landed in (a full URL on the Forge).
+    const landed = stripV(setPaths[0]).replace(/\/[^/]*$/, "");
     wildPath = `${landed}/*.webp`;
     setInfo = { folder: setFolder, wild: wildPath, count: (existing?.count ?? 0) + n };
     tokenPath = setPaths[0];
@@ -879,18 +805,13 @@ async function applyPackage(actor, pkg, progress = () => {}) {
     : { "prototypeToken.ring.enabled": true, "prototypeToken.ring.subject.texture": wildPath ? null : tokenPath, "prototypeToken.ring.subject.scale": correction,
         "prototypeToken.texture.src": wildPath ?? tokenPath, "prototypeToken.texture.scaleX": scale, "prototypeToken.texture.scaleY": scale };
   Object.assign(update, keepScale(scale, "prototypeToken."));
-  // A single token turns wildcards off; a set turns them on. With no ring subject image,
-  // Foundry draws whichever image it picked inside the ring.
+  // A single token turns wildcards off; a set turns them on.
   update["prototypeToken.randomImg"] = !!wildPath;
   update[`flags.${ID}.wildcard`] = setInfo;
-  // What the automatic update needs to recut a dynamic token later: the world it was made in, the
-  // world ring's spritesheet (its ?v= tag changes with every upload, so it pins the exact ring shape)
-  // and whether Inner Ring Overhang was on. Baked tokens have their ring in the image, so they get none.
+  // For the automatic update: world, ring spritesheet and overhang choice. Baked tokens get none.
   update[`flags.${ID}.ring`] = baked ? null : { world: game.world.id, sheet: ringSheetPath(), cut: !!pkg.cut };
 
-  // The turn marker: an edited one goes in the actor's folder as its own image, overwriting the last one, and an
-  // unedited or video marker is linked as it is. Mode 2 is Foundry's "custom" mode, where the token uses its own
-  // marker, animation and disposition coloring instead of the Combat Tracker's.
+  // An edited marker is uploaded; an unedited or video one is linked. Custom mode uses the token's own marker.
   let markerUpdate = null;
   if (pkg.marker) {
     let src = pkg.marker.src ?? null;
@@ -900,11 +821,10 @@ async function applyPackage(actor, pkg, progress = () => {}) {
     markerUpdate = { "turnMarker.mode": CONST.TOKEN_TURN_MARKER_MODES.CUSTOM, "turnMarker.src": src, "turnMarker.animation": animation, "turnMarker.disposition": !!pkg.marker.disposition };
     for (const [k, v] of Object.entries(markerUpdate)) update[`prototypeToken.${k}`] = v;
   }
-  // The disposition picked in the tool, sent only when it differs from the actor's own.
+  // Sent only when it differs from the actor's own.
   const dispositionUpdate = pkg.disposition === null || pkg.disposition === undefined ? null : { disposition: pkg.disposition };
   if (dispositionUpdate) update["prototypeToken.disposition"] = pkg.disposition;
-  // src is the plain token image: a random set image, the portrait, or the token itself.
-  // The ring always shows the edited token (or, for a set, whichever image Foundry picked).
+  // src is the plain token image.
   const tokenUpdate = (src) => ({ ...(baked
     ? { "ring.enabled": false, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }
     : { "ring.enabled": true, "ring.subject.texture": wildPath ? null : tokenPath, "ring.subject.scale": correction, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }),
@@ -917,22 +837,21 @@ async function applyPackage(actor, pkg, progress = () => {}) {
     const p = pkg.portrait;
     portraitPath = await upload(new File([p.blob], `${name}-portrait${p.ext}`, { type: p.blob.type || "image/webp" }), folder);
     update.img = portraitPath;
-    // With a single ring token, the plain token image is the portrait, shown if the ring is turned off.
+    // With a single ring token, the portrait is the plain token image.
     if (!baked && !wildPath) { update["prototypeToken.texture.src"] = portraitPath; placedSrc = () => portraitPath; }
   }
 
-  // Saved edits: one JSON file per token in the actor's folder, listed on the actor. Each entry also
-  // names the token image made from it, so a recut can overwrite that same file.
+  // Saved edits: one JSON file per token, listed on the actor.
   if (pkg.edits) {
     const saved = [];
-    const tokenOf = new Map(pkg.tokens.map((t, i) => [t.id, (wildcard ? setPaths[i] : tokenPath).replace(/\?.*$/, "")]));
+    const tokenOf = new Map(pkg.tokens.map((t, i) => [t.id, stripV(wildcard ? setPaths[i] : tokenPath)]));
     for (const e of pkg.edits) {
       const id = /^[a-z0-9]+$/i.test(e.id) ? e.id : foundry.utils.randomID();
       const file = wildcard ? `${name}-edit-${id}` : `${name}-edit`;
       const path = await upload(new File([linkPortrait(e, pkg.portrait, portraitPath)], `${file}.json`, { type: "application/json" }), folder);
-      saved.push({ id, name: e.name, path: path.replace(/\?.*$/, ""), token: tokenOf.get(e.id) ?? null });
+      saved.push({ id, name: e.name, path: stripV(path), token: tokenOf.get(e.id) ?? null });
     }
-    // Adding to a wildcard set keeps the edits already saved for the set.
+    // Adding to a set keeps its saved edits.
     const keep = wildcard?.add ? savedEdits(actor).filter((e) => !saved.some((s) => s.id === e.id)) : [];
     update[`flags.${ID}.edits`] = [...keep, ...saved];
   }
@@ -940,11 +859,11 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   progress(`Updating ${actor.name}...`);
   await actor.update(update);
 
-  // Tokens on scenes belong to world actors, never to a compendium entry.
+  // Compendium actors have no placed tokens.
   let placed = 0;
   if (pkg.updatePlaced && !actor.pack) {
     if (wildPath) {
-      // Placed tokens each get a random image from the whole set, older ones included.
+      // Each placed token gets a random image from the whole set.
       const pool = setInfo.count > n ? await listSet(setInfo.folder, setPaths) : setPaths;
       placedSrc = () => pool[Math.floor(Math.random() * pool.length)];
     }
@@ -967,14 +886,8 @@ async function applyPackage(actor, pkg, progress = () => {}) {
 }
 
 // GM approval
-// A player without Upload New Files (or Use File Browser, for a wildcard set) can't upload, so the
-// rendered files go to the active GM over the module's socket in small pieces. The GM sees what
-// will change and approves or declines; on approval the GM's Foundry runs applyPackage. The GM
-// side checks everything itself and only ever writes into its own configured folders.
-// Socket messages say nothing trustworthy about who sent them, so the player also marks the
-// request on their own User (the request id and a hash of the package). Only that player or a GM
-// can write a User, so the GM trusts a request only when the sender's mark matches it, and clears
-// the mark before answering, which is how the player knows the answer came from a GM.
+// A player who can't upload sends the files to the active GM over the socket, in pieces. Sockets don't prove the
+// sender, so the player marks the request on their own User; the GM checks the mark and clears it before answering.
 const SOCKET = `module.${ID}`;
 const PART = 200000;                    // characters per socket message
 const MAX_TOKENS = 50, MAX_BYTES = 40e6;
@@ -989,7 +902,7 @@ function needsApproval(wildcard) {
 const blobToData = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 const dataToBlob = async (d) => (await fetch(d)).blob();
 
-/* What an image file really is, from its first bytes: png, jpeg, webp, gif, avif, or null. */
+// An image's real type, from its first bytes.
 function imageType(b) {
   const s = (from, to) => String.fromCharCode(...b.slice(from, to));
   if (b[0] === 0x89 && s(1, 4) === "PNG") return "png";
@@ -999,7 +912,7 @@ function imageType(b) {
   if (s(4, 8) === "ftyp" && /^avi[fs]$/.test(s(8, 12))) return "avif";
   return null;
 }
-/* A data URL as an image blob, if its bytes are one of the allowed types and the browser can decode it. */
+// A data URL as an image blob, if its bytes are an allowed type and it decodes.
 async function checkedImage(data, types, error) {
   const blob = await dataToBlob(data).catch(() => null);
   const type = blob && imageType(new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
@@ -1008,8 +921,7 @@ async function checkedImage(data, types, error) {
   return new Blob([blob], { type: `image/${type}` });
 }
 
-// SHA-256 of a string's UTF-8 bytes, as hex. crypto.subtle only exists on https and localhost,
-// and many Foundry servers run on plain http, so it is worked out here.
+// SHA-256 as hex. crypto.subtle is missing on plain http.
 const SHA = (() => {
   const K = [], H = [];
   for (let c = 2, k = 0; k < 64; c++) {
@@ -1080,12 +992,8 @@ function onSocket(msg) {
   if (msg.type === "result") {
     const w = waiting.get(msg.reqId);
     if (!w) return;
-    // A GM clears the request mark before answering, so an answer is only trusted once the mark
-    // is gone. The cleared mark can reach this client a moment after the answer does, so an
-    // answer that arrives while the mark is still set is held for up to 10 seconds. If the mark
-    // never clears, no GM answered and the held answer is dropped as forged. A held answer also
-    // waits half a second after the mark clears, so an answer sent after the clear (the GM's
-    // real one) wins over one that was sitting here before it.
+    // An answer is trusted only once the GM has cleared the mark. The clear can arrive late, so the answer is held
+    // up to 10 seconds, and half a second after the clear so the GM's real answer wins.
     const settle = () => {
       if (waiting.get(msg.reqId) !== w) return;
       waiting.delete(msg.reqId);
@@ -1104,8 +1012,7 @@ function onSocket(msg) {
   if (msg.type !== "part" || !game.user.isGM) return;
   let a = arriving.get(msg.reqId);
   if (!a) {
-    // Nothing is kept for a request its sender hasn't marked, so each player has at most one
-    // request arriving at a time and nobody can fill the GM's memory with made-up ones.
+    // Unmarked requests are dropped, so each player has one arriving at most.
     const user = game.users.get(msg.from);
     if (!user || user.isGM || user.getFlag(ID, "request")?.id !== msg.reqId) return;
     if (!Number.isInteger(msg.n) || msg.n < 1 || msg.n * PART > MAX_BYTES * 1.5) return;
@@ -1118,15 +1025,15 @@ function onSocket(msg) {
   a.parts[msg.i] = msg.part;
   if (++a.got < a.n) return;
   arriving.delete(msg.reqId);
-  // One approval dialog at a time; requests queue behind it.
+  // One approval dialog at a time.
   const text = a.parts.join("");
-  // The catch keeps one failed request from stopping every dialog queued after it.
+  // One failed request must not stop the queue.
   approvals = approvals.then(() => handleRequest(msg.reqId, a.from, text))
     .catch((e) => console.error(`${TITLE} | approval`, e));
 }
 let approvals = Promise.resolve();
 
-/* Answer a player's request. The sender's mark is cleared first (see GM approval above). */
+// Answers a request, clearing the sender's mark first.
 async function answer(reqId, userId, ok, message) {
   const user = game.users.get(userId);
   if (user?.getFlag(ID, "request")?.id === reqId) await user.unsetFlag(ID, "request").catch((e) => console.warn(`${TITLE} | approval`, e));
@@ -1138,7 +1045,7 @@ async function handleRequest(reqId, userId, text) {
   try {
     const user = game.users.get(userId);
     if (!user) throw new Error("Unknown user.");
-    // The sender's own mark must name this request and match what arrived (see GM approval above).
+    // The sender's mark must name this request and match its hash.
     const mark = user.getFlag(ID, "request");
     if (user.isGM || mark?.id !== reqId || mark.hash !== sha256(text)) throw new Error("Your GM couldn't confirm this request came from you. Send it again.");
     if (!game.settings.get(ID, "allowPlayers")) throw new Error("The GM hasn't allowed players to make tokens.");
@@ -1154,11 +1061,10 @@ async function handleRequest(reqId, userId, text) {
     const portrait = body.portrait;
     if (portrait && (typeof portrait.data !== "string" || !/^data:image\/(png|jpeg|webp|gif|avif);base64,/.test(portrait.data))) throw new Error("The portrait isn't an image.");
     const edits = Array.isArray(body.edits) ? body.edits.filter((e) => validEdit(e?.json)) : null;
-    // A data URL's label says nothing about what is inside it, so every image is read and decoded
-    // here before the GM is asked, and the portrait keeps the extension of what it really is.
+    // A data URL's label proves nothing, so every image is decoded first.
     const tokenBlobs = [];
     for (const t of tokens) tokenBlobs.push(await checkedImage(t.data, ["webp"], "A token image isn't a WebP image."));
-    const portraitBlob = portrait ? await checkedImage(portrait.data, ["png", "jpeg", "webp", "gif", "avif"], "The portrait isn't an image.") : null;
+    const portraitBlob = portrait ? await checkedImage(portrait.data, IMAGE_TYPES, "The portrait isn't an image.") : null;
     const ext = portraitBlob ? (portraitBlob.type === "image/jpeg" ? ".jpg" : `.${portraitBlob.type.slice(6)}`) : null;
     const size = tokenBlobs.reduce((s, b) => s + b.size, 0) + (portraitBlob?.size ?? 0) + (edits ?? []).reduce((s, e) => s + e.json.length, 0);
     if (size > MAX_BYTES) throw new Error("The files are too large.");
@@ -1184,7 +1090,7 @@ async function handleRequest(reqId, userId, text) {
       ${changes.length > 1 ? `<p>Also changes: ${esc(changes.slice(1).join(", "))}.</p>` : ""}
       <p>Approving uploads these files to your token folders and updates the actor.</p>`;
     const choice = await foundry.applications.api.DialogV2.wait({
-      window: { title: `${TITLE}: approve token?`, icon: "fa-solid fa-crow" },
+      window: { title: `${TITLE}: Approve Token?`, icon: "fa-solid fa-crow" },
       content,
       buttons: [
         { action: "approve", label: "Approve", icon: "fa-solid fa-check", default: true },
@@ -1209,8 +1115,7 @@ async function handleRequest(reqId, userId, text) {
 }
 Hooks.once("ready", () => game.socket?.on(SOCKET, onSocket));
 
-/* The wildcard set this module made for an actor, if it is still in use. The set's folder is
-   written to and browsed with the GM's permissions, so one outside the token folder is ignored. */
+// The actor's wildcard set, if still in use and inside the token folder.
 function wildcardSet(actor) {
   const info = actor?.getFlag?.(ID, "wildcard");
   const tok = actor?.prototypeToken;
@@ -1218,7 +1123,7 @@ function wildcardSet(actor) {
   return info;
 }
 
-/* Every image in a wildcard set's folder. Falls back to the files just uploaded. */
+// Every image in a set's folder, or the files just uploaded.
 async function listSet(setFolder, fallback) {
   try {
     const res = await FP().browse(fileSource(), setFolder, { extensions: [".webp"] });
@@ -1226,16 +1131,12 @@ async function listSet(setFolder, fallback) {
   } catch (e) { return fallback; }
 }
 
-/* Saved edits listed on an actor, and loading their files back as text for the tool. The list is
-   an actor flag its owner can write, so only paths on this server (or the Forge's file store) are
-   read, and a file is used only if it is a saved edit whose images are written in as data URLs:
-   the tool turns those into files, and any other address would make it fetch from elsewhere.
-   A link to the portrait is the one exception, and fillLinks swaps it for the image first. */
+// Saved edits listed on an actor. The owner can write that flag, so only paths on this server are read.
 function savedEdits(actor) {
   const list = actor?.getFlag?.(ID, "edits");
   return Array.isArray(list) ? list.filter((e) => editPathOk(e?.path)) : [];
 }
-// A path on this server (or the Forge's file store) with no way out of its folder, ending in one of ext.
+// A path on this server (or the Forge's store) that can't leave its folder and ends in ext.
 function pathOk(path, ext) {
   const p = String(path ?? "");
   if (/^https:/i.test(p)) {
@@ -1247,10 +1148,9 @@ function pathOk(path, ext) {
 }
 const editPathOk = (p) => pathOk(p, /\.json$/i);
 const IMAGE_TYPES = ["png", "jpeg", "webp", "gif", "avif"];
-/* The portrait link a player's request may carry: which of its tokens, and which image of it. */
+// The portrait link a player's request may carry.
 const portraitLink = (l) => (l && /^[a-z0-9]+$/i.test(String(l.id)) && ["file", "origFile"].includes(l.field) ? { id: String(l.id), field: l.field } : null);
-/* An edit's image stored as a link to the portrait is fetched and written back in as a data URL,
-   so the tool always gets a self-contained edit. The link must be an image on this server. */
+// Fills an edit's portrait link in as a data URL.
 async function fillLinks(text) {
   let doc; try { doc = JSON.parse(text); } catch (e) { return text; }
   for (const key of ["file", "origFile"]) {
@@ -1275,7 +1175,7 @@ function validEdit(json) {
   if (it.strokes != null && !Array.isArray(it.strokes)) return false;
   return (it.strokes ?? []).every((s) => s && typeof s === "object" && (!s.clip || (typeof s.clip.png === "string" && DATA_URL.test(s.clip.png))));
 }
-/* One saved edit's text, with its portrait link filled in, or null if it can't be read. */
+// One saved edit's text, or null if it can't be read.
 async function readEdit(e) {
   try {
     const res = await fetch(`${routeOf(e.path)}?v=${Date.now().toString(36)}`, { cache: "no-cache" });
@@ -1295,14 +1195,12 @@ async function loadEdits(actor) {
   return { texts, missing };
 }
 
-// Actors are addressed by id in the world and by UUID in a compendium. Compendium actors
-// the tool has seen (dropped on it, or opened from their sheet) are kept here.
+// World actors go by id, compendium actors by UUID. Compendium actors the tool has seen are kept here.
 const packActors = new Map();
 const keyOf = (a) => (a?.pack ? a.uuid : a?.id ?? "");
 const getActor = (key) => (key ? game.actors.get(key) ?? packActors.get(key) ?? null : null);
 const rememberPackActor = (a) => { if (a?.pack) packActors.set(a.uuid, a); return a; };
-/* A compendium actor loaded again before it is written to, so a send never changes a copy that
-   was deleted or re-imported since the tool saw it. */
+// Loaded again before a send, in case it was deleted or re-imported.
 async function freshPackActor(key) {
   const a = await fromUuid(key).catch(() => null);
   if (a instanceof Actor && a.pack) return rememberPackActor(a);
@@ -1313,7 +1211,7 @@ Hooks.on("deleteActor", (a) => { if (a.pack) packActors.delete(a.uuid); });
 const packAllowed = () => game.user.isGM && game.settings.get(ID, "compendiumActors");
 const PACK_OFF = `${TITLE}: compendium actors are turned off. A GM can turn them on in the module settings.`;
 
-/* GMs always; players only if allowed and only for owned actors. Compendium actors: GMs, when turned on. */
+// GMs always; players if allowed, for actors they own; compendium actors for GMs when turned on.
 function canUse(actor) {
   if (actor?.pack) return packAllowed();
   if (game.user.isGM) return true;
@@ -1335,27 +1233,24 @@ function openApp(actor) {
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Automatic token update
-// A dynamic token has the world ring's inner parts cut out of its image (composeToken in the tool), so
-// its holes only fit the ring it was sent with. When the world's ring changes, or an actor arrives from
-// another world, the active GM's client rebuilds those tokens from their saved edits in a hidden copy of
-// the tool (background mode) and writes them over the old files: the same files within one world, or
-// this world's actor folder for an actor from another world. One actor at a time, so Foundry stays usable.
-const stripV = (p) => String(p ?? "").replace(/\?.*$/, "");
-const baseName = (p) => stripV(p).split("/").pop();
-// Right after a world loads Foundry may not have worked out the active GM yet; a GM alone counts then.
+// A dynamic token is cut to fit the world's ring. When the ring changes or an actor arrives from another world,
+// the active GM's client rebuilds it from its saved edits in a hidden copy of the tool.
+// Foundry may not know the active GM right after load; a GM alone counts then.
 const isActiveGM = () => game.user.isGM && (game.users.activeGM ?? game.user) === game.user;
 
-/* Whether an actor's dynamic token was cut for another ring, or in another world. */
+// Whether a token was cut for another ring or world.
 function needsRecut(actor, sheet) {
   const note = actor?.getFlag?.(ID, "ring");
   return !!note && typeof note === "object" && (note.world !== game.world.id || note.sheet !== sheet);
 }
-/* The saved edits that name the token image made from them (sends from 2.0.0 on). */
+// Saved edits that name their token image (sends from 2.0.0 on).
 const recutEdits = (actor) => savedEdits(actor).filter((e) => pathOk(e.token, /\.webp$/i));
-/* Why an actor can't be rebuilt, or null if it can. Its token must still be the one the tool sent. */
+// Why an actor can't be rebuilt, or null.
 function recutProblem(actor) {
   const edits = recutEdits(actor), tok = actor.prototypeToken, set = actor.getFlag(ID, "wildcard");
   if (!edits.length) return "no saved edits";
+  // The owner can change a set's folder, so it must be inside the token folder.
+  if (set && actor.getFlag(ID, "ring")?.world === game.world.id && !inTokenFolder(set.folder)) return "set folder outside the token folder";
   if (set ? tok.texture?.src !== set.wild : stripV(tok.ring?.subject?.texture) !== edits[0].token) return "token changed by hand";
   return null;
 }
@@ -1373,9 +1268,7 @@ async function backgroundTool() {
   return { tool, close: () => frame.remove() };
 }
 
-/* Rebuilds one actor's tokens for the world's ring, uploads them, and points the actor and its placed
-   tokens at them. A token whose edit can't be read is copied over unchanged when the actor is new here,
-   so a wildcard set stays whole. */
+// Rebuilds one actor's tokens and points the actor and its placed tokens at them.
 async function recutActor(actor, tool, sheet) {
   const note = actor.getFlag(ID, "ring"), set = actor.getFlag(ID, "wildcard"), adopt = note.world !== game.world.id;
   const ringSrc = await ringImage(actor, "ring");   // the holes only depend on the ring's own shape
@@ -1420,9 +1313,7 @@ async function recutActor(actor, tool, sheet) {
   }
 }
 
-/* Finds the actors that need it and rebuilds them, with a notice at the start and the end. Actors that
-   can never be rebuilt (no saved edits, or a token changed by hand) lose their note, so they aren't
-   reported again; ones that failed keep it and are tried again on the next load. */
+// Rebuilds the actors that need it. Hopeless ones lose their note; failed ones are tried again next load.
 async function recutTokens(actors) {
   const sheet = ringSheetPath();
   if (!sheet) return;
@@ -1456,10 +1347,10 @@ async function recutTokens(actors) {
     else ui.notifications.info(msg);
   }
 }
-// One update at a time; a new request waits for the one running.
+// One update at a time.
 let recutQueue = Promise.resolve();
 const queueRecut = (actors) => { recutQueue = recutQueue.then(() => recutTokens(actors)).catch((e) => console.warn(`${TITLE} | token update`, e)); };
-// On load (after the other start-up work), and when an actor is created or imported.
+// On load, and when an actor is created or imported.
 Hooks.once("ready", () => setTimeout(() => { if (isActiveGM()) queueRecut(game.actors.contents); }, 3000));
 Hooks.on("createActor", (actor) => { if (isActiveGM() && !actor.pack) queueRecut([actor]); });
 
@@ -1468,22 +1359,17 @@ Hooks.on("refreshToken", (t) => app?.previewRefresh(t));
 Hooks.on("canvasTearDown", () => app?.previewTearDown());
 Hooks.on("controlToken", (t, controlled) => app?.previewControl(t, controlled));
 
-// The grid box size comes from the actor's prototype token (see tokenScale), so the tool draws again
-// when the actor it shows gets a prototype token change, such as a cleared size lock. The draw refits
-// the box if the size changed.
+// The grid box follows the prototype token, so the tool redraws when it changes.
 Hooks.on("updateActor", (actor, changes) => {
   if (app?.rendered && changes.prototypeToken && keyOf(app.actor) === keyOf(actor)) app.tool?.redraw?.();
 });
 
-// dnd5e size locks
-/* dnd5e can lock a prototype token's size (flags.dnd5e.lockSize) and scale (flags.dnd5e.lockScale),
-   and tokenScale follows those locks. This window lists the world actors that have one on, so a GM
-   can clear the ones they didn't mean to keep. */
+// dnd5e size locks: a window listing actors with a prototype token size or scale lock, to clear them.
 const LOCK_TEXT = {
   menuName: "dnd5e size locks",
-  menuLabel: "Review locks",
+  menuLabel: "Review Locks",
   menuHint: "Lists actors whose prototype token has dnd5e's size or scale lock on. While a lock is on, dnd5e doesn't size or scale that token for its creature size, and the tool's grid box shows it at full size. Nothing is cleared until you pick actors and confirm.",
-  title: "dnd5e size locks",
+  title: "dnd5e Size Locks",
   note: "Only the actors' prototype tokens change. Tokens already placed on scenes keep their own locks.",
   none: "No actor in this world has a size or scale lock.",
   actor: "Actor",
@@ -1492,11 +1378,10 @@ const LOCK_TEXT = {
   lockSize: "Size",
   lockScale: "Scale",
   selectAll: "Select all",
-  clear: "Clear selected",
+  clear: "Clear Selected",
   confirm: (n) => `Clear the size and scale locks on ${n} ${n === 1 ? "actor" : "actors"}?`,
 };
 
-/* World actors whose prototype token has a dnd5e size or scale lock on, by name. */
 function lockedActors() {
   return game.actors.contents
     .filter((a) => { const f = a.prototypeToken?.flags?.dnd5e; return f?.lockScale || f?.lockSize; })
@@ -1512,8 +1397,7 @@ class SizeLockApp extends ApplicationV2 {
     actions: { clearLocks: SizeLockApp.#onClear },
   };
 
-  // After asking, turns both locks off on every ticked actor's prototype token in one update, then
-  // lists again. Only those two flags change.
+  // Turns both locks off on every ticked actor, after asking.
   static async #onClear() {
     const ids = [...this.element.querySelectorAll('input[name="pick"]:checked')].map((p) => p.value);
     if (!ids.length) return;
@@ -1552,7 +1436,7 @@ class SizeLockApp extends ApplicationV2 {
       </table></div>
       ${note}
       <button type="button" data-action="clearLocks" disabled><i class="fa-solid fa-lock-open"></i> ${esc(LOCK_TEXT.clear)}</button>`;
-    // Select all ticks or unticks every row; the button only works with at least one row ticked.
+    // Select all; the button needs a ticked row.
     const all = wrap.querySelector('[data-ff="all"]'), picks = [...wrap.querySelectorAll('input[name="pick"]')];
     const clear = wrap.querySelector('[data-action="clearLocks"]');
     wrap.addEventListener("change", (event) => {
@@ -1569,8 +1453,7 @@ class SizeLockApp extends ApplicationV2 {
 }
 
 // Entry points
-/* Open the tool with an image already in the token list, for other modules. image is a Foundry path or a
-   full address; name is the file name to show. Resolves true once the image is added, false otherwise. */
+// Opens the tool with an image in the token list, for other modules. Resolves true once added.
 async function openWithImage({ actor = null, image, name } = {}) {
   const app = openApp(actor);
   if (!(app instanceof FeatherFrameApp)) return false;   // openApp already said why
@@ -1589,14 +1472,13 @@ async function openWithImage({ actor = null, image, name } = {}) {
   }
 }
 
-Hooks.once("ready", async () => {
+Hooks.once("ready", () => {
   game.modules.get(ID).api = {
-    /* open(), open(actor), or open({ actor, image, name }). With an image it returns a promise of true or
-       false; without one it returns the window, as before. */
+    // open(), open(actor) or open({ actor, image, name }). With an image it returns a promise of true or false.
     open: (arg) => (arg == null || arg instanceof Actor ? openApp(arg) : "image" in arg ? openWithImage(arg) : openApp(arg.actor)),
-    /* Whether this user may open the tool at all (GMs always, players when the GM allows it). */
+    // Whether this user may open the tool.
     canOpen: () => canUse(),
-    /* What this version can do, so other modules can check before offering a button. */
+    // For other modules to check before offering a button.
     features: { openImage: true },
   };
 });
@@ -1604,23 +1486,18 @@ Hooks.once("ready", async () => {
 // Actors sidebar button
 Hooks.on("renderActorDirectory", (dir, html) => {
   const root = html instanceof HTMLElement ? html : html?.[0];
-  if (!root || root.querySelector(".ccs-open")) return;
+  if (!root || root.querySelector(".ccs-open") || !canUse()) return;
   const target = root.querySelector(".header-actions") ?? root.querySelector(".directory-header");
   if (!target) return;
   const b = document.createElement("button");
   b.type = "button"; b.className = "ccs-open";
   b.innerHTML = `<i class="fa-solid fa-crow"></i> Feather &amp; Frame`;
   b.addEventListener("click", () => openApp());
-  if (!canUse()) return;
   target.append(b);
 });
 
-// Portrait click
-// Clicking an actor's editable portrait opens the tool instead of Foundry's file picker. Systems mark
-// that portrait with Foundry's own data-edit="img" (and sheets with an edit mode leave it off in play
-// mode), so one listener on the whole page covers every system without touching any sheet. It runs in
-// the capture phase, before the sheet's own click handler opens the file picker.
-/* The actor whose sheet holds an element, for both kinds of Foundry window. */
+// Portrait click: sheets mark the portrait with data-edit="img", so one capture-phase listener covers them all.
+// The actor whose sheet holds an element (both kinds of Foundry window).
 function sheetActor(el) {
   const v2 = el.closest(".application");
   const app = v2 ? foundry.applications.instances.get(v2.id) : ui.windows[el.closest(".app")?.dataset.appid];
@@ -1650,8 +1527,6 @@ const contextEntry = {
     openApp(game.actors.get(id));
   },
 };
+contextEntry.visible = contextEntry.condition;   // v14 name; v13 still reads condition
 contextEntry.onClick = (event, li) => contextEntry.callback(li ?? event?.currentTarget);
 Hooks.on("getActorContextOptions", (app, options) => { options.push(contextEntry); });
-Hooks.on("getActorDirectoryEntryContext", (app, options) => { options.push(contextEntry); });
-
-

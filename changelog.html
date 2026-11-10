@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feather &amp; Frame Changelog</title>
+<style>
+  :root { --bg:#0e0b14; --text:#e8dcc4; --muted:#a39a88; --accent:#e3a04a; --line:#2a2433; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#faf6ee; --text:#2b2418; --muted:#6b604c; --accent:#a8641a; --line:#e0d6c2; }
+  }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 Georgia, serif; }
+  main { max-width:720px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { margin:0 0 4px; font-size:1.9rem; }
+  h2 { margin:40px 0 4px; padding-top:20px; border-top:1px solid var(--line); font-size:1.4rem; color:var(--accent); }
+  h3 { margin:20px 0 4px; font-size:1.05rem; }
+  .date { color:var(--muted); font-size:.9rem; margin:0 0 8px; }
+  a { color:var(--accent); }
+  ul ul { margin:2px 0; }
+  li { margin:4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Feather &amp; Frame: Dynamic Token Studio</h1>
+<p class="date">Changelog &middot; <a href="https://burnbininn.live/modules.html">More modules</a> &middot; <a href="https://discord.gg/HXHdzXR6mC">Discord</a></p>
+
+<h2>2.2.0</h2>
+<p class="date">9 November 2026</p>
+
+<h3>New: Turn markers</h3>
+<ul>
+  <li><strong>Turn Markers menu:</strong> pick the marker you want Foundry showing behind an individual token on its turn. Choose from the world&rsquo;s default, the ones saved on your server, or upload your own.</li>
+  <li><strong>Edit a marker:</strong>
+    <ul>
+      <li>change its size</li>
+      <li>tint it</li>
+      <li>pick its animation (Spin, Pulse or both)</li>
+      <li>save the result as a new marker</li>
+    </ul>
+  </li>
+  <li><strong>Combat disposition colors:</strong> let Foundry color the marker friendly, neutral, hostile or secret, and set the actor&rsquo;s disposition from the tool.</li>
+  <li><strong>Show turn marker:</strong> previews it behind your token, the way it&rsquo;ll show on its turn.</li>
+  <li><strong>Send turn marker:</strong> saves it to the actor along with the token.</li>
+</ul>
+
+<h3>New: Works with Cawchive</h3>
+<ul>
+  <li>Works with the <a href="https://burnbininn.live/modules.html#cawchive-asset-browser">Cawchive</a> asset browser. Other modules and macros can now open the tool with an image already loaded.</li>
+</ul>
+
+<h3>Improved</h3>
+<ul>
+  <li>Ctrl+Z now also undoes background removal and template switches.</li>
+  <li>Renamed menu options for consistency: Preview dynamic tint, Inner ring overhang.</li>
+</ul>
+
+<h2>2.1.1</h2>
+<p class="date">3 November 2026</p>
+<ul>
+  <li>Feather &amp; Frame has moved off GitHub. Releases are now served from burnbininn.live.</li>
+  <li>If you installed before this date, reinstall from the new manifest URL: <code>https://burnbininn.live/modules/feather-and-frame/module.json</code></li>
+</ul>
+
+<h2>2.1.0</h2>
+<p class="date">2 November 2026</p>
+<ul>
+  <li><strong>Rings &amp; Backgrounds menu:</strong> pick, upload, size and remove your saved rings and backgrounds in one window, with a live preview of your token.</li>
+  <li><strong>Create Dynamic Ring:</strong> combine a custom ring and background into a dynamic ring built into Foundry.</li>
+  <li><strong>Color ring:</strong> add a colorable ring inside a saved ring while the ring art keeps its own colors.</li>
+  <li><strong>Ring tint:</strong> tint the band between two edges, or only the color ring. Tint settings live in the menu and can be baked into the image.</li>
+  <li><strong>Dynamic Rings menu (GM):</strong> see every ring in Foundry&rsquo;s list on your token, set one as the world&rsquo;s ring with one reload, and preview them in the actor&rsquo;s own ring colors.</li>
+  <li><strong>Collapsible sections</strong> in the side panel, remembered between uses.</li>
+  <li><strong>dnd5e:</strong> the grid box shows Tiny and Small creatures at their map size, and a settings list shows actors with a size or scale lock so you can clear them.</li>
+  <li>Faster editing: idle redraws are skipped, ring drawings are cached and upload folders are remembered.</li>
+</ul>
+
+<h2>2.0.0</h2>
+<p class="date">29 October 2026</p>
+<ul>
+  <li><strong>Dynamic rings.</strong> Tokens use Foundry&rsquo;s own dynamic ring. Custom rings you upload are registered with Foundry&rsquo;s ring list, shared between worlds, and can be removed again from the tool.</li>
+  <li><strong>Ring tint:</strong> tint controls with a live preview of Foundry&rsquo;s ring coloring.</li>
+  <li><strong>Saved backgrounds:</strong> upload backgrounds, save them and draw them behind the ring. They are baked into saved and sent tokens.</li>
+  <li><strong>Inner ring overhang</strong> for dynamic rings: the inner parts are cut out of the token image so the art sits in front of the ring.</li>
+  <li><strong>Tokens rebuild automatically</strong> from their saved edits when the world&rsquo;s ring changes. Edits are always saved and can be reloaded with Load Edits.</li>
+  <li>A <strong>Disable dynamic rings</strong> setting.</li>
+  <li><strong>Actor search bar</strong> with a list of matches, arrow key support and a Compendiums heading.</li>
+  <li>Open the tool by clicking an actor&rsquo;s portrait while the sheet is in edit mode. The crow button on actor sheets is gone.</li>
+  <li>The large template is now called Oversized.</li>
+  <li>Smaller ring spritesheets, with a high resolution setting, and a tidier settings order.</li>
+  <li>Each actor&rsquo;s files are kept together in one folder, with separate upload subfolders for each world and for compendium actors.</li>
+  <li>Removed Multiple Rings support and the GitHub update check.</li>
+</ul>
+</main>
+</body>
+</html>

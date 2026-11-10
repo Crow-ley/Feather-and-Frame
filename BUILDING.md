@@ -27,14 +27,14 @@ It writes everything to `dist/`:
 
 Releases are hosted on the website, not on GitHub. The site repo is `C:\Users\weebo\burnbininn-site`; everything in its `public\` folder is served as-is after a deploy.
 
-1. Raise `version` in `module.json` (for example 2.1.0 to 2.1.1). The `download` link in `module.json` names the zip for that version; the build fixes the number for you.
+1. Raise `version` in `module.json` (for example 2.1.1 to 2.2.0). The `download` link in `module.json` names the zip for that version; the build fixes the number for you.
 2. Run `node build.mjs`.
 3. Copy the files into the site repo (PowerShell):
 
 ```powershell
 cd C:\Users\weebo\feather-and-frame
 Copy-Item dist\module.json C:\Users\weebo\burnbininn-site\public\modules\feather-and-frame\module.json
-Copy-Item dist\feather-and-frame.zip C:\Users\weebo\burnbininn-site\public\modules\feather-and-frame\feather-and-frame-2.1.1.zip
+Copy-Item dist\feather-and-frame.zip C:\Users\weebo\burnbininn-site\public\modules\feather-and-frame\feather-and-frame-2.2.0.zip
 Copy-Item dist\feather-and-frame.html C:\Users\weebo\burnbininn-site\public\feather-and-frame\index.html
 ```
 
@@ -45,8 +45,8 @@ cd C:\Users\weebo\burnbininn-site
 npx wrangler deploy
 cd C:\Users\weebo\feather-and-frame
 git add -A
-git commit -m "Release 2.1.1"
-git tag 2.1.1
+git commit -m "Release 2.2.0"
+git tag 2.2.0
 ```
 
 5. On foundryvtt.com, add the new version to the package with the manifest URL `https://burnbininn.live/modules/feather-and-frame/module.json`.
