@@ -429,6 +429,11 @@ header p { flex: 0 1 auto; }
           </div>
           <p class="hint">How this actor's tokens appear in combat. Saved to the token when you send.</p>
         </div>
+        <div class="group" id="fxRow" hidden style="gap:6px">
+          <span class="label">Ring Effects</span>
+          <div class="group" id="fxList" style="gap:4px"></div>
+          <p class="hint" id="fxHint"></p>
+        </div>
         <button class="btn" id="rbOpen">Rings &amp; Backgrounds</button>
         <p class="hint">Manage rings &amp; backgrounds. Create dynamic rings and upload to foundry.</p>
         <div class="group" id="drRow" hidden style="gap:6px">
@@ -2337,6 +2342,28 @@ for (const seg of document.querySelectorAll(".disp-pick")) seg.onclick = (e) => 
   if (v === undefined || !$("actorSel").value) return; // needs an actor
   disposition = Number(v); syncDisposition(); draw();
 };
+// Ring effects: Foundry's list for this world's ring and the bits picked, without the enabled bit. null with no actor.
+let ringFx = null, fxValue = null;
+function loadRingFx(id) {
+  ringFx = id ? host?.ringEffects?.(id) ?? null : null;
+  fxValue = ringFx ? ringFx.value : null;
+  const list = $("fxList");
+  list.replaceChildren(...(ringFx?.list ?? []).map((e) => {
+    const row = document.createElement("label"); row.className = "check";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!(fxValue & e.bit);
+    cb.onchange = () => { fxValue = cb.checked ? fxValue | e.bit : fxValue & ~e.bit; pushPreview(); };
+    row.append(cb, " " + e.label);
+    return row;
+  }));
+  $("fxRow").hidden = !ringFx?.list?.length;
+  syncRingFx();
+}
+// A baked ring has no Foundry ring to carry effects.
+function syncRingFx() {
+  const off = baking();
+  for (const cb of $("fxList").querySelectorAll("input")) cb.disabled = off;
+  $("fxHint").textContent = off ? "Not available while the ring is saved into the token image." : "Foundry's ring animations for this actor. Saved to the token when you send.";
+}
 const segPick = (key) => (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setMarker(key, v); };
 $("showMarker").onchange = (e) => setMarker("markerOn", e.target.checked);
 $("markerScale").oninput = (e) => setMarker("markerScale", +e.target.value);
@@ -2525,6 +2552,7 @@ function bakeNote() {
   $("bakeInfo").hidden = !baking();
   $("bakeInfo").textContent = backOn() ? "The ring and background are saved into the token image."
     : ringCustom ? "The custom ring is saved into the token image." : "Dynamic rings are turned off, so the ring is saved into the token image.";
+  syncRingFx();
 }
 // The finished token, with the ring drawn in when withRing is set.
 function composeToken(it, size, withRing) {
@@ -2749,6 +2777,7 @@ function setActor(id) {
   host.selected(a?.id ?? "");
   // The Disposition pickers start at this actor's own disposition.
   disposition = a ? host.actorDisposition?.(a.id) ?? null : null; syncDisposition();
+  loadRingFx(a?.id ?? "");
   foundryRing(a?.id ?? "");
   if (cur) fitView();
   syncLoadEdits();
@@ -2958,6 +2987,7 @@ $("sendGo").onclick = async () => {
       marker: !$("sendMarkerSec").hidden && $("sendMarker").checked,
       // Only a changed disposition is sent.
       disposition: disposition !== null && disposition !== host.actorDisposition?.($("actorSel").value) ? disposition : null,
+      effects: baking() ? null : fxValue,
       portraitFrom: $("sendPortraitFromRow").hidden ? null : $("sendPortraitFrom").value || null },
       (m) => { st.textContent = m; st.className = "hint info send-status"; });
     closeSend(); toast(msg); syncLoadEdits();
@@ -2987,10 +3017,10 @@ function schedulePreview() { if (!mapPrev || prevT) return; prevT = setTimeout((
 async function pushPreview() {
   if (!mapPrev || !host) return;
   if (prevBusy) { prevAgain = true; return; }
-  const baked = bakedRing(), sig = cur ? sigOf(cur) + "|" + baked : "none";
+  const baked = bakedRing(), sig = cur ? sigOf(cur) + "|" + baked + "|" + fxValue : "none";
   if (sig === prevSig) return;
   prevBusy = true; prevSig = sig;
-  try { await host.previewUpdate(cur ? composeToken(cur, 1024, baked) : null, cur ? { tpl: cur.tpl, baked } : null); }
+  try { await host.previewUpdate(cur ? composeToken(cur, 1024, baked) : null, cur ? { tpl: cur.tpl, baked, effects: fxValue } : null); }
   catch (e) { console.warn("Feather & Frame | map preview", e); }
   finally { prevBusy = false; if (prevAgain) { prevAgain = false; pushPreview(); } }
 }

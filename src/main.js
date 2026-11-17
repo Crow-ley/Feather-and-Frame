@@ -237,6 +237,24 @@ async function uploadMarker({ name, image, type, animation, disposition }) {
 }
 // A valid Foundry disposition, or null.
 const validDisposition = (v) => (Object.values(CONST.TOKEN_DISPOSITIONS).includes(Number(v)) && v !== null && v !== "" ? Number(v) : null);
+
+// Ring effects: Foundry keeps them as bits in ring.effects. The ENABLED bit follows ring.enabled.
+const ringOnBit = () => CONFIG.Token.ring?.ringClass?.effects?.ENABLED ?? 1;
+// The effects the world's ring offers, with Foundry's own labels.
+function ringEffectList() {
+  const bits = CONFIG.Token.ring?.ringClass?.effects ?? {}, labels = CONFIG.Token.ring?.effects ?? {};
+  return Object.entries(bits).filter(([key, bit]) => key !== "DISABLED" && key !== "ENABLED" && labels[key] && Number.isInteger(bit) && bit > 0)
+    .map(([key, bit]) => ({ key, bit, label: game.i18n.localize(labels[key]) }));
+}
+const knownEffectBits = () => ringEffectList().reduce((m, e) => m | e.bit, 0);
+// A whole number of known effect bits, returned without the ENABLED bit; null for anything else.
+function validEffects(v) {
+  if (typeof v !== "number" && typeof v !== "string") return null;
+  const n = v === "" ? NaN : Number(v), on = ringOnBit();
+  if (!Number.isInteger(n) || n < 0 || n > 0x7fffffff || n & ~(knownEffectBits() | on)) return null;
+  return n & ~on;
+}
+const effectNames = (fx) => ringEffectList().filter((e) => fx & e.bit).map((e) => e.label);
 // The color Foundry gives a Combat disposition marker (as Token#getDispositionColor).
 function dispositionColor(actor, value = actor?.prototypeToken?.disposition) {
   const colors = CONFIG.Canvas.dispositionColors, D = CONST.TOKEN_DISPOSITIONS;
@@ -575,6 +593,11 @@ class FeatherFrameApp extends ApplicationV2 {
       removeMarker: game.user.isGM ? (id) => removeMarker(id) : null,
       disposition: (id, value) => { const a = getActor(id), v = validDisposition(value); return v === null ? dispositionColor(a) : dispositionColor(a, v); },
       actorDisposition: (id) => getActor(id)?.prototypeToken?.disposition ?? null,
+      // The effects on offer and the actor's current ones (known bits only).
+      ringEffects: (id) => {
+        const a = getActor(id);
+        return a ? { list: ringEffectList(), value: (Number(a.prototypeToken?.ring?.effects) || 0) & knownEffectBits() } : null;
+      },
     };
   }
 
@@ -621,21 +644,22 @@ class FeatherFrameApp extends ApplicationV2 {
     const x = P.c.getContext("2d"); x.clearRect(0, 0, P.c.width, P.c.height); x.drawImage(src, 0, 0);
     if (!P.tex || resized || P.tex.baseTexture?.destroyed) P.tex = new PIXI.Texture(new PIXI.BaseTexture(P.c));
     else P.tex.baseTexture.update();
-    P.cfg = tokenConfig(opts.tpl, opts.baked);
+    P.cfg = { ...tokenConfig(opts.tpl, opts.baked), effects: opts.baked ? null : validEffects(opts.effects) };
     await this.#previewApplyAll();
   }
 
   async #previewApply(t) {
     const P = this.#prev, doc = t.document, src = doc._source, key = JSON.stringify(P.cfg);
     if (!P.done.has(t.id)) P.done.set(t.id, { key: null, orig: {
-      "ring.enabled": src.ring.enabled, "ring.subject.scale": src.ring.subject.scale,
+      "ring.enabled": src.ring.enabled, "ring.subject.scale": src.ring.subject.scale, "ring.effects": src.ring.effects,
       "texture.scaleX": src.texture.scaleX, "texture.scaleY": src.texture.scaleY } });
     const d = P.done.get(t.id);
     if (d.key !== key) {
       const c = P.cfg;
       doc.updateSource(c.baked
-        ? { "ring.enabled": false, "texture.scaleX": c.scale, "texture.scaleY": c.scale }
-        : { "ring.enabled": true, "ring.subject.scale": c.correction, "texture.scaleX": c.scale, "texture.scaleY": c.scale });
+        ? { "ring.enabled": false, "ring.effects": d.orig["ring.effects"], "texture.scaleX": c.scale, "texture.scaleY": c.scale }
+        : { "ring.enabled": true, "ring.subject.scale": c.correction, "ring.effects": (c.effects ?? d.orig["ring.effects"]) | ringOnBit(),
+            "texture.scaleX": c.scale, "texture.scaleY": c.scale });
       d.key = key;
       await t.draw();
     }
@@ -676,7 +700,7 @@ class FeatherFrameApp extends ApplicationV2 {
   }
 
   // Send to Actor: rendered here, applied by applyPackage now or after GM approval.
-  async send({ actorId, usePortrait, portraitFile, updatePlaced, wildcard = null, portraitFrom = null, marker = false, disposition = null }, progress = () => {}) {
+  async send({ actorId, usePortrait, portraitFile, updatePlaced, wildcard = null, portraitFrom = null, marker = false, disposition = null, effects = null }, progress = () => {}) {
     const tool = this.tool;
     const inPack = String(actorId ?? "").startsWith("Compendium.");
     const actor = inPack ? await freshPackActor(actorId) : getActor(actorId);
@@ -687,7 +711,7 @@ class FeatherFrameApp extends ApplicationV2 {
     if (!tool?.current()) throw new Error("Load an image first.");
     await this.previewStop();
 
-    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition }, progress);
+    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition, effects }, progress);
     const message = needsApproval(!!pkg.wildcard) ? await requestApproval(pkg, progress) : await applyPackage(actor, pkg, progress);
     for (const item of pkg.items) tool.markSaved?.(item);
     return message;
@@ -724,7 +748,7 @@ function keepScale(scale, prefix = "") {
 }
 
 // Everything a send needs, rendered in the tool.
-async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition }, progress) {
+async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition, effects }, progress) {
   const it = tool.current();
   const sent = wildcard ? tool.items().filter((i) => wildcard.ids.includes(i.id)) : [it];
   if (wildcard) {
@@ -751,8 +775,10 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
   // Not offered to users who need GM approval.
   let turnMarker = null;
   if (marker && !needsApproval(!!wildcard)) { progress("Rendering turn marker..."); turnMarker = await tool.encodeMarker(); }
-  return { actorId: keyOf(actor), tpl: it.tpl, baked: !!tool.baked?.(), cut: !!tool.overhang?.(), wildcard: wildcard ? { add: !!wildcard.add } : null,
-    updatePlaced: !!updatePlaced, tokens, portrait, edits, items: sent, marker: turnMarker, disposition: validDisposition(disposition) };
+  const baked = !!tool.baked?.();
+  return { actorId: keyOf(actor), tpl: it.tpl, baked, cut: !!tool.overhang?.(), wildcard: wildcard ? { add: !!wildcard.add } : null,
+    updatePlaced: !!updatePlaced, tokens, portrait, edits, items: sent, marker: turnMarker, disposition: validDisposition(disposition),
+    effects: baked ? null : validEffects(effects) };
 }
 
 // One folder per actor, so each send overwrites the last.
@@ -824,8 +850,13 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   // Sent only when it differs from the actor's own.
   const dispositionUpdate = pkg.disposition === null || pkg.disposition === undefined ? null : { disposition: pkg.disposition };
   if (dispositionUpdate) update["prototypeToken.disposition"] = pkg.disposition;
-  // src is the plain token image.
-  const tokenUpdate = (src) => ({ ...(baked
+  // Ring effects: the chosen ones (else the token's own), with the ENABLED bit matching ring.enabled.
+  const fx = validEffects(pkg.effects), on = ringOnBit();
+  const effectsOf = (old) => (baked ? (Number(old) || 0) & ~on : (fx ?? (Number(old) || 0)) | on);
+  const oldFx = (Number(actor.prototypeToken?.ring?.effects) || 0) & ~on;
+  update["prototypeToken.ring.effects"] = effectsOf(actor.prototypeToken?.ring?.effects);
+  // src is the plain token image; t is the placed token.
+  const tokenUpdate = (src, t) => ({ "ring.effects": effectsOf(t?._source?.ring?.effects), ...(baked
     ? { "ring.enabled": false, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }
     : { "ring.enabled": true, "ring.subject.texture": wildPath ? null : tokenPath, "ring.subject.scale": correction, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }),
     ...keepScale(scale), ...markerUpdate, ...dispositionUpdate });
@@ -868,7 +899,7 @@ async function applyPackage(actor, pkg, progress = () => {}) {
       placedSrc = () => pool[Math.floor(Math.random() * pool.length)];
     }
     for (const scene of game.scenes) {
-      const ups = scene.tokens.filter((t) => t.actorId === actor.id).map((t) => ({ _id: t.id, ...tokenUpdate(placedSrc()) }));
+      const ups = scene.tokens.filter((t) => t.actorId === actor.id).map((t) => ({ _id: t.id, ...tokenUpdate(placedSrc(), t) }));
       if (ups.length) { await scene.updateEmbeddedDocuments("Token", ups); placed += ups.length; }
     }
   }
@@ -881,6 +912,7 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   if (portraitPath) parts.push("portrait set");
   if (markerUpdate) parts.push("turn marker set");
   if (dispositionUpdate) parts.push("disposition set");
+  if (!baked && fx !== null && fx !== oldFx) parts.push("ring effects set");
   if (placed) parts.push(`${placed} placed token${placed > 1 ? "s" : ""} updated`);
   return `Sent to ${actor.name}: ${parts.join(", ")}.`;
 }
@@ -962,7 +994,7 @@ async function requestApproval(pkg, progress) {
   if (!gm) throw new Error("No GM is online to approve this. Try again when your GM is connected.");
   progress("Packing the token for your GM...");
   const body = {
-    actorId: pkg.actorId, tpl: pkg.tpl, baked: pkg.baked, cut: pkg.cut, wildcard: pkg.wildcard, updatePlaced: pkg.updatePlaced, disposition: pkg.disposition,
+    actorId: pkg.actorId, tpl: pkg.tpl, baked: pkg.baked, cut: pkg.cut, wildcard: pkg.wildcard, updatePlaced: pkg.updatePlaced, disposition: pkg.disposition, effects: pkg.effects,
     tokens: await Promise.all(pkg.tokens.map(async (t) => ({ id: t.id, name: t.name, data: await blobToData(t.blob) }))),
     portrait: pkg.portrait ? { name: pkg.portrait.name, ext: pkg.portrait.ext, link: pkg.portrait.link, data: await blobToData(pkg.portrait.blob) } : null,
     edits: pkg.edits,
@@ -1072,6 +1104,9 @@ async function handleRequest(reqId, userId, text) {
     const wildcard = body.wildcard ? { add: !!body.wildcard.add } : null;
     const disposition = validDisposition(body.disposition);
     const dispositionName = disposition === null ? null : Object.entries(CONST.TOKEN_DISPOSITIONS).find(([, v]) => v === disposition)?.[0].toLowerCase();
+    const effects = body.baked || body.effects === null || body.effects === undefined ? null : validEffects(body.effects);
+    if (effects === null && !body.baked && body.effects != null) throw new Error("The request asks for ring effects this world's ring doesn't offer.");
+    const effectsChanged = effects !== null && effects !== ((Number(actor.prototypeToken?.ring?.effects) || 0) & ~ringOnBit());
 
     // Ask the GM.
     const esc = escapeHtml;
@@ -1082,6 +1117,7 @@ async function handleRequest(reqId, userId, text) {
       edits?.length ? "saved edits" : null,
       body.updatePlaced ? "tokens already on scenes" : null,
       dispositionName ? `disposition to ${dispositionName}` : null,
+      effectsChanged ? `ring effects to ${effectNames(effects).join(" and ") || "none"}` : null,
     ].filter(Boolean);
     const content = `
       <p><strong>${esc(user.name)}</strong> wants to send ${esc(changes[0])} to <strong>${esc(actor.name)}</strong>.</p>
@@ -1101,7 +1137,7 @@ async function handleRequest(reqId, userId, text) {
     if (choice !== "approve") return reply(false, `${game.user.name} declined the token.`);
 
     const pkg = {
-      actorId: actor.id, tpl, baked: !!body.baked, cut: !!body.cut, wildcard, updatePlaced: !!body.updatePlaced, disposition,
+      actorId: actor.id, tpl, baked: !!body.baked, cut: !!body.cut, wildcard, updatePlaced: !!body.updatePlaced, disposition, effects,
       tokens: tokens.map((t, i) => ({ id: String(t.id ?? ""), name: String(t.name ?? "token"), blob: tokenBlobs[i] })),
       portrait: portrait ? { name: String(portrait.name ?? "portrait"), ext, blob: portraitBlob, link: portraitLink(portrait.link) } : null,
       edits: edits?.length ? edits.map((e) => ({ id: String(e.id ?? ""), name: String(e.name ?? "token"), json: e.json })) : null,
