@@ -103,8 +103,9 @@ async function upload(file, folder) {
   return stripV(res?.path ?? `${folder}/${file.name}`) + "?v=" + Date.now().toString(36);
 }
 
+const slug = (name, fallback) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || fallback;
 // Same name, same id: uploading again replaces the ring.
-const ringId = (name) => "ff-" + (String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ring");
+const ringId = (name) => "ff-" + slug(name, "ring");
 async function uploadRing({ name, image, json }) {
   if (!game.user.isGM) throw new Error("only a GM can upload dynamic rings");
   const id = ringId(name), folder = ringFolder();
@@ -199,7 +200,7 @@ const validMarkers = (list) => (Array.isArray(list)
 const readSharedMarkers = () => readSharedList(markerFolder(), "turn-markers.json", validMarkers);
 const writeSharedMarkers = (list) => writeSharedList(markerFolder(), "turn-markers.json", list, "turnMarkers");
 const canUploadMarkers = () => game.user.isGM || (game.user.can("FILES_UPLOAD") && game.user.can("FILES_BROWSE"));
-const markerId = (name) => "ffm-" + (String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "marker");
+const markerId = (name) => "ffm-" + slug(name, "marker");
 const MARKER_TYPES = ["webp", "png", "jpg", "jpeg", "gif", "avif"];
 const MARKER_PATH = new RegExp(`\\.(${MARKER_TYPES.join("|")})$`, "i");
 
@@ -290,10 +291,8 @@ const fullUrl = (p) => new URL(routeOf(p), window.location.href).href;
 // The world ring's spritesheet.
 function ringSheetPath() {
   const rc = CONFIG.Token.ring;
-  let id = null;
-  try { id = game.settings.get("core", "dynamicTokenRing"); } catch (e) { id = null; }
   let path = null;
-  try { path = id ? rc.getConfig(id)?.spritesheet : null; } catch (e) { path = null; }
+  try { path = rc.getConfig(game.settings.get("core", "dynamicTokenRing"))?.spritesheet; } catch (e) { /* no ring set */ }
   return path || rc?.spritesheet || null;
 }
 
@@ -358,9 +357,10 @@ function ringColour(own, frameColour, sheetColour) {
   return [1, 1, 1];
 }
 
-// Foundry's ring as a PNG data URL, coloured for the actor. part: "all", "ring" or "back". The last few are kept.
+// Foundry's ring as a PNG data URL, coloured for the actor. part: "all", "ring" or "back", or for ring effects
+// "band" and "bandBg": only the coloured band, in the ring or background colour. The last few are kept.
 const ringImages = new Map();
-const RING_IMAGES_KEPT = 8;
+const RING_IMAGES_KEPT = 12;
 async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = true } = {}) {
   sheet ??= await loadRingSheet(ringSheetPath());
   if (!sheet) return null;
@@ -379,14 +379,16 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
   const key = [sheet.path, name, part, size, rc.join(), bc.join()].join("|");
   const kept = ringImages.get(key);
   if (kept) { ringImages.delete(key); ringImages.set(key, kept); return kept; } // newest last
-  const [rr, rg, rb] = rc, [br, bg, bb] = bc;
+  const [br, bg, bb] = bc;
   const tinted = br !== 1 || bg !== 1 || bb !== 1;
   const band = msk ? { startRadius: 0, endRadius: 0 } : (ring.colorBand ?? config.defaultColorBand ?? { startRadius: 0.59, endRadius: 0.7225 });
   const band0 = band.startRadius, band1 = band.endRadius;
+  const bandOnly = part === "band" || part === "bandBg";
+  const [mr, mg, mb] = part === "bandBg" ? bc : rc;
 
   const out = new ImageData(size, size), o = out.data;
   const R = part !== "back" ? framePixels(img, ring, size).data : null;
-  const B = bkg && part !== "ring" ? framePixels(img, bkg, size).data : null;
+  const B = bkg && (part === "all" || part === "back") ? framePixels(img, bkg, size).data : null;
   const M = msk && part !== "back" ? framePixels(img, msk, size).data : null;
   for (let y = 0; y < size; y++) {
     const dy = y + 0.5 - half;
@@ -409,13 +411,14 @@ async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = 
       if (ra) {
         const dx = x + 0.5 - half, dist = Math.sqrt(dx * dx + dy * dy) / half;
         let cr = R[i] / 255, cg = R[i + 1] / 255, cb = R[i + 2] / 255;
-        if (dist >= band0 && dist < band1) { const red = cr; cr = rr * red; cg = rg * red; cb = rb * red; }
-        r = cr * ra + r * (1 - ra); g = cg * ra + g * (1 - ra); b = cb * ra + b * (1 - ra); a = ra + a * (1 - ra);
+        const inBand = dist >= band0 && dist < band1;
+        if (inBand) { const red = cr; cr = mr * red; cg = mg * red; cb = mb * red; }
+        if (inBand || !bandOnly) { r = cr * ra + r * (1 - ra); g = cg * ra + g * (1 - ra); b = cb * ra + b * (1 - ra); a = ra + a * (1 - ra); }
       }
       // Mask: ring colour times the mask's red
       if (M && M[i + 3]) {
         const ma = M[i + 3] / 255, k = M[i] / 255;
-        r = rr * k * ma + r * (1 - ma); g = rg * k * ma + g * (1 - ma); b = rb * k * ma + b * (1 - ma); a = ma + a * (1 - ma);
+        r = mr * k * ma + r * (1 - ma); g = mg * k * ma + g * (1 - ma); b = mb * k * ma + b * (1 - ma); a = ma + a * (1 - ma);
       }
       if (a > 0) { o[i] = (r / a) * 255; o[i + 1] = (g / a) * 255; o[i + 2] = (b / a) * 255; o[i + 3] = a * 255; }
     }
@@ -535,7 +538,7 @@ class FeatherFrameApp extends ApplicationV2 {
   async _preClose(options) {
     try { await this.previewStop(); } catch (e) { console.warn(`${TITLE} | preview`, e); }
     try { await this.tool?.flush?.(); } catch (e) { /* ignore */ }
-    return super._preClose?.(options);
+    return super._preClose(options);
   }
 
   get tool() {
@@ -576,6 +579,12 @@ class FeatherFrameApp extends ApplicationV2 {
       previewStop: () => this.previewStop(),
       ring: (id) => ringImage(getActor(id)),
       ringOnly: (id) => ringImage(getActor(id), "ring"),
+      // Layers the tool needs to show ring effects in its own preview.
+      ringFxLayers: async (id) => {
+        const a = getActor(id), parts = ["back", "ring", "band", "bandBg"];
+        const urls = await Promise.all(parts.map((p) => ringImage(a, p)));
+        return urls.every(Boolean) ? Object.fromEntries(parts.map((p, i) => [p, urls[i]])) : null;
+      },
       tokenScale: (id, baked) => tokenScale(getActor(id), !baked),
       bakeRings: () => game.settings.get(ID, "bakeRings"),
       searchLimit: () => game.settings.get(ID, "searchLimit"),
@@ -1261,7 +1270,7 @@ function openApp(actor) {
   if (!canUse(actor)) return ui.notifications.warn(`${TITLE}: the GM hasn't allowed players to conjure tokens.`);
   if (!app) app = new FeatherFrameApp();
   if (actor) app.actor = actor;
-  Promise.resolve(app.render({ force: true })).then(() => { if (actor) app.setActor(actor); });
+  app.opening = app.render({ force: true }).then(() => { if (actor) app.setActor(actor); });
   return app;
 }
 
@@ -1493,6 +1502,7 @@ class SizeLockApp extends ApplicationV2 {
 async function openWithImage({ actor = null, image, name } = {}) {
   const app = openApp(actor);
   if (!(app instanceof FeatherFrameApp)) return false;   // openApp already said why
+  try { await app.opening; } catch (e) { return false; }   // a reopened window still reads CLOSED until render gets going
   const started = Date.now();
   let tool = app.tool;
   while (!tool?.addFromUrl) {
@@ -1532,7 +1542,7 @@ Hooks.on("renderActorDirectory", (dir, html) => {
   target.append(b);
 });
 
-// Portrait click: sheets mark the portrait with data-edit="img", so one capture-phase listener covers them all.
+// Portrait click: sheets mark the portrait with data-edit="img" or data-action="editImage"; one capture-phase listener covers both.
 // The actor whose sheet holds an element (both kinds of Foundry window).
 function sheetActor(el) {
   const v2 = el.closest(".application");
@@ -1542,7 +1552,7 @@ function sheetActor(el) {
 }
 Hooks.once("ready", () => document.addEventListener("click", (event) => {
   if (event.shiftKey || !game.settings.get(ID, "portraitClick")) return;
-  const img = event.target.closest?.('img[data-edit="img"], video[data-edit="img"]');
+  const img = event.target.closest?.('img[data-edit="img"], video[data-edit="img"], img[data-action="editImage"], video[data-action="editImage"]');
   const actor = img && sheetActor(img);
   if (!actor || !canUse(actor)) return;   // anyone not allowed the tool gets the file picker as usual
   event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();

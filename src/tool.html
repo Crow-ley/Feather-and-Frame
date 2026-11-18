@@ -28,7 +28,7 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); }
 button, input, select { font: inherit; color: inherit; }
 .app { display: grid; grid-template-rows: auto 1fr; height: 100%; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px 14px; gap: 10px; }
-header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; position: relative; padding-right: 40px; }
+header { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; position: relative; padding-right: 40px; text-align: center; }
 .help-btn { position: absolute; top: 50%; right: 0; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--brass); font-weight: 700; cursor: pointer; padding: 0; }
 .help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--brass); }
 .help-pop { position: fixed; top: 8px; right: 12px; z-index: 60; width: 290px; max-width: calc(100vw - 24px); background: var(--panel); border: 1px solid var(--brass); border-radius: 10px; padding: 12px 14px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
@@ -48,8 +48,9 @@ header p { margin: 0; color: var(--muted); font-size: .9rem; min-width: 0; }
 .list { display: flex; flex-direction: column; overflow: hidden; }
 .list-head { display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); gap: 8px; }
 .label { font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--brass); }
+.side .label { display: block; }
 .items { overflow-y: auto; flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
-.item { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 8px; align-items: center; padding: 5px 28px 5px 5px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; background: none; text-align: left; width: 100%; }
+.item { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 8px; align-items: center; padding: 5px 28px 5px 5px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; width: 100%; }
 .item .x { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 5px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; opacity: .55; }
 .item .x::after { content: ""; position: absolute; inset: -3px; } /* click area 28 px, look unchanged */
 .item:hover .x, .item[aria-current="true"] .x, .item .x:focus-visible { opacity: 1; }
@@ -104,6 +105,11 @@ body.no-hints .tip { display: none; }
 .seg button { border: 0; background: none; padding: 6px 4px; cursor: pointer; white-space: nowrap; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--brass); color: var(--brass-ink); font-weight: 700; }
+.pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.pills button { border: 1px solid var(--line); background: none; color: var(--muted); padding: 3px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.pills button:hover:not(:disabled) { border-color: var(--muted); }
+.pills button[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: var(--brass-ink); }
+.pills button:disabled { opacity: .45; cursor: default; }
 .btn { border: 1px solid var(--line); background: var(--raise); padding: 7px 12px; border-radius: 6px; cursor: pointer; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
@@ -119,7 +125,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .quad button:nth-child(4) { align-items: flex-end; justify-content: flex-end; }
 .quad button[aria-pressed="true"] { background: color-mix(in srgb, var(--brass) 35%, var(--raise)); color: var(--fg); border-color: var(--brass); }
 .quad::after { content: ""; position: absolute; inset: 26%; border-radius: 50%; border: 2px solid var(--brass); background: var(--panel); pointer-events: none; }
-.quad-wrap { display: flex; gap: 12px; align-items: center; }
+.quad-wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.quad-wrap .hint { flex: 1 1 140px; }
 .hint { font-size: .82rem; color: var(--muted); margin: 0; }
 .no-hints .hint:not(.info) { display: none !important; }
 .check.small { font-size: .8rem; color: var(--muted); }
@@ -146,6 +153,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-card input { font-size: .85rem; padding: 4px 6px; }
 .lib-card .pic canvas { display: block; width: 100%; height: 100%; } /* Turn Markers card pictures */
 .lib-card .btn { padding: 4px 8px; font-size: .82rem; }
+.lib-card, .lib-card input { text-align: center; }
+.lib-card .row { justify-content: center; }
 .rb-box { width: min(1100px, 100%); height: min(90vh, 900px); }
 .rb-body { flex: 1; display: flex; gap: 14px; padding: 14px; min-height: 0; }
 .rb-side { flex: none; width: min(360px, 38vw); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
@@ -199,15 +208,15 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .send-box .lib-head { justify-content: center; }
 .send-box .lib-head h2 { min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn.mini { padding: 1px 8px; font-size: 11px; min-height: 0; margin-left: 6px; }
-.send-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; text-align: left; overflow-y: auto; }
+.send-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; overflow-y: auto; }
 .send-sec { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; width: 100%; }
-.wild-list { display: flex; flex-direction: column; gap: 4px; width: 100%; max-height: 210px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px; text-align: left; margin-bottom: 6px; }
+.wild-list { display: flex; flex-direction: column; gap: 4px; width: 100%; max-height: 210px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-bottom: 6px; }
 .wild-row { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; min-width: 0; }
 .wild-row span { min-width: 0; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wild-row canvas { width: 36px; height: 36px; border-radius: 4px; background: #0d0b0f; flex: none; }
 .wild-row input { accent-color: var(--brass); }
 .wild-row.off { opacity: .5; cursor: default; }
-.send-body .check { justify-content: flex-start; font-size: .95rem; }
+.send-body .check { font-size: .95rem; }
 .send-body .hint { margin: -2px 0 4px 24px; }
 .send-body > .row, .send-body > .hint.info { margin-left: 24px; }
 .send-status { margin-left: 0 !important; }
@@ -219,25 +228,13 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .send-foot { display: flex; justify-content: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .send-foot .btn { min-width: 110px; }
 
-/* Text alignment */
-select { text-align: center; text-align-last: center; }
-select option { text-align: center; }
-header { justify-content: center; text-align: center; }
-header p { flex: 0 1 auto; }
-.side, .side .label, .side .hint, .list-head, .list-opts, .list-hint { text-align: center; }
-.side .label { display: block; }
-.side .check, .side .row, .list-head, .list-opts, .quad-wrap { justify-content: center; }
 /* Section collapse buttons */
 .side > .group[data-sec] { position: relative; }
-.side > .group[data-sec] > :first-child { padding-inline: 22px; }
+.side > .group[data-sec] > :first-child { padding-right: 26px; } /* clears the arrow */
 .side > .group.collapsed > :not(:first-child):not(.sec-btn) { display: none !important; }
 .sec-btn { position: absolute; top: -7px; right: -3px; border: 0; background: none; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; line-height: 1; /* 28 px click area, arrow stays put */ cursor: pointer; color: var(--muted); font-size: .9rem; transition: transform .15s; }
 .sec-btn:hover { color: var(--fg); }
 .collapsed > .sec-btn { transform: rotate(-90deg); }
-.quad-wrap { flex-wrap: wrap; }
-.quad-wrap .hint { flex: 1 1 140px; }
-.lib-card, .lib-card input { text-align: center; }
-.lib-card .row { justify-content: center; }
 @media (max-width: 900px) {
   html, body { height: auto; }
   .work { grid-template-columns: 1fr; }
@@ -294,6 +291,10 @@ header p { flex: 0 1 auto; }
     <section class="pane stage" id="stage" aria-label="Token preview">
       <canvas id="markerLayer" aria-hidden="true"></canvas>
       <canvas id="view" hidden></canvas>
+      <!-- Spectral Pulse: Foundry's brightness, tinted cyan -->
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="fxSpectral" color-interpolation-filters="linearRGB">
+        <feColorMatrix type="matrix" values="0.0464 0.1559 0.0157 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>
+      </filter></svg>
       <div class="zoombar" id="zoombar" hidden>
         <button id="zoomOut" aria-label="Zoom out">−</button>
         <output id="zoomPct">100%</output>
@@ -430,9 +431,9 @@ header p { flex: 0 1 auto; }
           <p class="hint">How this actor's tokens appear in combat. Saved to the token when you send.</p>
         </div>
         <div class="group" id="fxRow" hidden style="gap:6px">
-          <span class="label">Ring Effects</span>
-          <div class="group" id="fxList" style="gap:4px"></div>
-          <p class="hint" id="fxHint"></p>
+          <span class="label" id="fxLabel">Ring Effects</span>
+          <div class="pills" id="fxList"></div>
+          <p class="hint" id="fxHint" hidden></p>
         </div>
         <button class="btn" id="rbOpen">Rings &amp; Backgrounds</button>
         <p class="hint">Manage rings &amp; backgrounds. Create dynamic rings and upload to foundry.</p>
@@ -716,6 +717,7 @@ const TPL = {
   big:      { cx: 512, cy: 511, r: 171, topk: 0.55, ring: 0.5, box: [256, 256, 512] },
 };
 const $ = (id) => document.getElementById(id);
+const stem = (name) => name.replace(/\.[^.]+$/, "");
 // img.decode() can hang while the page isn't drawn.
 const loaded = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : new Promise((res, rej) => {
   img.addEventListener("load", () => res(), { once: true });
@@ -738,7 +740,7 @@ const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
 // Turn marker controls. markerColor is "tint" or "disposition".
 const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
 let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, ...TINT, ...BAND, ...MARKER };
-let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null;
+let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null, ringIsFoundry = false;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
 // Background mode: a hidden copy that rebuilds tokens (see rebuildToken). It loads and saves nothing of the user's.
@@ -763,7 +765,8 @@ function loadRing(src, custom) {
   const im = new Image(); im.onload = () => {
     ringArt = im; ringCustom = custom; ring = custom ? withBand(im) : im; ringBase = custom ? 793 : 1024; ringPix = null;
     // Foundry's ring has its background filled in, so its inner parts come from defaultRingOnly.
-    ringFrame = !custom && src === defaultRing && defaultRingOnly ? defaultRingOnly : makeFrame(ring);
+    ringIsFoundry = !custom && src === defaultRing && !!defaultRingOnly;
+    ringFrame = ringIsFoundry ? defaultRingOnly : makeFrame(ring);
     $("ringSizeRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
     $("rbCreate").disabled = !custom && !STANDALONE; // only a saved ring can become a dynamic ring
     applyRingSettings();
@@ -854,11 +857,11 @@ async function fillLib(grid, kind) {
     pic.title = "Use this " + what; pic.setAttribute("aria-label", "Use " + name);
     pic.onclick = () => { use(rec); toast("Using " + name); };
     c.append(pic);
+    const row = document.createElement("div"); row.className = "row";
+    const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
     if (rec) {
       const nm = document.createElement("input"); nm.type = "text"; nm.value = rec.name; nm.setAttribute("aria-label", what + " name");
       nm.onchange = () => { rec.name = nm.value.trim() || rec.name; RingDB.put(rec, kind).catch(() => {}); };
-      const row = document.createElement("div"); row.className = "row";
-      const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
       const del = document.createElement("button"); del.className = "btn";
       twoClick(del, "Remove", "Confirm Removal", async () => {
         await RingDB.del(rec.id, kind).catch(() => {}); URL.revokeObjectURL(url);
@@ -868,8 +871,7 @@ async function fillLib(grid, kind) {
       row.append(btn, del); c.append(nm, row);
     } else {
       const lbl = document.createElement("div"); lbl.textContent = name; lbl.style.fontSize = ".9rem";
-      const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
-      const row = document.createElement("div"); row.className = "row"; row.append(lbl, btn); c.append(row);
+      row.append(lbl, btn); c.append(row);
     }
     grid.append(c);
   };
@@ -891,24 +893,28 @@ function drawRB() {
   const c = $("rbView"), size = Math.round(c.clientWidth * DPR());
   if (!size || !ring.naturalWidth) return;
   if (c.width !== size) c.width = c.height = size;
-  const x = c.getContext("2d"), T = TPL[cur?.tpl ?? "standard"], shown = shownRing();
+  const x = c.getContext("2d"), T = TPL[cur?.tpl ?? "standard"];
   // Zoomed to the ring and the token art.
   const [bx, by, side] = fitBox(ringRect(T)), k = size / side, at = (s) => x.setTransform(s, 0, 0, s, -bx * k, -by * k);
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
   x.imageSmoothingQuality = "high"; at(k);
-  drawBack(x, T, true);
-  x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
-  if (cur) {
-    at(1); x.drawImage(renderToken(cur, Math.round(1024 * k)), 0, 0);
-    at(k);
-    if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
-  }
+  drawStack(x, T, k, at);
   // Dashed circles at the tint band's edges while the tint controls are hovered or focused.
   if (!tintOn() || maskTint() || !$("rbTint").matches(":hover, :focus-within")) return;
   const half = ringRect(T)[2] / 2, px = 1 / k;
   x.strokeStyle = "#9fd39a"; x.lineWidth = 1.5 * px; x.setLineDash([6 * px, 4 * px]);
   for (const p of [prefs.tintStart, prefs.tintEnd]) { x.beginPath(); x.arc(T.cx, T.cy, (half * p) / 100, 0, Math.PI * 2); x.stroke(); }
   x.setLineDash([]);
+}
+// Background, ring and token art for the menu previews. at(s) sets the scale on x.
+function drawStack(x, T, k, at) {
+  const shown = shownRing();
+  drawBack(x, T, true);
+  x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
+  if (!cur) return;
+  at(1); x.drawImage(renderToken(cur, Math.round(1024 * k)), 0, 0);
+  at(k);
+  if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
 }
 // Fits a new ring by looking outward from the center along 360 lines; the inner edge is the median first hit.
 // Null when the center is filled or too few lines hit.
@@ -939,7 +945,7 @@ async function fitRing(file) {
 }
 async function addRingFile(f) {
   const fit = await fitRing(f);
-  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.[^.]+$/, ""), blob: f,
+  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: stem(f.name), blob: f,
     scale: fit?.scale ?? 100, fit: fit?.scale ?? 100, ...(fit && { tint: fit.tint }), added: Date.now() };
   try { await RingDB.put(rec); } catch (e) { toast("Ring loaded, but this browser can't save it for next time.", true); }
   useRing(rec);
@@ -1025,7 +1031,7 @@ function rememberBackSettings() {
   clearTimeout(backSaveT); backSaveT = setTimeout(() => RingDB.put(backRec, "backs").catch(() => {}), 300);
 }
 async function addBackFile(f) {
-  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.[^.]+$/, ""), blob: f, scale: 100, added: Date.now() };
+  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: stem(f.name), blob: f, scale: 100, added: Date.now() };
   try { await RingDB.put(rec, "backs"); } catch (e) { toast("Background loaded, but this browser can't save it for next time.", true); }
   useBack(rec);
 }
@@ -1140,7 +1146,7 @@ document.addEventListener("keydown", (e) => {
 }, true);
 
 // Loading
-const cleanName = (n) => n.replace(/\.[^.]+$/, "").replace(/[\s_-]*(no[\s_-]?blue|no[\s_-]?mist|transparent)$/i, "");
+const cleanName = (n) => stem(n).replace(/[\s_-]*(no[\s_-]?blue|no[\s_-]?mist|transparent)$/i, "");
 async function addFiles(list) {
   const files = [...list].filter((f) => f.type.startsWith("image/") || /\.(webp|png|jpe?g)$/i.test(f.name));
   for (const f of files) {
@@ -1172,7 +1178,7 @@ async function applyEditedImage(it, canvas, label) {
   (it.bgUndo ??= []).push({ img: it.img, file: it.file });
   hist(it).push({ t: "bg" });
   it.origFile ??= it.file;
-  it.img = img; it.file = new File([blob], it.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
+  it.img = img; it.file = new File([blob], stem(it.name) + ".png", { type: "image/png" });
   it.pix = null; it.small = alphaSample(img);
   markEdited(it); syncBgButtons(); draw();
   $("bgStatus").textContent = label;
@@ -1472,11 +1478,14 @@ function zoomAt(f, sx, sy) {
   cam.x = sx - (sx - cam.x) * f; cam.y = sy - (sy - cam.y) * f; cam.s = ns; draw();
 }
 function drawNow() {
-  if (!$("rb").hidden) drawRB();
-  if (!$("dr").hidden) drawDR();
-  if (!$("tm").hidden) drawTM();
+  // Effect frames only redraw the view.
+  if (!fxTicking) {
+    if (!$("rb").hidden) drawRB();
+    if (!$("dr").hidden) drawDR();
+    if (!$("tm").hidden) drawTM();
+  }
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
-  drawMarkerLayer(); syncMarkerLoop();
+  drawMarkerLayer(); syncMarkerLoop(); syncFxLoop();
   if (!cur) return;
   // The grid box size changed, so fit the view again.
   if (creatureScale() !== boxK) return fitView();
@@ -1491,8 +1500,9 @@ function drawNow() {
   if (prefs.ghost) { vctx.globalAlpha = 0.18; vctx.drawImage(cur.img, cur.ox, cur.oy, cur.w * cur.s, cur.h * cur.s); vctx.globalAlpha = 1; }
   const ringOn = prefs.ring && ring.complete && ring.naturalWidth;
   const shown = ringOn ? shownRing() : null;
+  const fx = ringOn && fxShown() ? fxFrame(performance.now()) : null;
   drawBack(vctx, T);
-  if (ringOn) vctx.drawImage(shown.ring, ...ringRect(T));
+  if (ringOn) vctx.drawImage(fx ? fx.ring : shown.ring, ...ringRect(T));
   // Token layer
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.clearRect(0, 0, comp.width, comp.height);
   toCam(cctx); cctx.imageSmoothingQuality = "high"; cctx.imageSmoothingEnabled = S * cur.s < 3;
@@ -1500,8 +1510,11 @@ function drawNow() {
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, maskC.width, maskC.height);
   toCam(mctx); drawMaskShapes(mctx, cur, false, viewMask);
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalCompositeOperation = "destination-in"; cctx.drawImage(maskC, 0, 0); cctx.globalCompositeOperation = "source-over";
-  vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.drawImage(comp, 0, 0); toCam(vctx);
-  if (ringOn && innerOverhang()) drawRingOver(vctx, cur, shown.frame || shown.ring, true, false, undefined, overMask);
+  vctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (fx && fxOn("INVISIBILITY")) vctx.filter = "url(#fxSpectral)";
+  vctx.drawImage(comp, 0, 0); vctx.filter = "none"; toCam(vctx);
+  if (ringOn && innerOverhang()) drawRingOver(vctx, cur, fx ? fx.frame : shown.frame || shown.ring, true, false, undefined, overMask);
+  if (fx?.over) vctx.drawImage(fx.over, ...ringRect(T));
   if (!prefs.ring) { vctx.strokeStyle = "rgba(201,164,106,.7)"; vctx.lineWidth = 2 / S * DPR(); vctx.beginPath(); vctx.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); vctx.stroke(); }
   if (prefs.box) drawBox(T);
   drawCompareUi(T);
@@ -1511,6 +1524,7 @@ function drawNow() {
     vctx.beginPath(); vctx.arc(pointer.x, pointer.y, Math.max(brush / 2, 0.5), 0, Math.PI * 2); vctx.stroke();
   }
   vctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (fxTicking) return;
   scheduleSide();
   schedulePreview();
 }
@@ -1595,10 +1609,7 @@ function closeHoles(o, W, H, r) {
 /* Fuzzy select: flood fill from the clicked pixel. */
 function fuzzySelect(p, op) {
   const it = cur;
-  if (!it.pix) {
-    const c = document.createElement("canvas"); c.width = it.w; c.height = it.h;
-    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(it.img, 0, 0); it.pix = x.getImageData(0, 0, it.w, it.h).data;
-  }
+  it.pix ??= sourcePixels(it).data.data;
   const d = it.pix, W = it.w, H = it.h, rect = [it.ox, it.oy, it.w * it.s, it.h * it.s];
   const sx = Math.floor(((p.x - rect[0]) / rect[2]) * W), sy = Math.floor(((p.y - rect[1]) / rect[3]) * H);
   if (sx < 0 || sy < 0 || sx >= W || sy >= H) { toast("Click on the image to fuzzy select.", true); return; }
@@ -1938,11 +1949,11 @@ $("ringUpGo").onclick = async () => {
 };
 $("ringFile").onchange = (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  addRingFile(f).then(() => toast("Saved " + f.name.replace(/\.[^.]+$/, "") + " to your rings"));
+  addRingFile(f).then(() => toast("Saved " + stem(f.name) + " to your rings"));
 };
 $("backFile").onchange = (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  addBackFile(f).then(() => toast("Saved " + f.name.replace(/\.[^.]+$/, "") + " to your backgrounds"));
+  addBackFile(f).then(() => toast("Saved " + stem(f.name) + " to your backgrounds"));
 };
 $("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.target.value);
 $("rbBackReset").onclick = () => setBackScale(100);
@@ -2287,15 +2298,9 @@ function drawTM() {
   const side = Math.max(x1 - x0, y1 - y0), k = size / side, ox = (x0 + x1) / 2 - side / 2, oy = (y0 + y1) / 2 - side / 2;
   tmFrame = { k, ox, oy };
   tmStack.width = tmStack.height = size;
-  const x = tmStack.getContext("2d"), shown = shownRing(), at = (s) => x.setTransform(s, 0, 0, s, -ox * k, -oy * k);
+  const x = tmStack.getContext("2d"), at = (s) => x.setTransform(s, 0, 0, s, -ox * k, -oy * k);
   x.imageSmoothingQuality = "high"; at(k);
-  drawBack(x, T, true);
-  x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
-  if (cur) {
-    at(1); x.drawImage(renderToken(cur, Math.round(1024 * k)), 0, 0);
-    at(k);
-    if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
-  }
+  drawStack(x, T, k, at);
   paintTM();
 }
 function paintTM(time = performance.now()) {
@@ -2349,20 +2354,92 @@ function loadRingFx(id) {
   fxValue = ringFx ? ringFx.value : null;
   const list = $("fxList");
   list.replaceChildren(...(ringFx?.list ?? []).map((e) => {
-    const row = document.createElement("label"); row.className = "check";
-    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!(fxValue & e.bit);
-    cb.onchange = () => { fxValue = cb.checked ? fxValue | e.bit : fxValue & ~e.bit; pushPreview(); };
-    row.append(cb, " " + e.label);
-    return row;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = e.label;
+    b.setAttribute("aria-pressed", String(!!(fxValue & e.bit)));
+    b.onclick = () => {
+      fxValue ^= e.bit; b.setAttribute("aria-pressed", String(!!(fxValue & e.bit)));
+      pushPreview(); needFxLayers();
+    };
+    return b;
   }));
   $("fxRow").hidden = !ringFx?.list?.length;
-  syncRingFx();
+  syncRingFx(); needFxLayers();
 }
+// The main view draws the effects the way Foundry's ring shader does, from these layers of the actor's ring.
+let fxLayers = null, fxLoading = null; // { id, back, ring, band, bandBg } as images
+const fxOn = (key) => !!(fxValue & (ringFx?.list?.find((e) => e.key === key)?.bit ?? 0));
+function needFxLayers() {
+  const id = $("actorSel").value;
+  if (fxValue && host?.ringFxLayers && id && fxLayers?.id !== id && fxLoading !== id) loadFxLayers(id);
+  draw();
+}
+async function loadFxLayers(id) {
+  fxLoading = id;
+  try {
+    const urls = await host.ringFxLayers(id);
+    if (!urls) return;
+    const imgs = {};
+    for (const [k, u] of Object.entries(urls)) { const im = new Image(); im.src = u; await loaded(im); imgs[k] = im; }
+    if ($("actorSel").value === id) { fxLayers = { id, ...imgs }; draw(); }
+  } catch (e) { console.warn("Feather & Frame | ring effects", e); }
+  finally { if (fxLoading === id) fxLoading = null; }
+}
+const fxShown = () => !!fxValue && ringIsFoundry && !ringCustom && !baking() && fxLayers?.id === $("actorSel").value;
+const fxMoves = () => fxShown() && (fxOn("RING_PULSE") || fxOn("RING_GRADIENT") || fxOn("BKG_WAVE"));
+const fxC = document.createElement("canvas"), fxB = document.createElement("canvas"), fxG = document.createElement("canvas"), fxF = document.createElement("canvas");
+// One moment of the ring with its effects: ring for under the art, frame for the overhang, over for Color Over Subject.
+function fxFrame(time) {
+  const L = fxLayers, S = L.ring.naturalWidth, h = S / 2, t = stillMotion.matches ? 0 : time / 1000;
+  for (const c of [fxC, fxB, fxG, fxF]) if (c.width !== S) c.width = c.height = S;
+  const x = fxC.getContext("2d"), b = fxB.getContext("2d"), g = fxG.getContext("2d"), f = fxF.getContext("2d");
+  const fresh = (c, im) => { c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, S, S); if (im) c.drawImage(im, 0, 0, S, S); };
+  fresh(x, L.back);
+  if (fxOn("BKG_WAVE")) {
+    // Foundry brightens the background 1.1 to 2.6 times, in rings moving outward.
+    fresh(g, L.back);
+    const grad = g.createRadialGradient(h, h, 0, h, h, h);
+    for (let i = 0; i <= 160; i++) { const d = i / 160; grad.addColorStop(d, `rgba(0,0,0,${(0.85 + 0.75 * Math.sin(100 * d - 4 * t)) / 2})`); }
+    g.globalCompositeOperation = "destination-in"; g.fillStyle = grad; g.fillRect(0, 0, S, S);
+    x.globalCompositeOperation = "lighter"; x.drawImage(fxG, 0, 0); x.drawImage(fxG, 0, 0); x.globalCompositeOperation = "source-over";
+  }
+  x.drawImage(L.ring, 0, 0, S, S);
+  // The coloured band: pulse darkens it, gradient blends it toward the background colour along a turning diagonal.
+  fresh(b, L.band);
+  if (fxOn("RING_PULSE")) { b.globalCompositeOperation = "source-atop"; b.fillStyle = `rgba(0,0,0,${0.325 - 0.325 * Math.cos(t * 2)})`; b.fillRect(0, 0, S, S); }
+  if (fxOn("RING_GRADIENT")) {
+    fresh(g, L.bandBg);
+    const c = Math.cos(t), s = Math.sin(t), dx = ((c + s) / 2) * S, dy = ((c - s) / 2) * S;
+    const grad = g.createLinearGradient(h - dx, h - dy, h + dx, h + dy);
+    for (let i = 0; i <= 10; i++) { const v = i / 10; grad.addColorStop(v, `rgba(0,0,0,${v * v * (3 - 2 * v)})`); }
+    g.globalCompositeOperation = "destination-in"; g.fillStyle = grad; g.fillRect(0, 0, S, S);
+    b.globalCompositeOperation = "source-atop"; b.drawImage(fxG, 0, 0);
+  }
+  b.globalCompositeOperation = "source-over";
+  x.drawImage(fxB, 0, 0);
+  fresh(f, ringFrame); f.globalCompositeOperation = "source-atop"; f.drawImage(fxB, 0, 0); f.globalCompositeOperation = "source-over";
+  return { ring: fxC, frame: fxF, over: fxOn("COLOR_OVER_SUBJECT") ? fxB : null };
+}
+// Moving effects redraw the view about 30 times a second while the page is in view.
+let fxRaf = 0, fxLast = 0, fxTicking = false;
+function syncFxLoop() {
+  const on = !!cur && fxMoves() && !stillMotion.matches && !document.hidden;
+  if (on && !fxRaf) fxRaf = requestAnimationFrame(fxTick);
+  else if (!on && fxRaf) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
+}
+function fxTick(time) {
+  fxRaf = 0;
+  if (time - fxLast >= 33) { fxLast = time; fxTicking = true; try { drawNow(); } finally { fxTicking = false; } }
+  syncFxLoop();
+}
+document.addEventListener("visibilitychange", () => syncFxLoop());
 // A baked ring has no Foundry ring to carry effects.
 function syncRingFx() {
   const off = baking();
-  for (const cb of $("fxList").querySelectorAll("input")) cb.disabled = off;
-  $("fxHint").textContent = off ? "Not available while the ring is saved into the token image." : "Foundry's ring animations for this actor. Saved to the token when you send.";
+  for (const b of $("fxList").querySelectorAll("button")) b.disabled = off;
+  $("fxLabel").title = $("fxList").title = "Foundry's ring animations for this actor. Saved to the token when you send.";
+  // Shown only while the effects can't be used.
+  $("fxHint").hidden = !off;
+  $("fxHint").textContent = "Not available while the ring is saved into the token image.";
 }
 const segPick = (key) => (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setMarker(key, v); };
 $("showMarker").onchange = (e) => setMarker("markerOn", e.target.checked);
@@ -2374,7 +2451,7 @@ $("markerStrength").oninput = (e) => setMarker("markerStrength", +e.target.value
 syncMarkerControls();
 $("tmFile").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  const name = f.name.replace(/\.[^.]+$/, ""), type = (f.name.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase();
+  const name = stem(f.name), type = (f.name.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase();
   toast("Uploading " + name + "...");
   try { const m = await host.uploadMarker({ name, image: f, type }); prefs.markerId = m.id; savePrefs(); toast("Saved " + name + " to the turn markers"); }
   catch (err) { toast("Couldn't upload: " + (err?.message || err), true); }
@@ -2636,7 +2713,6 @@ async function buildRingSheet(id, hiRes = false) {
 function saveBlob(name, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  return true;
 }
 function markSaved(it) {
   it.saved = true; persistSoon(); const st = document.querySelector(`[data-id="${it.id}"] .st`);
@@ -2649,7 +2725,7 @@ function checkWebp(blob) {
 $("saveOne").onclick = async () => {
   if (!cur) return;
   const blob = await encode(cur); if (!checkWebp(blob)) return;
-  if (await saveBlob(cur.outName + ".webp", blob)) { markSaved(cur); toast("Saved " + cur.outName + ".webp"); }
+  saveBlob(cur.outName + ".webp", blob); markSaved(cur); toast("Saved " + cur.outName + ".webp");
 };
 $("saveAll").onclick = async () => {
   if (!items.length) return;
@@ -2662,8 +2738,7 @@ $("saveAll").onclick = async () => {
       const b = await encode(it); if (!checkWebp(b)) return;
       files.push({ name: n + ".webp", data: new Uint8Array(await b.arrayBuffer()) });
     }
-    const out = makeZip(files);
-    if (await saveBlob("tokens.zip", out)) { items.forEach(markSaved); toast("Saved " + items.length + " tokens in tokens.zip"); }
+    saveBlob("tokens.zip", makeZip(files)); items.forEach(markSaved); toast("Saved " + items.length + " tokens in tokens.zip");
   } finally { $("saveAll").disabled = false; $("saveAll").textContent = "Save All (.zip)"; }
 };
 $("pickDir").onclick = async () => {

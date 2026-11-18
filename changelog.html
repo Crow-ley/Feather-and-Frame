@@ -4,26 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feather &amp; Frame Changelog</title>
-<style>
-  :root { --bg:#0e0b14; --text:#e8dcc4; --muted:#a39a88; --accent:#e3a04a; --line:#2a2433; }
-  @media (prefers-color-scheme: light) {
-    :root { --bg:#faf6ee; --text:#2b2418; --muted:#6b604c; --accent:#a8641a; --line:#e0d6c2; }
-  }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 Georgia, serif; }
-  main { max-width:720px; margin:0 auto; padding:32px 16px 64px; }
-  h1 { margin:0 0 4px; font-size:1.9rem; }
-  h2 { margin:40px 0 4px; padding-top:20px; border-top:1px solid var(--line); font-size:1.4rem; color:var(--accent); }
-  h3 { margin:20px 0 4px; font-size:1.05rem; }
-  .date { color:var(--muted); font-size:.9rem; margin:0 0 8px; }
-  a { color:var(--accent); }
-  ul ul { margin:2px 0; }
-  li { margin:4px 0; }
-</style>
+<link rel="stylesheet" href="/modules/changelog.css">
 </head>
 <body>
 <main>
 <h1>Feather &amp; Frame: Dynamic Token Studio</h1>
 <p class="date">Changelog &middot; <a href="https://burnbininn.live/modules.html">More modules</a> &middot; <a href="https://discord.gg/HXHdzXR6mC">Discord</a></p>
+
+<h2>2.3.0</h2>
+<p class="date">17 November 2026</p>
+
+<h3>New: Ring effects</h3>
+<ul>
+  <li><strong>Ring Effects:</strong> switch Foundry&rsquo;s ring animations on or off for an actor from the side panel. The list comes from the world&rsquo;s ring, so you see the effects that ring offers.</li>
+  <li>The token in the tool plays the effects you picked, and so does Preview on Map.</li>
+  <li><strong>Send to Actor</strong> saves them to the token, and to tokens already on scenes when you update those.</li>
+  <li>When a player&rsquo;s token needs GM approval, the GM sees which effects it asks for.</li>
+</ul>
+
+<h3>Improved</h3>
+<ul>
+  <li>Side panel labels and options are left aligned.</li>
+  <li>Clicking a portrait opens the tool on more actor sheets.</li>
+  <li>Tested with dnd5e 6.1.1.</li>
+</ul>
+
+<h3>Fixed</h3>
+<ul>
+  <li>Other modules and macros can open the tool with an image again after its window has been closed.</li>
+</ul>
 
 <h2>2.2.0</h2>
 <p class="date">9 November 2026</p>
