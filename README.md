@@ -29,13 +29,14 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 ### Rings and backgrounds
 
 - **Uses the ring picked in Foundry's Dynamic Token Ring setting**, colored the way the actor's token will look.
+- **Ring Effects:** switch Foundry's ring animations on or off for the actor: Ring Pulse, Ring Gradient, Background Wave, Spectral Pulse and Color Over Subject. On the world's ring, the token in the tool plays the ones you pick. Effects need a dynamic ring, so they're unavailable while the ring is baked into the image.
 - **Rings & Backgrounds menu:** pick, upload, size and remove your saved rings and backgrounds in one window, with a large preview of your token.
 - **Color ring:** add a plain ring inside a saved ring. It takes Foundry's ring color, damage flashes and pulses while the ring art keeps its own colors.
 - **Ring tint** for saved rings: tint the band between two edges, or only the color ring. Tokens with the ring baked in keep the tint.
 - **Combine custom rings and backgrounds into dynamic rings**, built into Foundry.
 - **Dynamic Rings menu (GM):** see every ring in Foundry's list on your token, set one as the world's ring, and remove your custom ones. Preview dynamic tint shows them in the actor's own ring colors.
 - **Inner ring overhang** for dynamic rings.
-- **Tokens keep up with ring changes.** Switch the world’s ring and the next time the world loads, tokens are rebuilt from their saved edits to fit the new ring. Hand changed tokens are left alone.
+- **Tokens keep up with ring changes.** Switch the world's ring and the next time the world loads, tokens are rebuilt from their saved edits to fit the new ring. Hand changed tokens are left alone.
 - **Bake the ring** into the image for VTTs without dynamic rings.
 
 ### Turn markers
@@ -48,10 +49,10 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 
 ### Sending to Foundry
 
-- **Send to Actor** uploads the token, turns on the ring and sets the scale values for you. It can also set the portrait (the original image or another one you pick) and update tokens already placed on scenes.
+- **Send to Actor** uploads the token, turns on the ring, saves your ring effects and sets the scale values for you. It can also set the portrait (the original image or another one you pick) and update tokens already placed on scenes.
 - **Wildcard sets:** send several tokens as one set and Foundry gives each token you place a random one, ring included. You can add more to a set later, and choose which token's original art becomes the portrait.
 - **Saved edits:** each send can keep the token's edits with the actor. Next time you pick the actor it will load from where you left off.
-- **Preview on Map** shows your edits on the actor's token in the open scene before you send. Only you see it.
+- **Preview on Map** shows your edits and ring effects on the actor's token in the open scene before you send. Only you see it.
 - **Actor search bar** for worlds with many actors.
 - **Compendium actors** (GM only, can be turned off in the settings): drag one from a compendium onto the actor box. Sending changes the compendium entry, so unlock the compendium first.
 - **Player tokens:** a GM setting lets players make tokens for characters they own. Players without Foundry's upload permission can still use it: their token goes to a GM, who sees a preview and approves it before anything is uploaded.
