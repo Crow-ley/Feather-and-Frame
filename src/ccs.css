@@ -2,3 +2,50 @@
 .ccs-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .ccs-frame { flex: 1; width: 100%; border: 0; min-height: 0; background: #141117; }
 #ff-size-locks .ff-locks-list { max-height: 60vh; overflow-y: auto; }
+/* Batch Tokens window */
+#ff-batch .window-content { display: flex; flex-direction: column; overflow: hidden; }
+#ff-batch .ff-batch { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+#ff-batch .ff-batch-filter, #ff-batch .ff-batch-bar, #ff-batch .ff-batch-foot, #ff-batch .ff-batch-status { display: flex; align-items: center; gap: 8px; flex: none; }
+#ff-batch .ff-batch-filter select, #ff-batch .ff-batch-filter input[type="search"] { flex: 1; min-width: 0; }
+#ff-batch .ff-batch-filter label { flex: none; white-space: nowrap; }
+#ff-batch .ff-batch-list { flex: 1; min-height: 120px; overflow-y: auto; border: 1px solid var(--color-border, #555); border-radius: 4px; padding: 2px; }
+#ff-batch .ff-batch-actor { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 3px; cursor: pointer; }
+#ff-batch .ff-batch-actor:hover { background: rgba(255, 255, 255, 0.06); }
+#ff-batch .ff-batch-actor img { width: 28px; height: 28px; object-fit: cover; border: 0; border-radius: 3px; flex: none; }
+#ff-batch .ff-batch-actor span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ff-batch .ff-batch-actor small, #ff-batch .ff-batch-tile small { opacity: 0.7; }
+#ff-batch .ff-batch-actor.skip span { opacity: 0.6; }
+#ff-batch .ff-batch-count { margin-left: auto; }
+#ff-batch .ff-batch-opts { flex: none; display: flex; flex-direction: column; gap: 2px; margin: 0; }
+#ff-batch .ff-batch-opts .hint { margin: 0 0 4px 24px; font-size: var(--font-size-12, 12px); opacity: 0.75; }
+#ff-batch .ff-batch-foot { justify-content: flex-end; }
+#ff-batch .ff-batch-foot button { flex: none; width: auto; }
+#ff-batch .ff-batch-status span { flex: 1; }
+#ff-batch .ff-batch-status progress { flex: 1; }
+#ff-batch .ff-batch-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; align-content: start; }
+#ff-batch .ff-batch-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px; border: 1px solid var(--color-border, #555); border-radius: 6px; text-align: center; min-width: 0; }
+#ff-batch .ff-batch-tile.failed { border-color: #b5473f; }
+#ff-batch .ff-batch-tile.done { opacity: 0.6; }
+#ff-batch .ff-batch-tile small { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ff-batch .ff-batch-tile.failed small { color: #e07a70; opacity: 1; white-space: normal; }
+#ff-batch .ff-batch-pic { position: relative; width: 96px; height: 96px; background-color: #0d0b0f; background-position: center; background-repeat: no-repeat; border-radius: 4px; cursor: pointer; }
+#ff-batch .ff-batch-pic input { position: absolute; top: 2px; left: 2px; margin: 0; }
+#ff-batch .ff-batch-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ff-batch .ff-batch-tile button { width: auto; height: auto; padding: 1px 6px; font-size: var(--font-size-12, 12px); line-height: 1.6; }
+#ff-batch .ff-batch-skipped { flex: none; max-height: 25%; overflow-y: auto; }
+#ff-batch .ff-batch-skipped ul { margin: 4px 0; padding-left: 20px; }
+/* Token HUD forms palette; placed here too in case a core version doesn't place left-column palettes. */
+#token-hud .palette.ff-forms { position: absolute; right: calc(var(--column-width, 48px) + 8px); top: 50%; transform: translateY(-50%); visibility: hidden;
+  display: flex; flex-direction: column; gap: 3px; padding: 4px; min-width: 180px; max-height: 70vh; overflow-y: auto;
+  background: var(--control-bg-color, rgba(0, 0, 0, 0.6)); border: 1px solid var(--control-border-color, #000); border-radius: 4px; pointer-events: all; }
+#token-hud .palette.ff-forms.active { visibility: visible; }
+#token-hud .ff-form { display: flex; align-items: center; gap: 2px; border: 1px solid transparent; border-radius: 4px; }
+#token-hud .ff-form.active { border-color: var(--control-active-border-color, #ff6400); }
+#token-hud .ff-form button { display: flex; align-items: center; gap: 6px; height: auto; min-height: 0; margin: 0; padding: 2px; background: none; border: 1px solid transparent;
+  border-radius: 3px; box-shadow: none; color: var(--control-icon-color, #ccc); font-size: 13px; cursor: pointer; }
+#token-hud .ff-form button:hover:not(:disabled) { border-color: var(--control-hover-border-color, #ff6400); color: var(--control-hover-icon-color, #fff); }
+#token-hud .ff-form-pick { flex: 1; min-width: 0; text-align: left; }
+#token-hud .ff-form-pick img { width: 36px; height: 36px; object-fit: contain; border: 0; flex: none; }
+#token-hud .ff-form-pick span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+#token-hud .ff-form-star { flex: none; width: 26px; justify-content: center; }
+#token-hud .ff-form-star.on { color: #e8c062; }

@@ -14,6 +14,7 @@ Hooks.once("init", () => {
   reg("markerFolder", { name: "Turn marker upload folder", hint: "Folder for turn markers uploaded from the tool. Every world on this server that uses the same folder shares its turn markers.", type: String, default: "tokens/turn-markers" });
   reg("bakeRings", { name: "Disable dynamic rings", hint: "Every token is sent with its ring saved into the image, even without a saved ring or background, and Foundry's dynamic ring is turned off for it. Baked rings don't get ring effects, and keep the ring color they had when sent.", type: Boolean, default: false });
   reg("hiResRings", { name: "High res for 3x3 and 4x4 rings", hint: "Rings created while this is on include a sharper version for tokens 3 squares and bigger. It only affects rings created after it's changed, and uses about four times the graphics memory on every player's computer while that ring is the world's ring.", type: Boolean, default: false });
+  reg("compressEdits", { name: "Compress saved edits", hint: "Images inside saved edits are stored as lossless WebP, so edits take up less space and are less likely to go over a GM approval's size limit. Nothing is lost when an edit is reopened. Turn this off to save edits exactly as before. It doesn't change the tokens or portraits that get uploaded.", type: Boolean, default: true });
   // Off by default with Tokenizer active, so both don't claim the click.
   const tokenizer = ["vtta-tokenizer", "tokenizer-2"].some((m) => game.modules.get(m)?.active);
   reg("portraitClick", { name: "Portrait click opens Feather & Frame", hint: "Clicking an actor's portrait while its sheet is in edit mode opens Feather & Frame for that actor. Hold Shift while clicking to get Foundry's file picker instead. Sheets that have no edit mode open Feather & Frame on every portrait click.", type: Boolean, default: !tokenizer });
@@ -565,10 +566,12 @@ class FeatherFrameApp extends ApplicationV2 {
         if (a.pack && !packAllowed()) { ui.notifications.warn(PACK_OFF); return null; }
         return canUse(rememberPackActor(a)) ? info(a) : null;
       },
-      prefs: () => ({ usePortrait: game.settings.get(ID, "usePortrait"), updatePlaced: game.settings.get(ID, "updatePlaced") }),
+      prefs: () => ({ usePortrait: game.settings.get(ID, "usePortrait"), updatePlaced: game.settings.get(ID, "updatePlaced"), compressEdits: game.settings.get(ID, "compressEdits") }),
       savedEdits: (id) => savedEdits(getActor(id)).length,
       loadEdits: (id) => loadEdits(getActor(id)),
       wildcard: (id) => wildcardSet(getActor(id)),
+      forms: (id) => formsInfo(getActor(id)),
+      formEdit: (id, formId) => formEditText(getActor(id), formId),
       needsGM: (wild) => needsApproval(!!wild),
       // Only the tool's own per-user choices.
       savePref: (key, value) => (["usePortrait", "updatePlaced"].includes(key) ? game.settings.set(ID, key, !!value) : null),
@@ -585,6 +588,7 @@ class FeatherFrameApp extends ApplicationV2 {
         const urls = await Promise.all(parts.map((p) => ringImage(a, p)));
         return urls.every(Boolean) ? Object.fromEntries(parts.map((p, i) => [p, urls[i]])) : null;
       },
+      openBatch: game.user.isGM ? () => openBatch() : null,
       tokenScale: (id, baked) => tokenScale(getActor(id), !baked),
       bakeRings: () => game.settings.get(ID, "bakeRings"),
       searchLimit: () => game.settings.get(ID, "searchLimit"),
@@ -709,7 +713,7 @@ class FeatherFrameApp extends ApplicationV2 {
   }
 
   // Send to Actor: rendered here, applied by applyPackage now or after GM approval.
-  async send({ actorId, usePortrait, portraitFile, updatePlaced, wildcard = null, portraitFrom = null, marker = false, disposition = null, effects = null }, progress = () => {}) {
+  async send({ actorId, usePortrait, portraitFile, updatePlaced, wildcard = null, portraitFrom = null, marker = false, disposition = null, effects = null, forms = null }, progress = () => {}) {
     const tool = this.tool;
     const inPack = String(actorId ?? "").startsWith("Compendium.");
     const actor = inPack ? await freshPackActor(actorId) : getActor(actorId);
@@ -717,11 +721,14 @@ class FeatherFrameApp extends ApplicationV2 {
     if (actor.pack && !packAllowed()) throw new Error(PACK_OFF);
     if (!canUse(actor)) throw new Error("You can't change this actor.");
     if (actor.pack && game.packs.get(actor.pack)?.locked) throw new Error(`The ${game.packs.get(actor.pack).title} compendium is locked. Unlock it, then send again.`);
-    if (!tool?.current()) throw new Error("Load an image first.");
+    // A forms send can be edits only, with no image.
+    if (!tool?.current() && !forms) throw new Error("Load an image first.");
     await this.previewStop();
 
-    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition, effects }, progress);
-    const message = needsApproval(!!pkg.wildcard) ? await requestApproval(pkg, progress) : await applyPackage(actor, pkg, progress);
+    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard: forms ? null : wildcard, portraitFrom, marker, disposition, effects, forms }, progress);
+    // Changes that upload nothing don't need the GM.
+    const ask = needsApproval(!!pkg.wildcard) && (pkg.tokens.length || pkg.portrait);
+    const message = ask ? await requestApproval(pkg, progress) : await applyPackage(actor, pkg, progress);
     for (const item of pkg.items) tool.markSaved?.(item);
     return message;
   }
@@ -756,10 +763,24 @@ function keepScale(scale, prefix = "") {
   return game.system?.id === "pf2e" && scale !== 1 ? { [`${prefix}flags.pf2e.autoscale`]: false } : {};
 }
 
-// Everything a send needs, rendered in the tool.
-async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition, effects }, progress) {
-  const it = tool.current();
-  const sent = wildcard ? tool.items().filter((i) => wildcard.ids.includes(i.id)) : [it];
+// Everything a send needs, rendered in the tool. Batch mode names its item; otherwise it's the open token.
+async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition, effects, forms, item }, progress) {
+  const it = item ?? tool.current();
+  let sent = wildcard ? tool.items().filter((i) => wildcard.ids.includes(i.id)) : [it];
+  // Forms: each active token goes as one form's image, numbered by its place in sent.
+  if (forms) {
+    // Faces opened from the Faces tab aren't in the token list.
+    const all = tool.allItems?.() ?? tool.items();
+    sent = [];
+    const list = (Array.isArray(forms.list) ? forms.list : []).map((e) => {
+      const item = e?.item ? all.find((i) => i.id === e.item) : null;
+      if (e?.item && !item) throw new Error("A token picked as a form isn't in the token list any more.");
+      if (item) sent.push(item);
+      return { ...e, token: item ? sent.length - 1 : null };
+    });
+    forms = formsChoice({ ...forms, list }, sent.length);
+    if (!forms) throw new Error("There are no form changes to send.");
+  }
   if (wildcard) {
     if (sent.some((i) => i.tpl !== it.tpl)) throw new Error("A wildcard set can't mix Standard and Oversized tokens.");
     const existing = wildcard.add ? wildcardSet(actor) : null;
@@ -770,14 +791,14 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
     progress(sent.length > 1 ? `Rendering token ${n + 1} of ${sent.length}...` : "Rendering token...");
     const blob = await tool.encode(item);
     if (blob.type !== "image/webp") throw new Error("This browser can't write WebP files.");
-    tokens.push({ id: item.id, name: item.outName, blob });
+    tokens.push({ id: item.id, name: item.outName, tpl: item.tpl, blob });
   }
-  // A set's portrait can come from any of its tokens.
-  const from = (wildcard && portraitFrom && sent.find((i) => i.id === portraitFrom)) || it;
-  const pf = portraitFile ?? (usePortrait ? (from.origFile ?? from.file) : null);
+  // A set's or a forms send's portrait can come from any of its tokens.
+  const from = ((wildcard || forms) && portraitFrom && sent.find((i) => i.id === portraitFrom)) || it;
+  const pf = portraitFile ?? (usePortrait && from ? (from.origFile ?? from.file) : null);
   // A portrait that is the token's own original is linked from its edit (linkPortrait).
-  const link = portraitFile ? null : { id: from.id, field: from.origFile ? "origFile" : "file" };
-  const portrait = pf ? { name: from.outName, ext: (pf.name?.match(/\.[^.]+$/) || [".webp"])[0].toLowerCase(), blob: pf, link } : null;
+  const link = portraitFile || !from ? null : { id: from.id, field: from.origFile ? "origFile" : "file" };
+  const portrait = pf ? { name: from?.outName ?? "portrait", ext: (pf.name?.match(/\.[^.]+$/) || [".webp"])[0].toLowerCase(), blob: pf, link } : null;
   progress("Saving edits...");
   const edits = [];
   for (const item of sent) edits.push({ id: item.id, name: item.outName, json: await tool.exportEdit(item.id) });
@@ -785,9 +806,28 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
   let turnMarker = null;
   if (marker && !needsApproval(!!wildcard)) { progress("Rendering turn marker..."); turnMarker = await tool.encodeMarker(); }
   const baked = !!tool.baked?.();
-  return { actorId: keyOf(actor), tpl: it.tpl, baked, cut: !!tool.overhang?.(), wildcard: wildcard ? { add: !!wildcard.add } : null,
+  return { actorId: keyOf(actor), tpl: (it ?? sent[0])?.tpl ?? "standard", baked, cut: !!tool.overhang?.(), wildcard: wildcard ? { add: !!wildcard.add } : null,
     updatePlaced: !!updatePlaced, tokens, portrait, edits, items: sent, marker: turnMarker, disposition: validDisposition(disposition),
-    effects: baked ? null : validEffects(effects) };
+    effects: baked ? null : validEffects(effects), forms };
+}
+// The forms part of a send, from the tool or a player's request: the forms wanted in order, the ones to remove,
+// and the default. An entry with a token number gets that token as its image. Throws on anything malformed.
+function formsChoice(p, nTokens) {
+  if (!p || typeof p !== "object" || !Array.isArray(p.list)) return null;
+  if (p.list.length > MAX_FORMS) throw new Error(`An actor can keep ${MAX_FORMS} forms at most.`);
+  const ids = new Set(), used = new Set(), list = [];
+  for (const e of p.list) {
+    const id = String(e?.id ?? ""), token = e?.token ?? null;
+    if (!FORM_ID.test(id) || ids.has(id)) throw new Error("A form in the send has a bad id.");
+    if (token !== null && !(Number.isInteger(token) && token >= 0 && token < nTokens && !used.has(token))) throw new Error("A form in the send has a bad token.");
+    ids.add(id);
+    if (token !== null) used.add(token);
+    list.push({ id, name: formName(e.name), size: validSize(e.size), token });
+  }
+  if (used.size !== nTokens) throw new Error("Every token in a forms send must be a form.");
+  const remove = Array.isArray(p.remove) ? [...new Set(p.remove.map(String))].filter((id) => FORM_ID.test(id) && !ids.has(id)).slice(0, MAX_FORMS) : [];
+  const def = ids.has(String(p.def ?? "")) ? String(p.def) : null;
+  return { list, remove, def };
 }
 
 // One folder per actor, so each send overwrites the last.
@@ -808,11 +848,14 @@ function linkPortrait(e, portrait, portraitPath) {
 
 // Uploads a package's files and updates the actor and its placed tokens.
 async function applyPackage(actor, pkg, progress = () => {}) {
+  if (pkg.forms) return applyForms(actor, pkg, progress);
   const { baked, wildcard } = pkg;
   const name = fileName(actor);
   const { big, scale, correction } = tokenConfig(pkg.tpl, baked);
   const folder = actorFolder(actor);
   const n = pkg.tokens.length;
+  // A single token or a wildcard set replaces the forms list.
+  const dropForms = !!actor.getFlag(ID, "forms");
 
   // One token, or a wildcard set in its own folder.
   let tokenPath, wildPath = null, setPaths = [], setInfo = null;
@@ -845,20 +888,12 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   update[`flags.${ID}.wildcard`] = setInfo;
   // For the automatic update: world, ring spritesheet and overhang choice. Baked tokens get none.
   update[`flags.${ID}.ring`] = baked ? null : { world: game.world.id, sheet: ringSheetPath(), cut: !!pkg.cut };
-
-  // An edited marker is uploaded; an unedited or video one is linked. Custom mode uses the token's own marker.
-  let markerUpdate = null;
-  if (pkg.marker) {
-    let src = pkg.marker.src ?? null;
-    if (!pkg.marker.blob && !(await knownMarker(src))) throw new Error("that turn marker isn't on the turn marker list any more. Pick it again in Turn Markers");
-    if (pkg.marker.blob) { progress("Uploading turn marker..."); src = await upload(new File([pkg.marker.blob], `${name}-marker.webp`, { type: "image/webp" }), folder); }
-    const animation = MARKER_ANIMS.includes(pkg.marker.animation) ? pkg.marker.animation : "spin";
-    markerUpdate = { "turnMarker.mode": CONST.TOKEN_TURN_MARKER_MODES.CUSTOM, "turnMarker.src": src, "turnMarker.animation": animation, "turnMarker.disposition": !!pkg.marker.disposition };
-    for (const [k, v] of Object.entries(markerUpdate)) update[`prototypeToken.${k}`] = v;
+  if (dropForms) {
+    Object.assign(update, { [`flags.${ID}.forms`]: null, [`flags.${ID}.defaultForm`]: null, [`prototypeToken.flags.${ID}.form`]: null },
+      prefixed(sizeUpdate(actor._source.prototypeToken, null), "prototypeToken."));
   }
-  // Sent only when it differs from the actor's own.
-  const dispositionUpdate = pkg.disposition === null || pkg.disposition === undefined ? null : { disposition: pkg.disposition };
-  if (dispositionUpdate) update["prototypeToken.disposition"] = pkg.disposition;
+
+  const { markerUpdate, dispositionUpdate } = await sharedParts(actor, pkg, update, progress);
   // Ring effects: the chosen ones (else the token's own), with the ENABLED bit matching ring.enabled.
   const fx = validEffects(pkg.effects), on = ringOnBit();
   const effectsOf = (old) => (baked ? (Number(old) || 0) & ~on : (fx ?? (Number(old) || 0)) | on);
@@ -868,18 +903,12 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   const tokenUpdate = (src, t) => ({ "ring.effects": effectsOf(t?._source?.ring?.effects), ...(baked
     ? { "ring.enabled": false, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }
     : { "ring.enabled": true, "ring.subject.texture": wildPath ? null : tokenPath, "ring.subject.scale": correction, "texture.src": src, "texture.scaleX": scale, "texture.scaleY": scale }),
-    ...keepScale(scale), ...markerUpdate, ...dispositionUpdate });
+    ...keepScale(scale), ...markerUpdate, ...dispositionUpdate, ...(dropForms && { [`flags.${ID}.form`]: null, ...sizeUpdate(t?._source, null) }) });
   let placedSrc = () => tokenPath;
 
-  let portraitPath = null;
-  if (pkg.portrait) {
-    progress("Uploading the portrait...");
-    const p = pkg.portrait;
-    portraitPath = await upload(new File([p.blob], `${name}-portrait${p.ext}`, { type: p.blob.type || "image/webp" }), folder);
-    update.img = portraitPath;
-    // With a single ring token, the portrait is the plain token image.
-    if (!baked && !wildPath) { update["prototypeToken.texture.src"] = portraitPath; placedSrc = () => portraitPath; }
-  }
+  const portraitPath = await portraitOf(actor, pkg, update, progress);
+  // With a single ring token, the portrait is the plain token image.
+  if (portraitPath && !baked && !wildPath) { update["prototypeToken.texture.src"] = portraitPath; placedSrc = () => portraitPath; }
 
   // Saved edits: one JSON file per token, listed on the actor.
   if (pkg.edits) {
@@ -913,9 +942,11 @@ async function applyPackage(actor, pkg, progress = () => {}) {
     }
   }
 
-  ui.notifications.info(`${TITLE}: ${wildPath ? "wildcard set" : "token"} sent to ${actor.name}.`);
+  // Batch mode reports once at the end.
+  if (!pkg.quiet) ui.notifications.info(`${TITLE}: ${wildPath ? "wildcard set" : "token"} sent to ${actor.name}.`);
   const parts = [(big ? "Oversized" : "Standard") + (baked ? ", ring baked in" : ""), `scale ${scale}`];
   if (!baked) parts.push(`scale correction ${correction}`);
+  if (dropForms) parts.push("forms list cleared");
   if (wildPath) parts.push(`${n} token${n > 1 ? "s" : ""} ${wildcard.add && setInfo.count > n ? `added, ${setInfo.count} in the set` : "in the wildcard set"}`);
   if (pkg.edits) parts.push("edits saved");
   if (portraitPath) parts.push("portrait set");
@@ -924,6 +955,151 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   if (!baked && fx !== null && fx !== oldFx) parts.push("ring effects set");
   if (placed) parts.push(`${placed} placed token${placed > 1 ? "s" : ""} updated`);
   return `Sent to ${actor.name}: ${parts.join(", ")}.`;
+}
+
+// Turn marker and disposition, for every kind of send. Adds them to the actor update and returns the token parts.
+async function sharedParts(actor, pkg, update, progress) {
+  // An edited marker is uploaded; an unedited or video one is linked. Custom mode uses the token's own marker.
+  let markerUpdate = null;
+  if (pkg.marker) {
+    let src = pkg.marker.src ?? null;
+    if (!pkg.marker.blob && !(await knownMarker(src))) throw new Error("that turn marker isn't on the turn marker list any more. Pick it again in Turn Markers");
+    if (pkg.marker.blob) { progress("Uploading turn marker..."); src = await upload(new File([pkg.marker.blob], `${fileName(actor)}-marker.webp`, { type: "image/webp" }), actorFolder(actor)); }
+    const animation = MARKER_ANIMS.includes(pkg.marker.animation) ? pkg.marker.animation : "spin";
+    markerUpdate = { "turnMarker.mode": CONST.TOKEN_TURN_MARKER_MODES.CUSTOM, "turnMarker.src": src, "turnMarker.animation": animation, "turnMarker.disposition": !!pkg.marker.disposition };
+    for (const [k, v] of Object.entries(markerUpdate)) update[`prototypeToken.${k}`] = v;
+  }
+  // Sent only when it differs from the actor's own.
+  const dispositionUpdate = pkg.disposition === null || pkg.disposition === undefined ? null : { disposition: pkg.disposition };
+  if (dispositionUpdate) update["prototypeToken.disposition"] = pkg.disposition;
+  return { markerUpdate, dispositionUpdate };
+}
+
+// Uploads the portrait, if any, and sets it on the actor update.
+async function portraitOf(actor, pkg, update, progress) {
+  if (!pkg.portrait) return null;
+  progress("Uploading the portrait...");
+  const p = pkg.portrait;
+  // An edit can link to its token's portrait, so that file is named after the token and only its own sends replace it.
+  // Other portraits get their own name. The plain -portrait name is left for edits from older versions.
+  const tag = p.link?.id ? safeName(p.link.id).slice(0, 32) : "alt";
+  const path = await upload(new File([p.blob], `${fileName(actor)}-portrait-${tag}${p.ext}`, { type: p.blob.type || "image/webp" }), actorFolder(actor));
+  update.img = path;
+  return path;
+}
+
+// The forms list a forms send will leave, worked out before anything is uploaded. Entries naming a form that's
+// gone since the tool showed it are skipped; forms the send doesn't mention or remove stay, at the end.
+function formsPlan(actor, choice) {
+  const forms = validForms(actor);
+  // The first forms send keeps the token the actor already had.
+  const original = forms.length ? null : originalForm(actor);
+  if (original) forms.push(original);
+  const byId = new Map(forms.map((f) => [f.id, f])), list = [];
+  for (const e of choice.list) {
+    const old = byId.get(e.id) ?? null;
+    if (old || e.token !== null) list.push({ id: e.id, old, name: e.name || old?.name || "Form", size: e.size, token: e.token });
+  }
+  for (const f of forms) {
+    if (!list.some((l) => l.id === f.id) && !choice.remove.includes(f.id)) list.push({ id: f.id, old: f, name: f.name, size: f.size, token: null });
+  }
+  if (list.length > MAX_FORMS) throw new Error(`An actor can keep ${MAX_FORMS} forms at most.`);
+  const gone = forms.filter((f) => !list.some((l) => l.id === f.id));
+  const curDef = defaultFormId(actor, forms) ?? original?.id ?? null;
+  const def = list.find((l) => l.id === choice.def) ?? list.find((l) => l.id === curDef) ?? list[0] ?? null;
+  return { list, gone, original, curDef, def, before: forms };
+}
+const sizeKey = (s) => (s ? `${s.width}x${s.height}` : "");
+// Whether a form gets a new look: a new image or a new size.
+const formLookChanged = (l) => !l.old || l.token !== null || sizeKey(l.size) !== sizeKey(l.old.size);
+
+// What a forms send changes, in short phrases for the GM's dialog and the result message.
+function formsChanges(plan) {
+  const q = (list) => list.map((l) => `"${l.name}"`).join(", ");
+  const out = [];
+  const added = plan.list.filter((l) => !l.old), renewed = plan.list.filter((l) => l.old && l.token !== null);
+  if (added.length) out.push(`${q(added)} added`);
+  if (renewed.length) out.push(`${q(renewed)} given a new image`);
+  for (const l of plan.list) {
+    if (l.old && l.name !== l.old.name) out.push(`"${l.old.name}" renamed "${l.name}"`);
+    if ((l.old ? sizeKey(l.size) !== sizeKey(l.old.size) : l.size)) out.push(l.size ? `"${l.name}" set to ${l.size.width} × ${l.size.height}` : `"${l.name}" back to the actor's size`);
+  }
+  const kept = plan.list.filter((l) => l.old).map((l) => l.id);
+  if (kept.join() !== plan.before.map((f) => f.id).filter((id) => kept.includes(id)).join()) out.push("forms reordered");
+  if (plan.gone.length) out.push(`${q(plan.gone)} removed`);
+  if (plan.def && plan.def.id !== plan.curDef) out.push(`"${plan.def.name}" made the default`);
+  if (plan.original && plan.list.some((l) => l.id === plan.original.id)) out.push(`the earlier token kept as the form "${plan.original.name}"`);
+  return out;
+}
+
+// A forms send: uploads each new image with its edit beside it, then writes the whole list, the default and the
+// prototype token in one actor update. Placed tokens on a changed form follow it; those on a removed one move to the default.
+async function applyForms(actor, pkg, progress) {
+  const plan = formsPlan(actor, pkg.forms), said = formsChanges(plan);
+  const name = fileName(actor), formFolder = `${actorFolder(actor)}/forms`;
+  const baked = !!pkg.baked, fx = validEffects(pkg.effects), n = pkg.tokens.length;
+  const update = {};
+  const portraitPath = await portraitOf(actor, pkg, update, progress);
+  const { markerUpdate, dispositionUpdate } = await sharedParts(actor, pkg, update, progress);
+
+  const forms = [];
+  let done = 0;
+  for (const l of plan.list) {
+    let f = l.old;
+    if (l.token !== null) {
+      const t = pkg.tokens[l.token], e = pkg.edits?.find((x) => x.id === t.id);
+      progress(n > 1 ? `Uploading form ${++done} of ${n}...` : "Uploading form...");
+      const path = await upload(new File([t.blob], `${name}-form-${l.id}.webp`, { type: "image/webp" }), formFolder);
+      const edit = e ? stripV(await upload(new File([linkPortrait(e, pkg.portrait, portraitPath)], `${name}-form-${l.id}.json`, { type: "application/json" }), formFolder)) : null;
+      const tpl = t.tpl === "big" ? "big" : "standard", { scale, correction } = tokenConfig(tpl, baked);
+      f = { id: l.id, token: stripV(path), v: vOf(path), edit, tpl, baked, cut: !!pkg.cut, scale, correction, effects: baked ? null : fx };
+      if (!formPathOk(f.token, /\.webp$/i)) throw new Error("the token was saved somewhere forms can't use. Check the token upload folder setting");
+    }
+    forms.push({ ...f, name: l.name, size: l.size });
+  }
+  const byId = new Map(forms.map((f) => [f.id, f]));
+  const def = plan.def ? byId.get(plan.def.id) : null;
+
+  if (def) {
+    // The prototype changes only when the default is another form or got a new look.
+    if (def.id !== plan.curDef || formLookChanged(plan.def)) Object.assign(update, formUpdate(def, actor._source.prototypeToken, "prototypeToken."), { "prototypeToken.randomImg": false });
+    else update[`prototypeToken.flags.${ID}.form`] = def.id;
+    Object.assign(update, { [`flags.${ID}.forms`]: forms, [`flags.${ID}.defaultForm`]: def.id, [`flags.${ID}.edits`]: formEdits(forms), [`flags.${ID}.wildcard`]: null });
+    // A new ring note would skip the rebuild that older forms still need after a ring change.
+    const sheet = ringSheetPath(), stale = needsRecut(actor, sheet) && plan.list.some((l) => l.token === null && !l.old.baked);
+    if (n && !stale) update[`flags.${ID}.ring`] = forms.some((f) => !f.baked) ? { world: game.world.id, sheet, cut: !!pkg.cut } : null;
+  } else {
+    // Every form removed: the actor is back to one token, and keeps its default form's edit.
+    const kept = plan.gone.find((f) => f.id === plan.curDef) ?? plan.gone[0];
+    Object.assign(update, { [`flags.${ID}.forms`]: null, [`flags.${ID}.defaultForm`]: null, [`flags.${ID}.edits`]: formEdits(kept ? [kept] : []), [`prototypeToken.flags.${ID}.form`]: null });
+  }
+
+  progress(`Updating ${actor.name}...`);
+  await actor.update(update);
+
+  let placed = 0, moved = 0;
+  if (!actor.pack) {
+    if (pkg.updatePlaced) {
+      const changed = new Set(plan.list.filter(formLookChanged).map((l) => l.id));
+      for (const scene of game.scenes) {
+        const ups = scene.tokens.filter((t) => t.actorId === actor.id).map((t) => {
+          const id = t.getFlag(ID, "form");
+          return { _id: t.id, ...(changed.has(id) ? formUpdate(byId.get(id), t._source) : {}), ...markerUpdate, ...dispositionUpdate };
+        }).filter((u) => Object.keys(u).length > 1);
+        if (ups.length) { await scene.updateEmbeddedDocuments("Token", ups); placed += ups.length; }
+      }
+    }
+    if (plan.gone.length) moved = await rewearPlaced(actor, plan.gone.map((f) => f.id), def);
+  }
+
+  ui.notifications.info(`${TITLE}: forms sent to ${actor.name}.`);
+  const parts = [...said];
+  if (portraitPath) parts.push("portrait set");
+  if (markerUpdate) parts.push("turn marker set");
+  if (dispositionUpdate) parts.push("disposition set");
+  if (placed) parts.push(`${placed} placed token${placed > 1 ? "s" : ""} updated`);
+  if (moved && def) parts.push(`${moved} placed token${moved > 1 ? "s" : ""} moved to "${def.name}"`);
+  return `Sent to ${actor.name}: ${parts.join(", ") || "nothing changed"}.`;
 }
 
 // GM approval
@@ -1003,8 +1179,8 @@ async function requestApproval(pkg, progress) {
   if (!gm) throw new Error("No GM is online to approve this. Try again when your GM is connected.");
   progress("Packing the token for your GM...");
   const body = {
-    actorId: pkg.actorId, tpl: pkg.tpl, baked: pkg.baked, cut: pkg.cut, wildcard: pkg.wildcard, updatePlaced: pkg.updatePlaced, disposition: pkg.disposition, effects: pkg.effects,
-    tokens: await Promise.all(pkg.tokens.map(async (t) => ({ id: t.id, name: t.name, data: await blobToData(t.blob) }))),
+    actorId: pkg.actorId, tpl: pkg.tpl, baked: pkg.baked, cut: pkg.cut, wildcard: pkg.wildcard, updatePlaced: pkg.updatePlaced, disposition: pkg.disposition, effects: pkg.effects, forms: pkg.forms,
+    tokens: await Promise.all(pkg.tokens.map(async (t) => ({ id: t.id, name: t.name, tpl: t.tpl, data: await blobToData(t.blob) }))),
     portrait: pkg.portrait ? { name: pkg.portrait.name, ext: pkg.portrait.ext, link: pkg.portrait.link, data: await blobToData(pkg.portrait.blob) } : null,
     edits: pkg.edits,
   };
@@ -1097,7 +1273,11 @@ async function handleRequest(reqId, userId, text) {
     if (!actor.testUserPermission(user, "OWNER")) throw new Error(`${user.name} doesn't own ${actor.name}.`);
     // Only expected kinds of data get through.
     const tokens = Array.isArray(body.tokens) ? body.tokens : [];
-    if (!tokens.length || tokens.length > MAX_TOKENS) throw new Error("The request has no tokens.");
+    if (tokens.length > MAX_TOKENS) throw new Error("The request has too many tokens.");
+    const wildcard = body.wildcard ? { add: !!body.wildcard.add } : null;
+    // A forms request can carry no tokens, only a portrait with form changes.
+    const forms = wildcard ? null : formsChoice(body.forms, tokens.length);
+    if (!tokens.length && !forms) throw new Error("The request has no tokens.");
     if (tokens.some((t) => typeof t.data !== "string" || !t.data.startsWith("data:image/webp;base64,"))) throw new Error("A token image isn't a WebP image.");
     const portrait = body.portrait;
     if (portrait && (typeof portrait.data !== "string" || !/^data:image\/(png|jpeg|webp|gif|avif);base64,/.test(portrait.data))) throw new Error("The portrait isn't an image.");
@@ -1110,7 +1290,7 @@ async function handleRequest(reqId, userId, text) {
     const size = tokenBlobs.reduce((s, b) => s + b.size, 0) + (portraitBlob?.size ?? 0) + (edits ?? []).reduce((s, e) => s + e.json.length, 0);
     if (size > MAX_BYTES) throw new Error("The files are too large.");
     const tpl = body.tpl === "big" ? "big" : "standard";
-    const wildcard = body.wildcard ? { add: !!body.wildcard.add } : null;
+    const formsSaid = forms ? formsChanges(formsPlan(actor, forms)) : [];
     const disposition = validDisposition(body.disposition);
     const dispositionName = disposition === null ? null : Object.entries(CONST.TOKEN_DISPOSITIONS).find(([, v]) => v === disposition)?.[0].toLowerCase();
     const effects = body.baked || body.effects === null || body.effects === undefined ? null : validEffects(body.effects);
@@ -1121,17 +1301,19 @@ async function handleRequest(reqId, userId, text) {
     const esc = escapeHtml;
     const pics = tokens.slice(0, 12).map((t) => `<img src="${esc(t.data)}" alt="" style="width:72px;height:72px;object-fit:contain;border:1px solid #444;border-radius:6px;background:#111">`).join("");
     const changes = [
-      wildcard ? `${tokens.length} tokens as a wildcard set${wildcard.add ? " (added to the existing set)" : ""}` : "a new token",
+      forms ? (tokens.length ? `${tokens.length} form image${tokens.length > 1 ? "s" : ""}` : "changes to the forms")
+        : wildcard ? `${tokens.length} tokens as a wildcard set${wildcard.add ? " (added to the existing set)" : ""}` : "a new token",
       portrait ? "a new portrait" : null,
       edits?.length ? "saved edits" : null,
-      body.updatePlaced ? "tokens already on scenes" : null,
+      body.updatePlaced ? (forms ? "tokens on scenes wearing a changed form" : "tokens already on scenes") : null,
       dispositionName ? `disposition to ${dispositionName}` : null,
       effectsChanged ? `ring effects to ${effectNames(effects).join(" and ") || "none"}` : null,
     ].filter(Boolean);
     const content = `
       <p><strong>${esc(user.name)}</strong> wants to send ${esc(changes[0])} to <strong>${esc(actor.name)}</strong>.</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${pics}</div>
-      ${portrait ? `<p>Portrait:</p><img src="${esc(portrait.data)}" alt="" style="max-width:120px;max-height:120px;border-radius:6px">` : ""}
+      ${formsSaid.length ? `<p>Forms: ${esc(formsSaid.join(", "))}.</p>` : ""}
+      ${portrait ?`<p>Portrait:</p><img src="${esc(portrait.data)}" alt="" style="max-width:120px;max-height:120px;border-radius:6px">` : ""}
       ${changes.length > 1 ? `<p>Also changes: ${esc(changes.slice(1).join(", "))}.</p>` : ""}
       <p>Approving uploads these files to your token folders and updates the actor.</p>`;
     const choice = await foundry.applications.api.DialogV2.wait({
@@ -1146,8 +1328,8 @@ async function handleRequest(reqId, userId, text) {
     if (choice !== "approve") return reply(false, `${game.user.name} declined the token.`);
 
     const pkg = {
-      actorId: actor.id, tpl, baked: !!body.baked, cut: !!body.cut, wildcard, updatePlaced: !!body.updatePlaced, disposition, effects,
-      tokens: tokens.map((t, i) => ({ id: String(t.id ?? ""), name: String(t.name ?? "token"), blob: tokenBlobs[i] })),
+      actorId: actor.id, tpl, baked: !!body.baked, cut: !!body.cut, wildcard, updatePlaced: !!body.updatePlaced, disposition, effects, forms,
+      tokens: tokens.map((t, i) => ({ id: String(t.id ?? ""), name: String(t.name ?? "token"), tpl: t.tpl === "big" ? "big" : "standard", blob: tokenBlobs[i] })),
       portrait: portrait ? { name: String(portrait.name ?? "portrait"), ext, blob: portraitBlob, link: portraitLink(portrait.link) } : null,
       edits: edits?.length ? edits.map((e) => ({ id: String(e.id ?? ""), name: String(e.name ?? "token"), json: e.json })) : null,
     };
@@ -1218,17 +1400,21 @@ function validEdit(json) {
   if (doc?.format !== "feather-and-frame-edit" || !it || typeof it !== "object" || !file(it.file)) return false;
   if (it.origFile != null && !file(it.origFile)) return false;
   if (it.strokes != null && !Array.isArray(it.strokes)) return false;
+  // Layers carry their art as data URLs too. The tool allows 12.
+  if (it.layers != null && !(Array.isArray(it.layers) && it.layers.length <= 12 && it.layers.every((l) => l && typeof l === "object" && file(l.file)))) return false;
   return (it.strokes ?? []).every((s) => s && typeof s === "object" && (!s.clip || (typeof s.clip.png === "string" && DATA_URL.test(s.clip.png))));
 }
-// One saved edit's text, or null if it can't be read.
-async function readEdit(e) {
+// One saved edit as { text }, { missing: true } or { damaged: true }.
+async function readEditResult(e) {
   try {
     const res = await fetch(`${routeOf(e.path)}?v=${Date.now().toString(36)}`, { cache: "no-cache" });
-    if (!res.ok) return null;
+    if (!res.ok) return { missing: true };
     const text = await fillLinks(await res.text());
-    return validEdit(text) ? text : null;
-  } catch (err) { return null; }
+    return validEdit(text) ? { text } : { damaged: true };
+  } catch (err) { return { missing: true }; }
 }
+// One saved edit's text, or null if it can't be read.
+const readEdit = async (e) => (await readEditResult(e)).text ?? null;
 async function loadEdits(actor) {
   if (!actor || !canUse(actor)) throw new Error("You can't open this actor's edits.");
   const texts = [];
@@ -1238,6 +1424,149 @@ async function loadEdits(actor) {
     if (text) texts.push(text); else missing++;
   }
   return { texts, missing };
+}
+
+// Token forms
+// Named versions of an actor's token. The default one is on the prototype token, so new drags use it.
+// The actor's owner can write these flags and a GM's client acts on them, so every value is checked when read.
+const MAX_FORMS = 50;
+const FORM_ID = /^[a-z0-9]{1,32}$/i;
+const formName = (n) => String(n ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+// A number from min to max, else null.
+const inRange = (v, min, max) => {
+  const n = (typeof v === "number" || typeof v === "string") && v !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+};
+function validSize(s) {
+  const width = inRange(s?.width, 0.1, 50), height = inRange(s?.height, 0.1, 50);
+  return width && height ? { width, height } : null;
+}
+// The ?v= tag of an uploaded path, kept apart so the path itself can be checked.
+const vOf = (p) => String(p ?? "").match(/\?v=([a-z0-9]{1,16})$/i)?.[1] ?? "";
+const formSrc = (f) => f.token + (f.v ? `?v=${f.v}` : "");
+// Form files must be inside the token folder (a full URL on the Forge).
+function formPathOk(p, ext) {
+  if (!pathOk(p, ext)) return false;
+  const dir = p.replace(/\/[^/]*$/, "");
+  if (!/^https:/i.test(p)) return inTokenFolder(dir);
+  const base = cleanFolder(game.settings.get(ID, "tokenFolder"));
+  return !!base && new URL(dir).pathname.includes(`/${base}/`);
+}
+
+// The actor's forms in order. Malformed ones are left out.
+function validForms(actor) {
+  const list = actor?.getFlag?.(ID, "forms");
+  if (!Array.isArray(list)) return [];
+  const out = [], seen = new Set();
+  for (const f of list.slice(0, MAX_FORMS)) {
+    const id = String(f?.id ?? ""), token = stripV(f?.token), edit = stripV(f?.edit);
+    if (!FORM_ID.test(id) || seen.has(id) || !formPathOk(token, /\.webp$/i)) continue;
+    seen.add(id);
+    const tpl = f.tpl === "big" ? "big" : "standard", baked = !!f.baked, def = tokenConfig(tpl, baked);
+    out.push({ id, name: formName(f.name) || "Form", token, v: typeof f.v === "string" && /^[a-z0-9]{1,16}$/i.test(f.v) ? f.v : "",
+      edit: formPathOk(edit, /\.json$/i) ? edit : null, tpl, baked, cut: !!f.cut,
+      scale: inRange(f.scale, 0.1, 10) ?? def.scale, correction: inRange(f.correction, 0.1, 10) ?? def.correction,
+      effects: baked ? null : validEffects(f.effects), size: validSize(f.size) });
+  }
+  return out;
+}
+const defaultFormId = (actor, forms = validForms(actor)) => { const id = actor?.getFlag?.(ID, "defaultForm"); return forms.some((f) => f.id === id) ? id : null; };
+// One saved edit per form, for Load Edits and the automatic update.
+const formEdits = (forms) => forms.filter((f) => f.edit).map((f) => ({ id: f.id, name: f.name, path: f.edit, token: f.token }));
+// A placed token's forms belong to its world actor, for unlinked tokens too.
+const formActor = (doc) => (doc?.actorId ? game.actors.get(doc.actorId) ?? null : null);
+
+// A form with its own size locks the token's size against dnd5e and PF2e. The old size and locks are kept on the
+// token and come back with the next form that has no size of its own.
+function sizeUpdate(src, size) {
+  const saved = src?.flags?.[ID]?.baseSize, size0 = validSize(saved), sys = game.system?.id, u = {};
+  const base = size0 && { ...size0, lockSize: saved.lockSize, link: saved.link };
+  if (size) {
+    if (!base) u[`flags.${ID}.baseSize`] = { width: src?.width ?? 1, height: src?.height ?? 1, lockSize: src?.flags?.dnd5e?.lockSize ?? null, link: src?.flags?.pf2e?.linkToActorSize ?? null };
+    Object.assign(u, { width: size.width, height: size.height });
+    if (sys === "dnd5e") u["flags.dnd5e.lockSize"] = true;
+    if (sys === "pf2e") u["flags.pf2e.linkToActorSize"] = false;
+  } else if (base) {
+    Object.assign(u, { width: base.width, height: base.height, [`flags.${ID}.baseSize`]: null });
+    if (sys === "dnd5e") u["flags.dnd5e.lockSize"] = base.lockSize === true;
+    if (sys === "pf2e") u["flags.pf2e.linkToActorSize"] = base.link !== false;
+  }
+  return u;
+}
+
+// What a token needs to wear a form. src is its source data; prefix "prototypeToken." aims it at the prototype.
+function formUpdate(form, src, prefix = "") {
+  const img = formSrc(form), on = ringOnBit(), old = Number(src?.ring?.effects) || 0;
+  const u = form.baked
+    ? { "ring.enabled": false, "ring.effects": old & ~on }
+    : { "ring.enabled": true, "ring.subject.texture": img, "ring.subject.scale": form.correction, "ring.effects": (form.effects ?? old) | on };
+  Object.assign(u, { "texture.src": img, "texture.scaleX": form.scale, "texture.scaleY": form.scale, [`flags.${ID}.form`]: form.id },
+    keepScale(form.scale), sizeUpdate(src, form.size));
+  return prefixed(u, prefix);
+}
+const prefixed = (u, prefix) => (prefix ? Object.fromEntries(Object.entries(u).map(([k, v]) => [prefix + k, v])) : u);
+
+// The token an actor had from a single send, as a form, so adding its first form doesn't lose it.
+function originalForm(actor) {
+  const edits = savedEdits(actor), e = edits[0], tok = actor?.prototypeToken;
+  if (edits.length !== 1 || !tok || actor.getFlag(ID, "wildcard") || !formPathOk(e.token, /\.webp$/i) || !formPathOk(e.path, /\.json$/i)) return null;
+  const ringOn = !!tok.ring?.enabled, shown = ringOn ? tok.ring?.subject?.texture : tok.texture?.src;
+  if (stripV(shown) !== e.token) return null;
+  // The id must stay the same between calls, so the tool can refer to it.
+  return { id: FORM_ID.test(String(e.id)) ? String(e.id) : sha256(e.path).slice(0, 16), name: formName(actor.name) || "Original", token: e.token, v: vOf(shown), edit: e.path,
+    tpl: "standard", baked: !ringOn, cut: !!actor.getFlag(ID, "ring")?.cut,
+    scale: inRange(tok.texture?.scaleX, 0.1, 10) ?? 1, correction: inRange(tok.ring?.subject?.scale, 0.1, 10) ?? 1,
+    effects: ringOn ? validEffects((Number(tok.ring?.effects) || 0) & ~ringOnBit()) : null, size: null };
+}
+
+// Switches one placed token. Needs only ownership of the token, no upload.
+async function switchForm(doc, id) {
+  const form = validForms(formActor(doc)).find((f) => f.id === id);
+  if (!form) throw new Error("That form isn't on this actor any more.");
+  if (!doc.isOwner) throw new Error("You don't own this token.");
+  await doc.update(formUpdate(form, doc._source));
+}
+
+// Puts a form on the prototype token, so every new drag uses it. Placed tokens keep what they wear.
+async function setDefaultForm(actor, id) {
+  if (!actor?.isOwner) throw new Error("You don't own this actor.");
+  const form = validForms(actor).find((f) => f.id === id);
+  if (!form) throw new Error("That form isn't on this actor any more.");
+  await actor.update({ ...formUpdate(form, actor._source.prototypeToken, "prototypeToken."), "prototypeToken.randomImg": false, [`flags.${ID}.defaultForm`]: id });
+}
+
+// Placed tokens wearing a removed form move to the default form, on every scene. No form left: just drop the stale id.
+// Returns how many tokens changed.
+async function rewearPlaced(actor, goneIds, form) {
+  if (actor.pack) return 0;
+  const gone = new Set(goneIds);
+  let n = 0;
+  for (const scene of game.scenes) {
+    const ups = scene.tokens.filter((t) => t.actorId === actor.id && gone.has(t.getFlag(ID, "form")) && (t.isOwner || game.user.isGM))
+      .map((t) => ({ _id: t.id, ...(form ? formUpdate(form, t._source) : { [`flags.${ID}.form`]: null }) }));
+    if (ups.length) { await scene.updateEmbeddedDocuments("Token", ups); n += ups.length; }
+  }
+  return n;
+}
+
+// What the tool shows of an actor's forms. With none yet, the token from a single send shows as the form it would become.
+function formsInfo(actor) {
+  if (!actor || !canUse(actor)) return null;
+  let forms = validForms(actor);
+  const original = forms.length ? null : originalForm(actor);
+  if (original) forms = [original];
+  const def = defaultFormId(actor, forms) ?? forms[0]?.id;
+  return { list: forms.map((f) => ({ id: f.id, name: f.name, img: fullUrl(formSrc(f)), isDefault: f.id === def, size: f.size, original: f === original, hasEdit: !!f.edit })),
+    canEdit: !!actor.isOwner, wildcard: !!wildcardSet(actor) };
+}
+// One form's saved edit, for opening that face in the tool. null when it has none or it's missing, { damaged: true } when it can't be parsed.
+async function formEditText(actor, formId) {
+  if (!actor || !canUse(actor)) throw new Error("You can't open this actor's faces.");
+  const forms = validForms(actor), list = forms.length ? forms : [originalForm(actor)].filter(Boolean);
+  const f = list.find((x) => x.id === formId);
+  if (!f?.edit) return null;
+  const r = await readEditResult({ path: f.edit });
+  return r.damaged ? r : r.text ?? null;
 }
 
 // World actors go by id, compendium actors by UUID. Compendium actors the tool has seen are kept here.
@@ -1292,6 +1621,8 @@ function needsRecut(actor, sheet) {
 const recutEdits = (actor) => savedEdits(actor).filter((e) => pathOk(e.token, /\.webp$/i));
 // Why an actor can't be rebuilt, or null.
 function recutProblem(actor) {
+  const forms = validForms(actor);
+  if (forms.length) return forms.some((f) => !f.baked && f.edit) ? null : "no saved edits";
   const edits = recutEdits(actor), tok = actor.prototypeToken, set = actor.getFlag(ID, "wildcard");
   if (!edits.length) return "no saved edits";
   // The owner can change a set's folder, so it must be inside the token folder.
@@ -1318,15 +1649,20 @@ async function recutActor(actor, tool, sheet) {
   const note = actor.getFlag(ID, "ring"), set = actor.getFlag(ID, "wildcard"), adopt = note.world !== game.world.id;
   const ringSrc = await ringImage(actor, "ring");   // the holes only depend on the ring's own shape
   if (!ringSrc) throw new Error("the world's ring couldn't be read");
-  const folder = set ? (adopt ? `${actorFolder(actor)}/set-${Date.now().toString(36)}` : stripV(set.folder)) : actorFolder(actor);
+  const forms = validForms(actor);
+  const folder = forms.length ? `${actorFolder(actor)}/forms`
+    : set ? (adopt ? `${actorFolder(actor)}/set-${Date.now().toString(36)}` : stripV(set.folder)) : actorFolder(actor);
+  // Every form with a ring is rebuilt, each with its own overhang choice.
+  const jobs = forms.length
+    ? forms.filter((f) => !f.baked && f.edit).map((f) => ({ path: f.edit, token: f.token, cut: f.cut, name: baseName(f.token) }))
+    : recutEdits(actor).map((e) => ({ path: e.path, token: e.token, cut: note.cut, name: set ? baseName(e.token) : `${fileName(actor)}-token.webp` }));
   const done = new Map();   // old token path -> new token path
-  for (const e of recutEdits(actor)) {
-    const text = await readEdit(e);
-    let blob = text ? await tool.rebuildToken(text, ringSrc, note.cut) : null;
-    if (!blob && adopt) blob = await fetch(`${routeOf(e.token)}?v=${Date.now().toString(36)}`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+  for (const j of jobs) {
+    const text = await readEdit(j);
+    let blob = text ? await tool.rebuildToken(text, ringSrc, j.cut) : null;
+    if (!blob && adopt) blob = await fetch(`${routeOf(j.token)}?v=${Date.now().toString(36)}`).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
     if (!blob) continue;
-    const name = set ? baseName(e.token) : `${fileName(actor)}-token.webp`;
-    done.set(e.token, await upload(new File([blob], name, { type: "image/webp" }), folder));
+    done.set(j.token, await upload(new File([blob], j.name, { type: "image/webp" }), folder));
   }
   if (!done.size) throw new Error("its saved edits couldn't be read");
 
@@ -1334,7 +1670,15 @@ async function recutActor(actor, tool, sheet) {
     [`flags.${ID}.ring`]: { world: game.world.id, sheet, cut: !!note.cut },
     [`flags.${ID}.edits`]: savedEdits(actor).map((e) => (done.has(e.token) ? { ...e, token: stripV(done.get(e.token)) } : e)),
   };
-  if (set) {
+  if (forms.length) {
+    const next = forms.map((f) => (done.has(f.token) ? { ...f, token: stripV(done.get(f.token)), v: vOf(done.get(f.token)) } : f));
+    update[`flags.${ID}.forms`] = next;
+    update[`flags.${ID}.edits`] = formEdits(next);
+    // The prototype changes only if it still wears one of the old images.
+    const sub = done.get(stripV(tok.ring?.subject?.texture)), src = done.get(stripV(tok.texture?.src));
+    if (sub) update["prototypeToken.ring.subject.texture"] = sub;
+    if (src) update["prototypeToken.texture.src"] = src;
+  } else if (set) {
     const wild = `${stripV([...done.values()][0]).replace(/\/[^/]*$/, "")}/*.webp`;
     update["prototypeToken.texture.src"] = wild;
     update[`flags.${ID}.wildcard`] = { ...set, folder, wild };
@@ -1406,7 +1750,9 @@ Hooks.on("controlToken", (t, controlled) => app?.previewControl(t, controlled));
 
 // The grid box follows the prototype token, so the tool redraws when it changes.
 Hooks.on("updateActor", (actor, changes) => {
-  if (app?.rendered && changes.prototypeToken && keyOf(app.actor) === keyOf(actor)) app.tool?.redraw?.();
+  if (!app?.rendered || keyOf(app.actor) !== keyOf(actor)) return;
+  if (changes.prototypeToken) app.tool?.redraw?.();
+  if (changes.flags?.[ID]) app.tool?.syncForms?.();
 });
 
 // dnd5e size locks: a window listing actors with a prototype token size or scale lock, to clear them.
@@ -1497,19 +1843,445 @@ class SizeLockApp extends ApplicationV2 {
   _replaceHTML(result, content) { content.replaceChildren(result); }
 }
 
+// Batch tokens
+// A GM makes ring tokens for many actors at once. They're made in a hidden copy of the tool, shown for review, then
+// sent one actor at a time with the same package as Send to Actor, so the automatic token update works on them.
+const BATCH_MAX = 100;
+const BATCH_TEXT = {
+  title: "Batch Tokens",
+  folderMenu: "Batch Conjure Tokens",
+  allActors: "All Actors",
+  subfolders: "Include subfolders",
+  find: "Search actors...",
+  selectAll: "Select All",
+  selectNone: "Select None",
+  addTokens: "Add Selected Tokens",
+  addTokensTip: "Picks the actors of the tokens selected on the scene",
+  noTokens: "Select tokens on the scene first.",
+  picked: (n) => `${n} picked`,
+  options: "Options",
+  template: "Template",
+  standard: "Standard",
+  oversized: "Oversized",
+  tokenFirst: "Use token art first",
+  tokenFirstHint: "Each token is made from the actor's portrait, or from its token art when the portrait is missing or a default icon. Tick this to try the token art first.",
+  redo: "Redo tokens made with Feather & Frame",
+  redoHint: "Builds a new token from the art. The old saved edit is replaced, so its layers and brush work are lost. Actors with faces or a wildcard set are always skipped.",
+  placed: "Update placed tokens",
+  make: "Make Tokens",
+  stop: "Stop",
+  stopping: "Stopping after this actor...",
+  back: "Back",
+  send: (n) => `Send ${n} ${n === 1 ? "Token" : "Tokens"}`,
+  openEditor: "Open in Editor",
+  openEditorTip: "Moves this token into the editor with its actor picked, so you can fix it and send it from there",
+  making: (i, n) => `Making token ${i} of ${n}...`,
+  sending: (i, n) => `Sending ${i} of ${n}...`,
+  summary: (ready, failed, skipped, sent) => [sent && `${sent} sent`, `${ready} ready`, failed && `${failed} failed`, skipped && `${skipped} skipped`].filter(Boolean).join(", "),
+  skippedHead: (n) => `Skipped (${n})`,
+  none: "No tokens were made. The skipped actors are listed below.",
+  portrait: "Portrait",
+  tokenArt: "Token art",
+  sent: "Sent",
+  inEditor: "Opened in the editor",
+  failed: (m) => `Failed: ${m}`,
+  done: "already has a Feather & Frame token",
+  faces: "has faces; open it in the editor",
+  wildcard: "has a wildcard set; open it in the editor",
+  noArt: "no usable art",
+  deleted: "the actor was deleted",
+  tooMany: `Batch mode makes ${BATCH_MAX} tokens at a time. The first ${BATCH_MAX} picked actors are used; run it again for the rest.`,
+  baked: "Batch mode needs dynamic rings. Turn off Disable dynamic rings in the module settings, or make these tokens one at a time.",
+  noRing: "This world has no dynamic ring set.",
+  report: (sent, failed) => `${TITLE}: sent ${sent} ${sent === 1 ? "token" : "tokens"}.` + (failed ? ` ${failed} failed; they're marked in the Batch Tokens window.` : ""),
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Art batch mode can use: no default icons, vector images, videos, wildcards or tokens this module cut.
+function usableArt(src) {
+  const p = stripV(src);
+  if (!p || p.includes("*") || /\.(svg|webm|mp4|m4v|ogg|ogv)$/i.test(p)) return null;
+  if (/-token\.webp$/i.test(p) && inTokenFolder(p.replace(/\/[^/]*$/, ""))) return null;
+  return p;
+}
+// The art for an actor and where it came from, or null.
+function batchArt(actor, tokenFirst) {
+  const tok = actor.prototypeToken;
+  const portrait = { src: usableArt(actor.img), from: "portrait" }, token = { src: usableArt(tok?.ring?.subject?.texture || tok?.texture?.src), from: "token" };
+  return (tokenFirst ? [token, portrait] : [portrait, token]).find((a) => a.src) ?? null;
+}
+// Why batch mode leaves an actor alone, or null. A single send would clear faces and turn a wildcard set off.
+function batchSkip(actor, redo) {
+  if (validForms(actor).length) return BATCH_TEXT.faces;
+  if (wildcardSet(actor)) return BATCH_TEXT.wildcard;
+  if (!redo && (savedEdits(actor).length || actor.getFlag(ID, "ring"))) return BATCH_TEXT.done;
+  return batchArt(actor, false) ? null : BATCH_TEXT.noArt;
+}
+// Actor folders in sidebar order, each with its depth.
+function actorFolders(parent = null, depth = 0) {
+  return game.folders.filter((f) => f.type === "Actor" && (f.folder?.id ?? null) === parent)
+    .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.name.localeCompare(b.name))
+    .flatMap((f) => [{ folder: f, depth }, ...actorFolders(f.id, depth + 1)]);
+}
+function actorsIn(folderId, sub) {
+  if (!folderId) return game.actors.contents;
+  const ids = new Set([folderId]);
+  if (sub) for (const { folder } of actorFolders(folderId)) ids.add(folder.id);
+  return game.actors.filter((a) => ids.has(a.folder?.id));
+}
+
+// Sends one reviewed token. The tool gives the reviewed image back, so what was shown is what's sent.
+async function batchSend(actor, bg, r, updatePlaced) {
+  const item = bg.items().find((i) => i.id === r.item);
+  if (!item) throw new Error("the token isn't in the batch any more");
+  const tool = { ...bg, encode: async () => r.blob };
+  const pkg = await buildPackage(actor, tool, { usePortrait: false, updatePlaced, item }, () => {});
+  pkg.quiet = true;
+  // Files keep their names and the actor is updated last, so one retry is safe.
+  try { return await applyPackage(actor, pkg); }
+  catch (e) { console.warn(`${TITLE} | batch: ${actor.name}, trying again`, e); await wait(3000); return applyPackage(actor, pkg); }
+}
+
+class BatchApp extends ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: "ff-batch",
+    tag: "div",
+    window: { title: BATCH_TEXT.title, icon: "fa-solid fa-crow", resizable: true },
+    position: { width: 760, height: 680 },
+  };
+
+  #stage = "pick";
+  #picked = new Set();
+  #filter = { folder: "", sub: true, find: "" };
+  #opts = { tpl: "standard", tokenFirst: false, redo: false, placed: game.settings.get(ID, "updatePlaced") };
+  #results = [];
+  #skipped = [];
+  #bg = null;
+  #busy = null;
+  #stop = false;
+
+  // Opening on a folder picks its actors.
+  pickFolder(folder) {
+    if (this.#busy || this.#stage !== "pick") return false;
+    this.#filter = { folder: folder.id, sub: true, find: "" };
+    this.#picked = new Set(actorsIn(folder.id, true).map((a) => a.id));
+    return true;
+  }
+
+  async _renderHTML() {
+    const wrap = document.createElement("div");
+    wrap.className = "ff-batch";
+    if (this.#stage === "pick") this.#pickView(wrap); else this.#reviewView(wrap);
+    return wrap;
+  }
+  _replaceHTML(result, content) { content.replaceChildren(result); }
+
+  // Closing waits for the actor being sent, then drops the hidden tool.
+  async _preClose(options) {
+    this.#stop = true;
+    try { await this.#busy; } catch (e) { /* reported already */ }
+    this.#clear();
+    this.#bg?.close(); this.#bg = null;
+    this.#stage = "pick";
+    return super._preClose(options);
+  }
+
+  #clear() {
+    for (const r of this.#results) { if (r.url) URL.revokeObjectURL(r.url); if (r.item) this.#bg?.tool.batchDrop(r.item); }
+    this.#results = []; this.#skipped = [];
+  }
+
+  // Step 1: pick actors and options.
+  #pickView(wrap) {
+    const T = BATCH_TEXT, esc = escapeHtml, f = this.#filter, o = this.#opts;
+    const folders = actorFolders().map(({ folder, depth }) => `<option value="${folder.id}" ${folder.id === f.folder ? "selected" : ""}>${"  ".repeat(depth)}${esc(folder.name)}</option>`).join("");
+    wrap.innerHTML = `
+      <div class="ff-batch-filter">
+        <select data-ff="folder" aria-label="Folder"><option value="">${esc(T.allActors)}</option>${folders}</select>
+        <label class="checkbox"><input type="checkbox" data-ff="sub" ${f.sub ? "checked" : ""}> ${esc(T.subfolders)}</label>
+        <input type="search" data-ff="find" placeholder="${esc(T.find)}" aria-label="${esc(T.find)}" value="${esc(f.find)}">
+      </div>
+      <div class="ff-batch-list" data-ff="list"></div>
+      <div class="ff-batch-bar">
+        <button type="button" data-ff="all">${esc(T.selectAll)}</button>
+        <button type="button" data-ff="none">${esc(T.selectNone)}</button>
+        <button type="button" data-ff="tokens" data-tooltip="${esc(T.addTokensTip)}">${esc(T.addTokens)}</button>
+        <span class="ff-batch-count" data-ff="count"></span>
+      </div>
+      <fieldset class="ff-batch-opts"><legend>${esc(T.options)}</legend>
+        <label>${esc(T.template)} <select data-ff="tpl"><option value="standard">${esc(T.standard)}</option><option value="big" ${o.tpl === "big" ? "selected" : ""}>${esc(T.oversized)}</option></select></label>
+        <label class="checkbox"><input type="checkbox" data-ff="tokenFirst" ${o.tokenFirst ? "checked" : ""}> ${esc(T.tokenFirst)}</label>
+        <p class="hint">${esc(T.tokenFirstHint)}</p>
+        <label class="checkbox"><input type="checkbox" data-ff="redo" ${o.redo ? "checked" : ""}> ${esc(T.redo)}</label>
+        <p class="hint">${esc(T.redoHint)}</p>
+        <label class="checkbox"><input type="checkbox" data-ff="placed" ${o.placed ? "checked" : ""}> ${esc(T.placed)}</label>
+      </fieldset>
+      <footer class="ff-batch-foot"><button type="button" data-ff="make" class="bright"><i class="fa-solid fa-wand-magic-sparkles"></i> ${esc(T.make)}</button></footer>`;
+    const $ = (k) => wrap.querySelector(`[data-ff="${k}"]`);
+    const shown = () => {
+      const q = f.find.trim().toLowerCase();
+      return actorsIn(f.folder, f.sub).filter((a) => !q || a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    };
+    const count = () => { $("count").textContent = T.picked(this.#picked.size); $("make").disabled = !this.#picked.size; };
+    const fill = () => {
+      $("list").innerHTML = shown().map((a) => {
+        const why = batchSkip(a, o.redo), img = usableArt(a.img) ?? "icons/svg/mystery-man.svg";
+        return `<label class="ff-batch-actor${why ? " skip" : ""}"><input type="checkbox" value="${a.id}" ${this.#picked.has(a.id) ? "checked" : ""}>
+          <img src="${esc(routeOf(img))}" alt="" loading="lazy"><span>${esc(a.name)}</span>${why ? `<small>${esc(why)}</small>` : ""}</label>`;
+      }).join("");
+      count();
+    };
+    fill();
+    wrap.addEventListener("input", (e) => { if (e.target === $("find")) { f.find = e.target.value; fill(); } });
+    wrap.addEventListener("change", (e) => {
+      const t = e.target, k = t.dataset.ff;
+      if (k === "folder") { f.folder = t.value; fill(); }
+      else if (k === "sub") { f.sub = t.checked; fill(); }
+      else if (k === "tpl") o.tpl = t.value;
+      else if (k === "tokenFirst" || k === "placed") o[k] = t.checked;
+      else if (k === "redo") { o.redo = t.checked; fill(); }
+      else if (t.closest(".ff-batch-list")) { if (t.checked) this.#picked.add(t.value); else this.#picked.delete(t.value); count(); }
+    });
+    wrap.addEventListener("click", (e) => {
+      const k = e.target.closest("button")?.dataset.ff;
+      if (k === "all" || k === "none") { for (const a of shown()) k === "all" ? this.#picked.add(a.id) : this.#picked.delete(a.id); fill(); }
+      else if (k === "tokens") {
+        const ids = (canvas?.tokens?.controlled ?? []).map((t) => t.document.actorId).filter((id) => game.actors.get(id));
+        if (!ids.length) return ui.notifications.warn(T.noTokens);
+        for (const id of ids) this.#picked.add(id);
+        fill();
+      } else if (k === "make") this.#make();
+    });
+  }
+
+  // Step 2: tiles appear as they're made, then wait for review.
+  #reviewView(wrap) {
+    const T = BATCH_TEXT, esc = escapeHtml;
+    wrap.innerHTML = `
+      <div class="ff-batch-status"><span data-ff="status"></span><progress data-ff="progress" max="1" value="0"></progress></div>
+      <p class="hint" data-ff="empty" hidden>${esc(T.none)}</p>
+      <div class="ff-batch-grid" data-ff="grid"></div>
+      <details class="ff-batch-skipped" data-ff="skipped" ${this.#skipped.length ? "" : "hidden"}><summary>${esc(T.skippedHead(this.#skipped.length))}</summary>
+        <ul>${this.#skipped.map((s) => `<li>${esc(s.name)}: ${esc(s.why)}</li>`).join("")}</ul></details>
+      <footer class="ff-batch-foot">
+        <button type="button" data-ff="all">${esc(T.selectAll)}</button>
+        <button type="button" data-ff="none">${esc(T.selectNone)}</button>
+        <button type="button" data-ff="back">${esc(T.back)}</button>
+        <button type="button" data-ff="stop" hidden>${esc(T.stop)}</button>
+        <button type="button" data-ff="send" class="bright"></button>
+      </footer>`;
+    for (const r of this.#results) this.#addTile(r, wrap);
+    wrap.addEventListener("change", (e) => {
+      const r = this.#results[e.target.closest("[data-i]")?.dataset.i];
+      if (r) { r.keep = e.target.checked; this.#sync(); }
+    });
+    wrap.addEventListener("click", (e) => {
+      const b = e.target.closest("button"), k = b?.dataset.ff;
+      if (k === "all" || k === "none") { for (const r of this.#results) if (this.#canSend(r)) r.keep = k === "all"; this.#redrawTiles(); }
+      else if (k === "back") { this.#clear(); this.#stage = "pick"; this.render(); }
+      else if (k === "stop") { this.#stop = true; b.disabled = true; this.#status(T.stopping); }
+      else if (k === "send") this.#send();
+      else if (k === "editor") this.#openEditor(this.#results[b.closest("[data-i]").dataset.i]);
+    });
+    this.#sync(wrap);
+  }
+
+  #el(k, root = this.element) { return root?.querySelector(`[data-ff="${k}"]`); }
+  #status(text, part) {
+    const s = this.#el("status"), p = this.#el("progress");
+    if (s) s.textContent = text;
+    if (p) { p.hidden = part === undefined; if (part !== undefined) p.value = part; }
+  }
+  #canSend(r) { return !!r.item && r.state !== "sent" && r.state !== "editor"; }
+
+  #addTile(r, root = this.element) {
+    const grid = this.#el("grid", root);
+    if (!grid) return;
+    const tile = document.createElement("div");
+    tile.className = "ff-batch-tile";
+    tile.dataset.i = this.#results.indexOf(r);
+    grid.append(tile);
+    this.#drawTile(r, tile);
+  }
+  #drawTile(r, tile = this.element?.querySelector(`.ff-batch-tile[data-i="${this.#results.indexOf(r)}"]`)) {
+    if (!tile) return;
+    const T = BATCH_TEXT, esc = escapeHtml, big = r.tpl === "big";
+    const note = r.state === "sent" ? T.sent : r.state === "editor" ? T.inEditor : r.error ? T.failed(r.error) : r.from === "token" ? T.tokenArt : T.portrait;
+    tile.classList.toggle("failed", !!r.error);
+    tile.classList.toggle("done", r.state === "sent" || r.state === "editor");
+    const bg = [r.url && `url("${r.url}")`, r.thumb && `url("${r.thumb}")`].filter(Boolean).join(", ");
+    tile.innerHTML = `
+      <label class="ff-batch-pic" style='background-image: ${bg}; background-size: 100%, ${big ? "50%" : "100%"}'>
+        <input type="checkbox" ${r.keep && this.#canSend(r) ? "checked" : ""} ${this.#canSend(r) && !this.#busy ? "" : "disabled"} aria-label="${esc(r.name)}"></label>
+      <span class="ff-batch-name" title="${esc(r.name)}">${esc(r.name)}</span>
+      <small title="${esc(note)}">${esc(note)}</small>
+      ${this.#canSend(r) ? `<button type="button" data-ff="editor" data-tooltip="${esc(T.openEditorTip)}" ${this.#busy ? "disabled" : ""}>${esc(T.openEditor)}</button>` : ""}`;
+  }
+  #redrawTiles() { for (const r of this.#results) this.#drawTile(r); this.#sync(); }
+
+  // Footer and summary follow the results.
+  #sync(root = this.element) {
+    const T = BATCH_TEXT, n = this.#results.filter((r) => r.keep && this.#canSend(r)).length;
+    const busy = !!this.#busy, send = this.#el("send", root);
+    if (!send) return;
+    send.textContent = T.send(n); send.disabled = busy || !n;
+    for (const k of ["all", "none", "back"]) this.#el(k, root).disabled = busy;
+    const stop = this.#el("stop", root); stop.hidden = !busy; if (!busy) stop.disabled = false;
+    this.#el("empty", root).hidden = busy || this.#results.length > 0;
+    if (!busy) {
+      const c = (s) => this.#results.filter(s).length;
+      const s = this.#el("status", root), p = this.#el("progress", root);
+      s.textContent = T.summary(c((r) => this.#canSend(r) && !r.error), c((r) => r.error && r.state !== "editor"), this.#skipped.length, c((r) => r.state === "sent"));
+      p.hidden = true;
+    }
+  }
+
+  // Runs one loop at a time; the window can't be closed out from under it.
+  async #run(fn) {
+    this.#stop = false;
+    this.#busy = fn().catch((e) => { console.error(`${TITLE} | batch`, e); ui.notifications.error(`${TITLE}: ${e?.message ?? e}`); });
+    this.#redrawTiles();
+    await this.#busy;
+    this.#busy = null;
+    if (this.rendered) this.#redrawTiles();
+  }
+
+  async #make() {
+    const T = BATCH_TEXT;
+    if (game.settings.get(ID, "bakeRings")) return ui.notifications.warn(`${TITLE}: ${T.baked}`);
+    if (!ringSheetPath()) return ui.notifications.warn(`${TITLE}: ${T.noRing}`);
+    let actors = [...this.#picked].map((id) => game.actors.get(id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+    if (actors.length > BATCH_MAX) { ui.notifications.warn(`${TITLE}: ${T.tooMany}`); actors = actors.slice(0, BATCH_MAX); }
+    const o = { ...this.#opts }, todo = [];
+    this.#clear();
+    for (const a of actors) {
+      const why = batchSkip(a, o.redo);
+      if (why) this.#skipped.push({ name: a.name, why }); else todo.push(a);
+    }
+    this.#stage = "review";
+    await this.render();
+    await this.#run(async () => {
+      if (todo.length) this.#bg ??= await backgroundTool();
+      for (const [i, a] of todo.entries()) {
+        if (this.#stop) break;
+        this.#status(T.making(i + 1, todo.length), i / todo.length);
+        const art = batchArt(a, o.tokenFirst), r = { actorId: a.id, name: a.name, from: art.from, tpl: o.tpl, keep: true, state: "ready" };
+        try {
+          const res = await fetch(routeOf(art.src));
+          if (!res.ok) throw new Error(`couldn't load the art (${res.status})`);
+          const blob = await res.blob();
+          const ringSrc = await ringImage(a, "ring");
+          if (!ringSrc) throw new Error("the world's ring couldn't be read");
+          const ext = baseName(art.src).match(/\.[^.]+$/)?.[0] ?? ".png";
+          const made = await this.#bg.tool.batchToken(blob, `${a.name}${ext}`, o.tpl, ringSrc);
+          Object.assign(r, { item: made.id, blob: made.blob, url: URL.createObjectURL(made.blob), thumb: await ringImage(a, "all", { size: 128 }) });
+        } catch (e) {
+          // makeItem rejects art the browser can't read with an event, not an error.
+          Object.assign(r, { keep: false, error: e instanceof Error ? e.message : "the art isn't a readable image" });
+          console.warn(`${TITLE} | batch: ${a.name}`, e);
+        }
+        this.#results.push(r);
+        this.#addTile(r);
+        await wait(0);
+      }
+    });
+  }
+
+  // Sends ticked tokens one actor at a time. Stop takes effect between actors, never inside one.
+  async #send() {
+    const T = BATCH_TEXT, list = this.#results.filter((r) => r.keep && this.#canSend(r));
+    const placed = this.#opts.placed, pause = fileSource() === "forgevtt" ? 750 : 250;
+    let sent = 0, failed = 0;
+    await this.#run(async () => {
+      for (const [i, r] of list.entries()) {
+        if (this.#stop) break;
+        this.#status(T.sending(i + 1, list.length), i / list.length);
+        try {
+          const a = game.actors.get(r.actorId);
+          if (!a) throw new Error(T.deleted);
+          // Faces or a set may have been added since this token was made.
+          const why = validForms(a).length ? T.faces : wildcardSet(a) ? T.wildcard : null;
+          if (why) throw new Error(why);
+          await batchSend(a, this.#bg.tool, r, placed);
+          Object.assign(r, { state: "sent", error: null });
+          this.#bg.tool.batchDrop(r.item);
+          sent++;
+        } catch (e) {
+          r.error = e?.message ?? String(e);
+          failed++;
+          console.warn(`${TITLE} | batch: ${r.name}`, e);
+        }
+        this.#drawTile(r);
+        await wait(pause);
+      }
+    });
+    if (sent || failed) (failed ? ui.notifications.warn : ui.notifications.info).call(ui.notifications, T.report(sent, failed));
+  }
+
+  // Moves one token into the editor, with its actor picked, and out of the batch.
+  async #openEditor(r) {
+    if (this.#busy || !this.#canSend(r)) return;
+    const a = game.actors.get(r.actorId);
+    if (!a) { r.error = BATCH_TEXT.deleted; return this.#drawTile(r); }
+    try {
+      const text = await this.#bg.tool.exportEdit(r.item);
+      const tool = await readyTool(a);
+      if (!tool?.addEdit) return;
+      await tool.addEdit(text);
+      r.state = "editor"; r.keep = false;
+      this.#bg.tool.batchDrop(r.item);
+    } catch (e) { r.error = e?.message ?? String(e); }
+    this.#drawTile(r); this.#sync();
+  }
+}
+
+let batchApp = null;
+function openBatch({ folder = null } = {}) {
+  if (!game.user.isGM) return;
+  batchApp ??= new BatchApp();
+  // An open window keeps its work; a folder only changes the pick step.
+  const picked = folder ? batchApp.pickFolder(folder) : false;
+  if (batchApp.rendered && !picked) return batchApp.bringToFront();
+  batchApp.render({ force: true });
+}
+
+// Actors sidebar: a folder's right-click menu.
+function folderOf(header) {
+  const li = (header instanceof HTMLElement ? header : header?.[0])?.closest(".directory-item, .folder");
+  if (!li) return null;
+  return (li.dataset.uuid ? fromUuidSync(li.dataset.uuid) : game.folders.get(li.dataset.folderId ?? li.dataset.entryId)) ?? null;
+}
+const folderEntry = {
+  name: BATCH_TEXT.folderMenu, label: BATCH_TEXT.folderMenu,
+  icon: '<i class="fa-solid fa-crow"></i>',
+  visible: () => game.user.isGM,
+  onClick: (event, header) => { const f = folderOf(header); if (f) openBatch({ folder: f }); },
+};
+folderEntry.condition = folderEntry.visible;   // v13 names
+folderEntry.callback = (header) => folderEntry.onClick(null, header);
+Hooks.on("getFolderContextOptions", (dir, options) => {
+  if (dir === ui.actors || dir?.collection === game.actors) options.push(folderEntry);
+});
+
 // Entry points
-// Opens the tool with an image in the token list, for other modules. Resolves true once added.
-async function openWithImage({ actor = null, image, name } = {}) {
+// The tool window's page once it has started, or null.
+async function readyTool(actor) {
   const app = openApp(actor);
-  if (!(app instanceof FeatherFrameApp)) return false;   // openApp already said why
-  try { await app.opening; } catch (e) { return false; }   // a reopened window still reads CLOSED until render gets going
+  if (!(app instanceof FeatherFrameApp)) return null;   // openApp already said why
+  try { await app.opening; } catch (e) { return null; }   // a reopened window still reads CLOSED until render gets going
   const started = Date.now();
   let tool = app.tool;
   while (!tool?.addFromUrl) {
-    if (app.state === ApplicationV2.RENDER_STATES.CLOSED || Date.now() - started > 8000) return false;
-    await new Promise((r) => setTimeout(r, 100));
+    if (app.state === ApplicationV2.RENDER_STATES.CLOSED || Date.now() - started > 8000) return null;
+    await wait(100);
     tool = app.tool;
   }
+  return tool;
+}
+// Opens the tool with an image in the token list, for other modules. Resolves true once added.
+async function openWithImage({ actor = null, image, name } = {}) {
+  const tool = await readyTool(actor);
+  if (!tool) return false;
   try { return await tool.addFromUrl(fullUrl(image), name); }
   catch (e) {
     console.error(`${TITLE} | open image`, e);
@@ -1576,3 +2348,62 @@ const contextEntry = {
 contextEntry.visible = contextEntry.condition;   // v14 name; v13 still reads condition
 contextEntry.onClick = (event, li) => contextEntry.callback(li ?? event?.currentTarget);
 Hooks.on("getActorContextOptions", (app, options) => { options.push(contextEntry); });
+
+// Token HUD: a Forms palette to switch this token or pick the default, and a button that opens the tool.
+// v13 and v14 both open palettes through the HUD's togglePalette action, so the palette needs no code of its own.
+const HUD_TEXT = {
+  forms: "Forms",
+  open: "Open in Feather & Frame",
+  makeDefault: "Make Default",
+  isDefault: "Default Form",
+};
+const FORMS_PALETTE = "ffForms";
+
+function hudButton(icon, label) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "control-icon ff-hud";
+  b.dataset.tooltip = label; b.setAttribute("aria-label", label);
+  b.innerHTML = `<i class="fa-solid ${icon}"></i>`;
+  return b;
+}
+
+function formsPalette(hud, doc, actor, forms) {
+  const button = hudButton("fa-masks-theater", HUD_TEXT.forms);
+  button.dataset.action = "togglePalette"; button.dataset.palette = FORMS_PALETTE;
+  const palette = document.createElement("div");
+  palette.className = "palette ff-forms"; palette.dataset.palette = FORMS_PALETTE;
+  const wearing = doc.getFlag(ID, "form"), def = defaultFormId(actor, forms);
+  const run = (job) => job().then(() => hud.render()).catch((e) => ui.notifications.warn(`${TITLE}: ${e?.message ?? e}`));
+  for (const f of forms) {
+    const row = document.createElement("div");
+    row.className = "ff-form" + (f.id === wearing ? " active" : "");
+    const pick = document.createElement("button");
+    pick.type = "button"; pick.className = "ff-form-pick";
+    const img = document.createElement("img"); img.src = routeOf(formSrc(f)); img.alt = "";
+    const name = document.createElement("span"); name.textContent = f.name;
+    pick.append(img, name);
+    pick.addEventListener("click", () => run(() => switchForm(doc, f.id)));
+    const star = document.createElement("button"), isDef = f.id === def, label = isDef ? HUD_TEXT.isDefault : HUD_TEXT.makeDefault;
+    star.type = "button"; star.className = "ff-form-star" + (isDef ? " on" : "");
+    star.dataset.tooltip = label; star.setAttribute("aria-label", label);
+    star.innerHTML = `<i class="${isDef ? "fa-solid" : "fa-regular"} fa-star"></i>`;
+    star.disabled = !actor.isOwner;
+    star.addEventListener("click", () => run(() => setDefaultForm(actor, f.id)));
+    row.append(pick, star); palette.append(row);
+  }
+  return [button, palette];
+}
+
+Hooks.on("renderTokenHUD", (hud, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  const doc = hud.object?.document, actor = formActor(doc), col = root?.querySelector(".col.left");
+  if (!col || !actor || col.querySelector(".ff-hud")) return;
+  const forms = doc.isOwner ? validForms(actor) : [];
+  // Foundry reopens an open palette after a redraw and expects its button, so it stays while open.
+  if (forms.length || hud.activePalette === FORMS_PALETTE) col.append(...formsPalette(hud, doc, actor, forms));
+  if (canUse(actor)) {
+    const open = hudButton("fa-crow", HUD_TEXT.open);
+    open.addEventListener("click", () => openApp(actor));
+    col.append(open);
+  }
+});

@@ -51,11 +51,18 @@ header p { margin: 0; color: var(--muted); font-size: .9rem; min-width: 0; }
 .side .label { display: block; }
 .items { overflow-y: auto; flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .item { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 8px; align-items: center; padding: 5px 28px 5px 5px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; width: 100%; }
-.item .x { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 5px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; opacity: .55; }
+.item .x { position: absolute; top: 4px; right: 6px; width: 22px; height: 22px; border-radius: 5px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; opacity: .55; }
 .item .x::after { content: ""; position: absolute; inset: -3px; } /* click area 28 px, look unchanged */
 .item:hover .x, .item[aria-current="true"] .x, .item .x:focus-visible { opacity: 1; }
 .item .x:hover { color: var(--fg); border-color: var(--blood); background: color-mix(in srgb, var(--blood) 25%, transparent); }
 .item .x.armed { opacity: 1; color: var(--fg); border-color: var(--blood); background: var(--blood); }
+/* Face button: adds the token to the Faces tab */
+.item .face { position: absolute; bottom: 4px; right: 6px; width: 22px; height: 22px; border-radius: 5px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; padding: 0; display: grid; place-items: center; opacity: .55; }
+.item .face::after { content: ""; position: absolute; inset: -3px; }
+.item .face svg { width: 16px; height: 16px; }
+.item:hover .face, .item[aria-current="true"] .face, .item .face:focus-visible { opacity: 1; }
+.item .face:hover { color: var(--fg); border-color: var(--brass); }
+.item .face[aria-pressed="true"] { opacity: 1; color: var(--brass-ink); background: var(--brass); border-color: var(--brass); }
 .list-opts { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .list-opts select { flex: 1; min-width: 0; padding: 4px 6px; font-size: .85rem; }
 .icon-btn { border: 1px solid var(--line); background: var(--raise); border-radius: 5px; padding: 2px 8px; cursor: pointer; font-size: .8rem; color: var(--muted); }
@@ -168,6 +175,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-tint-color { display: flex; flex-wrap: wrap; gap: 6px; }
 .rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+#flipH[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
 .rb-tint-color input { flex: 1; min-width: 60px; height: auto; }
 .rb-lists { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -227,6 +235,56 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .send-status.err { color: var(--blood); } .send-status.ok { color: var(--ok); }
 .send-foot { display: flex; justify-content: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .send-foot .btn { min-width: 110px; }
+.send-body > .send-mode { margin-left: 0; margin-top: 4px; gap: 8px; font-size: .95rem; flex-wrap: nowrap; }
+.send-mode select { width: auto; max-width: 200px; padding: 3px 6px; text-overflow: ellipsis; }
+.send-body > .send-mode-note { margin-left: 0; }
+/* Tokens, Faces and Layers tabs in the list header */
+.list-tabs { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: 1; min-width: 0; }
+.tab-btn { border: 0; border-bottom: 2px solid transparent; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); white-space: nowrap; letter-spacing: .06em; }
+.tab-btn[aria-selected="true"] { color: var(--brass); border-bottom-color: var(--brass); }
+#tabForms { position: relative; }
+#tabForms.pending::after { content: ""; position: absolute; top: 0; right: -7px; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); }
+.list.show-forms > .list-tok, .list.show-layers > .list-tok { display: none !important; }
+.list.over { outline: 2px solid var(--brass); outline-offset: -2px; }
+/* Hide button on the corner of the actor box */
+.col.left { position: relative; }
+.list-hide { position: absolute; top: -8px; right: -8px; z-index: 5; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--muted); cursor: pointer; display: grid; place-items: center; font-size: .95rem; line-height: 1; }
+.list-hide::after { content: ""; position: absolute; inset: -4px; }
+.list-hide:hover { color: var(--fg); border-color: var(--brass); }
+.work.list-hidden .list-hide { display: none; }
+/* Layers tab */
+.layer-row { cursor: pointer; }
+.layer-row.hidden-layer .form-pic { opacity: .4; }
+.layer-row .eye { display: grid; place-items: center; }
+.layer-row .eye svg { width: 14px; height: 14px; }
+/* Faces tab: the actor's forms with held changes */
+.forms-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.forms-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+#formsList { display: flex; flex-direction: column; gap: 4px; }
+.form-row { display: flex; gap: 6px; align-items: center; padding: 4px; border: 1px solid var(--line); border-radius: 6px; font-size: .85rem; min-width: 0; }
+.form-row.default { border-color: var(--brass); }
+.form-row.removed { opacity: .55; border-style: dashed; }
+.form-row.removed .form-name { text-decoration: line-through; }
+.form-pic { flex: none; width: 38px; height: 38px; padding: 1px; border: 1px solid transparent; border-radius: 5px; background: #0d0b0f; cursor: pointer; }
+.form-pic:hover:not(:disabled) { border-color: var(--brass); }
+.form-pic:disabled { cursor: default; }
+.form-pic img, .form-pic canvas { display: block; width: 34px; height: 34px; object-fit: contain; border-radius: 4px; }
+.form-row .form-name { cursor: pointer; }
+/* The face open on the canvas */
+.form-row.editing { background: var(--raise); box-shadow: inset 0 0 0 1px var(--brass); }
+.form-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.form-top, .form-tools { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.form-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.form-tag { flex: none; font-size: .68rem; color: var(--brass); text-transform: uppercase; letter-spacing: .06em; }
+.form-row input[type=text] { flex: 1; padding: 1px 5px; font-size: .85rem; }
+.form-row select { width: auto; flex: 1; min-width: 0; padding: 1px 3px; font-size: .78rem; }
+.form-row .icon-btn { padding: 1px 0; width: 20px; flex: none; text-align: center; }
+.form-row .icon-btn:disabled { opacity: .35; cursor: default; }
+.form-row .star { border-color: transparent; background: none; font-size: .95rem; }
+.form-row .star.on { color: var(--brass); }
+.form-row .undo { width: auto; padding: 1px 8px; }
+.forms-foot { padding: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.forms-foot .hint { margin: 0; }
 
 /* Section collapse buttons */
 .side > .group[data-sec] { position: relative; }
@@ -254,7 +312,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
   </header>
 
   <div class="work">
-    <div class="col">
+    <div class="col left">
+    <button class="list-hide" id="listHide" title="Hide the token list" aria-label="Hide the token list">‹</button>
     <div class="actor-pick" id="actorPick" hidden title="Drag an actor from the Actors sidebar here, or choose one">
       <img id="actorImg" alt="">
       <div class="actor-fields">
@@ -263,21 +322,50 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         <select id="actorSel" aria-label="Actor"><option value="">Choose an Actor...</option></select>
       </div>
     </div>
+    <button class="btn load-edits" id="batchOpen" hidden title="Make ring tokens for many actors at once, from their portraits or token art">Batch Tokens</button>
     <button class="btn load-edits" id="loadEdits" hidden title="Bring back the edits saved the last time you sent to this actor">Load Edits</button>
     <section class="pane list" aria-label="Tokens">
       <button class="list-tab" id="listShow" title="Show the token list"><b>›</b><span>Tokens</span></button>
-      <div class="list-head"><span class="label">Tokens <span id="count">0</span></span><button class="icon-btn" id="listHide" title="Hide the token list">‹ Hide</button></div>
-      <div class="list-opts">
+      <div class="list-head">
+        <div class="list-tabs" role="tablist" aria-label="Token list">
+          <button class="tab-btn label" id="tabTokens" role="tab" aria-selected="true">Tokens <span id="count">0</span></button>
+          <button class="tab-btn label" id="tabForms" role="tab" aria-selected="false" aria-controls="formsPanel" hidden title="The picked actor's faces">Faces <span id="formsCount"></span></button>
+          <button class="tab-btn label" id="tabLayers" role="tab" aria-selected="false" aria-controls="layersPanel" title="The layers of the token or face you're editing">Layers <span id="layersCount"></span></button>
+        </div>
+      </div>
+      <div class="forms-panel" id="layersPanel" role="tabpanel" aria-labelledby="tabLayers" hidden>
+        <p class="hint list-hint">Drop art on the token or into this list to add a layer. Click a layer to pick it, then drag it with Move and scroll to resize it.</p>
+        <div class="forms-body">
+          <div id="layersList"></div>
+          <p class="hint info" id="layersEmpty" hidden></p>
+        </div>
+        <div class="forms-foot">
+          <label class="btn" for="layerFiles" id="layerAdd">Add Layer</label>
+          <input id="layerFiles" type="file" accept="image/*" multiple hidden>
+        </div>
+      </div>
+      <div class="forms-panel" id="formsPanel" role="tabpanel" aria-labelledby="tabForms" hidden>
+        <p class="hint list-hint">Click the face button on a token in the Tokens tab to add it here. Click a face's picture to move or edit it on the canvas. Nothing changes on the actor until you Send to Actor.</p>
+        <div class="forms-body">
+          <div id="formsList"></div>
+          <p class="hint info" id="formsEmpty" hidden></p>
+        </div>
+        <div class="forms-foot">
+          <p class="hint info" id="formsNote"></p>
+          <button class="btn" id="formsReset" title="Drop the form changes you haven't sent" disabled>Undo Changes</button>
+        </div>
+      </div>
+      <div class="list-opts list-tok">
         <select id="listMode" aria-label="How long to keep this list" title="How long to keep this list">
           <option value="clear">Clear on Close</option>
           <option value="session">Keep This Session</option>
           <option value="keep">Keep Until Removed</option>
         </select>
       </div>
-      <p class="hint list-hint">Clear on Close empties the list. Keep This Session survives closing the window. Keep Until Removed survives restarts.</p>
-      <p class="hint list-hint">Drag a token from this list onto the work area to compare it with the one you're editing.</p>
-      <div class="items" id="items"></div>
-      <div style="padding:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
+      <p class="hint list-hint list-tok">Clear on Close empties the list. Keep This Session survives closing the window. Keep Until Removed survives restarts.</p>
+      <p class="hint list-hint list-tok">Drop art here to add it to the list. Drag a token from this list onto the work area to compare it with the one you're editing.</p>
+      <div class="items list-tok" id="items"></div>
+      <div class="list-tok" style="padding:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
         <div class="nav">
           <button class="btn" id="prev">‹ Previous</button>
           <button class="btn" id="next">Next ›</button>
@@ -391,14 +479,25 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
           <button class="btn" id="autofit">Reset Image</button>
           <button class="btn" id="clearStrokes">Remove Edits</button>
         </div>
-        <p class="hint">Reset Image re-sizes and centers the image. Remove Edits clears all brush and selection edits.</p>
-        <p class="hint"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>[</kbd> <kbd>]</kbd> size the brush.</p>
+        <p class="hint">Reset Image re-sizes, straightens and centers the image. Remove Edits clears all brush and selection edits.</p>
+        <p class="hint"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, <kbd>[</kbd> <kbd>]</kbd> size the brush.</p>
       </div>
 
       <div class="group" data-sec="scale">
         <label class="label" for="zoom">Image Scale</label>
         <input type="range" id="zoom" min="-3" max="3" step="0.005" value="0">
         <p class="hint">Makes the image bigger or smaller inside the ring.</p>
+      </div>
+
+      <div class="group" data-sec="turn">
+        <label class="label" for="rot">Rotation <span id="rotVal">0°</span></label>
+        <input type="range" id="rot" min="-180" max="180" step="0.5" value="0">
+        <div class="row">
+          <button class="btn" id="rotLeft" title="Rotate 90° counterclockwise">Rotate Left</button>
+          <button class="btn" id="rotRight" title="Rotate 90° clockwise">Rotate Right</button>
+          <button class="btn" id="flipH" title="Mirror the image left to right">Flip</button>
+        </div>
+        <p class="hint">Turns or mirrors the picked image. Brush edits and the selection turn with the token's own image.</p>
       </div>
 
       <div class="group" data-sec="background">
@@ -514,15 +613,22 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       </div>
       <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
       <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
+      <div class="row send-mode" id="sendModeRow">
+        <label for="sendMode">Send as</label>
+        <select id="sendMode" title="How this token goes to the actor">
+          <option value="single">Single Token</option>
+          <option value="wild">Wildcard Set</option>
+        </select>
+      </div>
+      <p class="hint info send-mode-note" id="sendModeNote" hidden></p>
       <div class="send-sec" id="sendWildSec" hidden>
-        <label class="check"><input type="checkbox" id="sendWild"> Send as a wildcard set</label>
         <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
-        <div class="wild-list" id="sendWildList" hidden></div>
+        <div class="wild-list" id="sendWildList"></div>
         <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
       </div>
       <div class="send-sec" id="sendPlacedSec">
         <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
-        <p class="hint">Also changes copies of this actor already on scenes.</p>
+        <p class="hint" id="sendPlacedHint">Also changes copies of this actor already on scenes.</p>
       </div>
       <div class="send-sec" id="sendMarkerSec" hidden>
         <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
@@ -1088,6 +1194,7 @@ const innerOverhang = () => prefs.ringCut;
 // With cut set, that shape is cut out of the image instead.
 const overC = document.createElement("canvas"), octx = overC.getContext("2d");
 const prioC = document.createElement("canvas"), pctx = prioC.getContext("2d");
+const artC = document.createElement("canvas"), actx = artC.getContext("2d");
 function drawRingOver(x, it, img, circleOnly, cut = false, rect = ringRect(TPL[it.tpl]), cache = null) {
   const T = TPL[it.tpl], tf = x.getTransform(), W = x.canvas.width, H = x.canvas.height;
   for (const c of [overC, prioC]) if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -1101,7 +1208,13 @@ function drawRingOver(x, it, img, circleOnly, cut = false, rect = ringRect(TPL[i
   pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.globalCompositeOperation = "source-over"; pctx.clearRect(0, 0, W, H);
   pctx.setTransform(tf); drawMaskShapes(pctx, it, true, cache);
   pctx.globalCompositeOperation = "destination-in"; pctx.imageSmoothingQuality = "high";
-  pctx.drawImage(it.img, it.ox, it.oy, it.w * it.s, it.h * it.s);
+  if (shownPieces(it).length === 1) drawPiece(pctx, it);
+  else {
+    // Layers are drawn together first, since destination-in per piece would keep only their overlap.
+    if (artC.width !== W || artC.height !== H) { artC.width = W; artC.height = H; }
+    actx.setTransform(1, 0, 0, 1, 0, 0); actx.clearRect(0, 0, W, H); actx.setTransform(tf); actx.imageSmoothingQuality = "high"; drawArt(actx, it);
+    pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.drawImage(artC, 0, 0);
+  }
   pctx.globalCompositeOperation = "source-over";
   octx.setTransform(1, 0, 0, 1, 0, 0); octx.globalCompositeOperation = "destination-out"; octx.drawImage(prioC, 0, 0);
   octx.globalCompositeOperation = "source-over";
@@ -1147,22 +1260,120 @@ document.addEventListener("keydown", (e) => {
 
 // Loading
 const cleanName = (n) => stem(n).replace(/[\s_-]*(no[\s_-]?blue|no[\s_-]?mist|transparent)$/i, "");
+const imageFiles = (list) => [...list].filter((f) => f.type.startsWith("image/") || /\.(webp|png|jpe?g)$/i.test(f.name));
+// Adds files to the token list and returns the new tokens.
+// A new token from an image file, placed by Auto-fit.
+async function makeItem(f, tpl = "standard") {
+  const url = URL.createObjectURL(f);
+  const img = new Image(); img.src = url;
+  try { await loaded(img); } catch (e) { URL.revokeObjectURL(url); throw e; }
+  const it = { id: Math.random().toString(36).slice(2), name: f.name, file: f, outName: cleanName(f.name), img, w: img.naturalWidth, h: img.naturalHeight,
+    tpl, keep: { tl: true, tr: true, bl: false, br: false }, strokes: [], layers: [], s: 1, ox: 0, oy: 0, saved: false };
+  it.small = alphaSample(img);
+  autofit(it);
+  return it;
+}
 async function addFiles(list) {
-  const files = [...list].filter((f) => f.type.startsWith("image/") || /\.(webp|png|jpe?g)$/i.test(f.name));
-  for (const f of files) {
+  const added = [];
+  for (const f of imageFiles(list)) {
     try {
-      const url = URL.createObjectURL(f);
-      const img = new Image(); img.src = url; await loaded(img);
-      const it = { id: Math.random().toString(36).slice(2), name: f.name, file: f, outName: cleanName(f.name), img, w: img.naturalWidth, h: img.naturalHeight,
-        tpl: "standard", keep: { tl: true, tr: true, bl: false, br: false }, strokes: [], s: 1, ox: 0, oy: 0, saved: false };
-      it.small = alphaSample(img);
-      autofit(it);
+      const it = await makeItem(f);
       items.push(it);
       addRow(it);
+      added.push(it);
       if (!cur) select(it);
     } catch (e) { toast("Couldn't read " + f.name + ". Try PNG or WebP.", true); }
   }
   updateListState(); persistSoon();
+  return added;
+}
+
+// Layers: extra pieces of art on a token, each moved and sized on its own. The token itself is the base.
+const MAX_LAYERS = 12;
+// Bottom to top, base included. Layers marked under sit below the base.
+const layerStack = (it) => { const ls = it.layers ?? []; return [...ls.filter((l) => l.under), it, ...ls.filter((l) => !l.under)]; };
+// Writes a reordered stack back to the token.
+function setStack(it, stack) {
+  const b = stack.indexOf(it);
+  it.layers = stack.filter((p) => p !== it);
+  for (const l of it.layers) l.under = stack.indexOf(l) < b;
+}
+const shownPieces = (it) => layerStack(it).filter((p) => p === it || !p.hidden);
+function drawArt(x, it) { for (const p of shownPieces(it)) drawPiece(x, p); }
+// A piece's rotation (degrees, clockwise) and mirror flag turn it around the middle of its box.
+// Pieces saved before rotate and flip existed have neither.
+const turned = (p) => !!(p.rot || p.flip);
+function turnTo(x, p) {
+  const w = p.w * p.s, h = p.h * p.s;
+  x.translate(p.ox + w / 2, p.oy + h / 2); x.rotate(((p.rot || 0) * Math.PI) / 180); if (p.flip) x.scale(-1, 1);
+  return [w, h];
+}
+// Unturned pieces keep the plain drawImage call, so their output doesn't change.
+function drawPiece(x, p, img = p.img) {
+  if (!turned(p)) return x.drawImage(img, p.ox, p.oy, p.w * p.s, p.h * p.s);
+  x.save(); const [w, h] = turnTo(x, p); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
+}
+// Where a token point falls on the piece's unturned box.
+function unturn(p, pt) {
+  if (!turned(p)) return pt;
+  const cx = p.ox + (p.w * p.s) / 2, cy = p.oy + (p.h * p.s) / 2, a = (-(p.rot || 0) * Math.PI) / 180;
+  const dx = pt.x - cx, dy = pt.y - cy, rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a);
+  return { x: cx + (p.flip ? -rx : rx), y: cy + ry };
+}
+// The piece Move, Image Scale and Remove Background work on.
+const activePiece = (it) => (it ? it.layers?.find((l) => l.id === it.active) ?? it : null);
+// The topmost shown piece with art under a point, or null.
+function pieceAt(it, p) {
+  const st = shownPieces(it);
+  for (let i = st.length - 1; i >= 0; i--) {
+    const q = st[i], S = q.small, u = unturn(q, p);
+    const sx = Math.floor(((u.x - q.ox) / q.s) * S.k), sy = Math.floor(((u.y - q.oy) / q.s) * S.k);
+    if (sx >= 0 && sy >= 0 && sx < S.w && sy < S.h && S.m[sy * S.w + sx]) return q;
+  }
+  return null;
+}
+// Sizes a layer to a bit over the circle and centers it on cx, cy.
+function placeLayer(it, l, cx, cy) {
+  const s = (TPL[it.tpl].r * 1.2) / Math.max(l.w, l.h);
+  l.s = l.base = s; l.ox = cx - (l.w * s) / 2; l.oy = cy - (l.h * s) / 2; l.rot = 0;
+}
+// Layer art is saved inside the edit file, so anything over LAYER_MAX px is shrunk first. Null when it fits.
+const LAYER_MAX = 2048;
+async function shrinkArt(img, f) {
+  const W = img.naturalWidth, H = img.naturalHeight, k = LAYER_MAX / Math.max(W, H);
+  if (k >= 1) return null;
+  const c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
+  // WebP keeps the transparency and stays small; PNG if this browser can't write WebP.
+  let blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.95));
+  if (blob?.type !== "image/webp") blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  const ext = blob.type === "image/webp" ? ".webp" : ".png", out = new Image(); out.src = URL.createObjectURL(blob); await loaded(out);
+  return { img: out, file: new File([blob], stem(f.name) + ext, { type: blob.type }) };
+}
+// One undo step for changes to the layer list.
+const recLayers = (it) => hist(it).push({ t: "layers", list: (it.layers ?? []).map((l) => ({ ...l })) });
+async function addLayers(it, list, at) {
+  const files = imageFiles(list);
+  if (!it || !files.length) return;
+  if ((it.layers?.length ?? 0) + files.length > MAX_LAYERS) return toast(`A token can have ${MAX_LAYERS} layers at most.`, true);
+  const T = TPL[it.tpl], fresh = [];
+  for (const [i, f] of files.entries()) {
+    try {
+      let img = new Image(); img.src = URL.createObjectURL(f); await loaded(img);
+      const small = await shrinkArt(img, f);
+      if (small) img = small.img;
+      const l = { id: Math.random().toString(36).slice(2), name: cleanName(f.name), file: small?.file ?? f, img, w: img.naturalWidth, h: img.naturalHeight, hidden: false, under: false };
+      l.small = alphaSample(img);
+      placeLayer(it, l, (at?.x ?? T.cx) + i * 30, (at?.y ?? T.cy) + i * 30);
+      fresh.push(l);
+    } catch (e) { toast("Couldn't read " + f.name + ". Try PNG or WebP.", true); }
+  }
+  if (!fresh.length) return;
+  recLayers(it);
+  it.layers = [...(it.layers ?? []), ...fresh];
+  it.active = fresh.at(-1).id;
+  markEdited(it); syncControls(); syncBgButtons(); syncLayers(); draw();
+  toast(fresh.length > 1 ? `Added ${fresh.length} layers.` : `Added ${fresh[0].name} as a layer.`);
 }
 
 // Background removal
@@ -1171,19 +1382,21 @@ function sourcePixels(it) {
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(it.img, 0, 0);
   return { c, x, data: x.getImageData(0, 0, it.w, it.h) };
 }
-// Replaces the source image with an edited copy.
-async function applyEditedImage(it, canvas, label) {
-  const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+// Replaces a piece's image (the token's or a layer's) with an edited copy.
+async function applyEditedImage(it, canvas, label, q = it) {
+  let blob = compressOn() ? await new Promise((r) => canvas.toBlob(r, "image/webp", 1)) : null;
+  if (blob?.type !== "image/webp") blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+  const ext = blob.type === "image/webp" ? ".webp" : ".png";
   const img = new Image(); img.src = URL.createObjectURL(blob); await loaded(img);
-  (it.bgUndo ??= []).push({ img: it.img, file: it.file });
-  hist(it).push({ t: "bg" });
-  it.origFile ??= it.file;
-  it.img = img; it.file = new File([blob], stem(it.name) + ".png", { type: "image/png" });
-  it.pix = null; it.small = alphaSample(img);
-  markEdited(it); syncBgButtons(); draw();
+  (q.bgUndo ??= []).push({ img: q.img, file: q.file });
+  hist(it).push({ t: "bg", layer: q === it ? null : q.id });
+  if (q === it) it.origFile ??= it.file;
+  q.img = img; q.file = new File([blob], stem(q.name) + ext, { type: blob.type });
+  q.pix = null; q.small = alphaSample(img);
+  markEdited(it); syncBgButtons(); syncLayers(); draw();
   $("bgStatus").textContent = label;
 }
-function syncBgButtons() { $("bgUndo").disabled = !cur?.bgUndo?.length; $("bgStatus").textContent = ""; }
+function syncBgButtons() { $("bgUndo").disabled = !activePiece(cur)?.bgUndo?.length; $("bgStatus").textContent = ""; }
 // Removes border-connected pixels near the median border color, with a 1 px feather.
 function quickRemoveBackground(it, tol) {
   const { c, x, data } = sourcePixels(it), d = data.data, W = it.w, H = it.h, N = W * H;
@@ -1220,24 +1433,25 @@ $("bgQuick").onclick = async () => {
   $("bgQuick").disabled = true; $("bgStatus").textContent = "Removing background...";
   await new Promise((r) => setTimeout(r, 20));
   try {
-    const r = quickRemoveBackground(cur, +$("bgTol").value);
+    const q = activePiece(cur), r = quickRemoveBackground(q, +$("bgTol").value);
     if (r.already) { $("bgStatus").textContent = "The edges are already transparent."; return; }
     if (!r.removed) { $("bgStatus").textContent = "Nothing matched the background. Try a higher tolerance."; return; }
-    await applyEditedImage(cur, r.canvas, `Removed ${Math.round((r.removed / (cur.w * cur.h)) * 100)}% of the image as background.`);
+    await applyEditedImage(cur, r.canvas, `Removed ${Math.round((r.removed / (q.w * q.h)) * 100)}% of the ${q === cur ? "image" : "layer"} as background.`, q);
   } finally { $("bgQuick").disabled = false; }
 };
-// Restores the image from before the last background change.
-function undoBackground(it) {
-  const prev = it.bgUndo?.pop(); if (!prev) return;
-  it.img = prev.img; it.file = prev.file; it.pix = null; it.small = alphaSample(prev.img);
-  markEdited(it); syncBgButtons(); draw(); $("bgStatus").textContent = "Background change undone.";
+// Restores a piece's image from before its last background change.
+function undoBackground(it, q = it) {
+  const prev = q.bgUndo?.pop(); if (!prev) return;
+  q.img = prev.img; q.file = prev.file; q.pix = null; q.small = alphaSample(prev.img);
+  markEdited(it); syncBgButtons(); syncLayers(); draw(); $("bgStatus").textContent = "Background change undone.";
 }
 // Drops the matching history step so Ctrl+Z doesn't undo it twice.
 $("bgUndo").onclick = () => {
-  if (!cur?.bgUndo?.length) return;
-  const h = hist(cur), i = h.findLastIndex((s) => s.t === "bg");
+  const q = activePiece(cur);
+  if (!q?.bgUndo?.length) return;
+  const h = hist(cur), lid = q === cur ? null : q.id, i = h.findLastIndex((s) => s.t === "bg" && (s.layer ?? null) === lid);
   if (i >= 0) h.splice(i, 1);
-  undoBackground(cur);
+  undoBackground(cur, q);
 };
 // Token list persistence
 // The session list lives on the host page, so it survives closing the window.
@@ -1267,7 +1481,8 @@ const TokenDB = {
 const listMode = () => prefs.listMode || "clear";
 function snapshot(it) {
   return { id: it.id, name: it.name, file: it.file, origFile: it.origFile, outName: it.outName, tpl: it.tpl, keep: { ...it.keep }, s: it.s, ox: it.ox, oy: it.oy, base: it.base,
-    size: it.size, saved: it.saved, strokes: it.strokes };
+    rot: it.rot || 0, flip: !!it.flip, size: it.size, saved: it.saved, strokes: it.strokes,
+    layers: (it.layers ?? []).map((l) => ({ id: l.id, name: l.name, file: l.file, s: l.s, ox: l.ox, oy: l.oy, base: l.base, rot: l.rot || 0, flip: !!l.flip, hidden: !!l.hidden, under: !!l.under })) };
 }
 const clipBlobs = new WeakMap();
 const canvasBlob = (c) => { if (!clipBlobs.has(c)) clipBlobs.set(c, new Promise((r) => c.toBlob(r, "image/png"))); return clipBlobs.get(c); };
@@ -1288,7 +1503,15 @@ async function restore(snap) {
     c.getContext("2d").drawImage(bm, 0, 0, SEL, SEL);
     return { mode: st.mode, size: st.size, pts: st.pts, fill: st.fill, clip: { invert: st.clip.invert, canvas: c } };
   }));
-  const it = { ...snap, keep: { ...snap.keep }, strokes, img, w: img.naturalWidth, h: img.naturalHeight, restored: true };
+  // A layer that won't load is left out rather than losing the token.
+  const layers = [];
+  for (const l of snap.layers ?? []) {
+    try {
+      const li = new Image(); li.src = URL.createObjectURL(l.file); await loaded(li);
+      layers.push({ ...l, img: li, w: li.naturalWidth, h: li.naturalHeight, small: alphaSample(li) });
+    } catch (e) { /* skip */ }
+  }
+  const it = { ...snap, keep: { ...snap.keep }, strokes, layers, img, w: img.naturalWidth, h: img.naturalHeight, restored: true };
   it.small = alphaSample(img);
   return it;
 }
@@ -1296,11 +1519,34 @@ let persistT = 0;
 function persistSoon() {
   if (BACKGROUND) return;
   if (listMode() === "session") SESSION.items = items.map(snapshot); // so closing the window never loses work
+  keepFaces();
   clearTimeout(persistT); persistT = setTimeout(persistNow, 700);
+}
+// Unsent Faces tab work (held changes and open faces) stays on the host page in every list mode, so closing
+// the window keeps it. A reload still clears it. Off until loadKeptList has put the last copy back.
+let facesReady = false;
+function keepFaces() {
+  if (BACKGROUND || !facesReady) return;
+  SESSION.faces = {
+    plans: [...formPlans].map(([id, p]) => [id, { ...p, added: [...p.added], names: { ...p.names }, sizes: { ...p.sizes }, removed: [...p.removed], order: p.order && [...p.order] }]),
+    open: [...faceItems].map(([key, it]) => [key, { ...snapshot(it), formId: it.formId, faceEdited: !!it.faceEdited }]),
+  };
+}
+async function restoreFaces() {
+  const kept = SESSION.faces;
+  if (kept) {
+    for (const [id, p] of kept.plans ?? []) formPlans.set(id, { ...p, removed: new Set(p.removed) });
+    for (const [key, snap] of kept.open ?? []) {
+      try { faceItems.set(key, Object.assign(await restore(snap), { face: true, formId: snap.formId, faceEdited: snap.faceEdited })); } catch (e) { /* skip */ }
+    }
+  }
+  facesReady = true;
+  if (host) syncForms();
 }
 async function persistNow() {
   clearTimeout(persistT);
   if (BACKGROUND) return;
+  keepFaces();
   const m = listMode();
   if (m === "session") { SESSION.items = items.map(snapshot); return; }
   SESSION.items = null;
@@ -1314,12 +1560,14 @@ async function loadKeptList() {
   let snaps = null;
   if (listMode() === "session") snaps = SESSION.items;
   else if (listMode() === "keep") { try { snaps = await TokenDB.all(); } catch (e) { snaps = null; } }
-  if (!snaps?.length) return;
-  for (const snap of snaps) {
+  for (const snap of snaps ?? []) {
     try { const it = await restore(snap); items.push(it); addRow(it); } catch (e) { /* skip */ }
   }
+  // After the list, so held faces still find their tokens.
+  await restoreFaces();
+  if (!items.length) return;
   updateListState();
-  if (items.length && !cur) select(items[0]);
+  if (!cur) select(items[0]);
 }
 function alphaSample(img) {
   const k = 420 / Math.max(img.naturalWidth, img.naturalHeight);
@@ -1347,6 +1595,7 @@ function autofit(it) {
     const s = (1.55 * 2 * T.r) / Math.max(bw, bh);
     it.s = s * S.k; it.base = it.s;
     it.ox = T.cx - ((x0 + x1) / 2) * s; it.oy = T.cy - ((S.top + S.bot) / 2) * s;
+    unturnFit(it);
     return;
   }
   const H = Math.max(1, S.bot - S.top);
@@ -1380,6 +1629,12 @@ function autofit(it) {
   const s = (pick || bestS) * 1.08;
   const p = place(s);
   it.s = s * S.k; it.ox = p.ox; it.oy = p.oy; it.base = it.s;
+  unturnFit(it);
+}
+// Auto-fit measures unturned art, so it clears the rotation and mirrors a flipped fit across the circle.
+function unturnFit(it) {
+  if (it.rot) it.rot = 0;
+  if (it.flip) it.ox = 2 * TPL[it.tpl].cx - it.ox - it.w * it.s;
 }
 
 // Rendering
@@ -1399,7 +1654,7 @@ function drawMaskShapes(x, it, regionsOnly = false, cache = null) {
   if (!cache || n < 2) return paintMask(x, it, regionsOnly, 0, n);
   const tf = x.getTransform(), W = x.canvas.width, H = x.canvas.height, k = it.keep;
   // Strokes only change at the end, so the count and last cached stroke identify them.
-  const key = [W, H, tf.a, tf.b, tf.c, tf.d, tf.e, tf.f, it.tpl, k.tl, k.tr, k.bl, k.br, regionsOnly, n - 1, objId(it.strokes[n - 2])].join("|");
+  const key = [W, H, tf.a, tf.b, tf.c, tf.d, tf.e, tf.f, it.tpl, k.tl, k.tr, k.bl, k.br, regionsOnly, n - 1, objId(it.strokes[n - 2]), it.rot || 0, !!it.flip].join("|");
   if (cache.key !== key) {
     const c = (cache.c ??= document.createElement("canvas")), cx = c.getContext("2d");
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -1451,7 +1706,7 @@ function renderToken(it, size) {
   const c = document.createElement("canvas"); c.width = c.height = size;
   const x = c.getContext("2d");
   x.imageSmoothingQuality = "high";
-  x.drawImage(it.img, it.ox * k, it.oy * k, it.w * it.s * k, it.h * it.s * k);
+  x.setTransform(k, 0, 0, k, 0, 0); drawArt(x, it); x.setTransform(1, 0, 0, 1, 0, 0);
   x.globalCompositeOperation = "destination-in";
   x.drawImage(buildMask(it, size), 0, 0);
   return c;
@@ -1497,7 +1752,7 @@ function drawNow() {
   vctx.imageSmoothingQuality = "high";
   vctx.imageSmoothingEnabled = S * cur.s < 3;
   drawCompare(T);
-  if (prefs.ghost) { vctx.globalAlpha = 0.18; vctx.drawImage(cur.img, cur.ox, cur.oy, cur.w * cur.s, cur.h * cur.s); vctx.globalAlpha = 1; }
+  if (prefs.ghost) { vctx.globalAlpha = 0.18; drawArt(vctx, cur); vctx.globalAlpha = 1; }
   const ringOn = prefs.ring && ring.complete && ring.naturalWidth;
   const shown = ringOn ? shownRing() : null;
   const fx = ringOn && fxShown() ? fxFrame(performance.now()) : null;
@@ -1506,7 +1761,7 @@ function drawNow() {
   // Token layer
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.clearRect(0, 0, comp.width, comp.height);
   toCam(cctx); cctx.imageSmoothingQuality = "high"; cctx.imageSmoothingEnabled = S * cur.s < 3;
-  cctx.drawImage(cur.img, cur.ox, cur.oy, cur.w * cur.s, cur.h * cur.s);
+  drawArt(cctx, cur);
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, maskC.width, maskC.height);
   toCam(mctx); drawMaskShapes(mctx, cur, false, viewMask);
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalCompositeOperation = "destination-in"; cctx.drawImage(maskC, 0, 0); cctx.globalCompositeOperation = "source-over";
@@ -1517,6 +1772,7 @@ function drawNow() {
   if (fx?.over) vctx.drawImage(fx.over, ...ringRect(T));
   if (!prefs.ring) { vctx.strokeStyle = "rgba(201,164,106,.7)"; vctx.lineWidth = 2 / S * DPR(); vctx.beginPath(); vctx.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); vctx.stroke(); }
   if (prefs.box) drawBox(T);
+  drawLayerOutline();
   drawCompareUi(T);
   drawSel();
   if (pointer && (mode === "restore" || mode === "erase") && !spaceDown) {
@@ -1527,6 +1783,15 @@ function drawNow() {
   if (fxTicking) return;
   scheduleSide();
   schedulePreview();
+}
+// Dashed box around the picked layer, so it's clear what Move drags.
+function drawLayerOutline() {
+  const q = activePiece(cur); if (!q || q === cur) return;
+  const u = DPR() / cam.s;
+  vctx.save(); const [w, h] = turnTo(vctx, q), r = [-w / 2, -h / 2, w, h];
+  vctx.lineWidth = 3 * u; vctx.strokeStyle = "rgba(0,0,0,.6)"; vctx.strokeRect(...r);
+  vctx.setLineDash([6 * u, 4 * u]); vctx.lineWidth = 1.5 * u; vctx.strokeStyle = q.hidden ? "rgba(201,164,106,.4)" : "#c9a46a"; vctx.strokeRect(...r);
+  vctx.restore();
 }
 let sideT = 0;
 function scheduleSide() { clearTimeout(sideT); sideT = setTimeout(() => { if (cur) { boxInfo(TPL[cur.tpl]); thumb(cur); } }, 120); }
@@ -1608,10 +1873,10 @@ function closeHoles(o, W, H, r) {
 }
 /* Fuzzy select: flood fill from the clicked pixel. */
 function fuzzySelect(p, op) {
-  const it = cur;
+  const it = activePiece(cur);
   it.pix ??= sourcePixels(it).data.data;
-  const d = it.pix, W = it.w, H = it.h, rect = [it.ox, it.oy, it.w * it.s, it.h * it.s];
-  const sx = Math.floor(((p.x - rect[0]) / rect[2]) * W), sy = Math.floor(((p.y - rect[1]) / rect[3]) * H);
+  const d = it.pix, W = it.w, H = it.h, u = unturn(it, p);
+  const sx = Math.floor(((u.x - it.ox) / (it.w * it.s)) * W), sy = Math.floor(((u.y - it.oy) / (it.h * it.s)) * H);
   if (sx < 0 || sy < 0 || sx >= W || sy >= H) { toast("Click on the image to fuzzy select.", true); return; }
   const N = W * H, s0 = (sy * W + sx) * 4, tol = wandTol;
   const r0 = d[s0], g0 = d[s0 + 1], b0 = d[s0 + 2], a0 = d[s0 + 3];
@@ -1629,7 +1894,7 @@ function fuzzySelect(p, op) {
   }
   closeHoles(o, W, H, Math.max(1, Math.round(Math.max(W, H) / 600)));
   const mc = document.createElement("canvas"); mc.width = W; mc.height = H; mc.getContext("2d").putImageData(out, 0, 0);
-  newSelection(op, (x) => { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(mc, ...rect); });
+  newSelection(op, (x) => { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; drawPiece(x, it, mc); });
 }
 // How much of a grid square the actor's token fills (see tokenScale in main.js).
 let boxK = 1;
@@ -1679,7 +1944,10 @@ function thumb(it) {
 function addRow(it) {
   const b = document.createElement("div");
   b.className = "item"; b.dataset.id = it.id; b.tabIndex = 0; b.setAttribute("role", "button");
-  b.innerHTML = `<canvas width="96" height="96"></canvas><span style="min-width:0"><div class="nm"></div><div class="st"></div></span><button class="x" title="Remove from list" aria-label="Remove">×</button>`;
+  b.innerHTML = `<canvas width="96" height="96"></canvas><span style="min-width:0"><div class="nm"></div><div class="st"></div></span><button class="x" title="Remove from list" aria-label="Remove">×</button>`
+    + `<button class="face" type="button" hidden aria-pressed="false" title="Add to Faces"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">`
+    + `<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14.5c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8"/></svg></button>`;
+  b.querySelector(".face").onclick = (e) => { e.stopPropagation(); toggleFace(it); };
   b.querySelector(".nm").textContent = it.outName;
   const st = b.querySelector(".st");
   st.textContent = it.saved ? "Saved" : it.restored ? "Restored" : "Auto-fit"; if (it.saved) st.classList.add("saved");
@@ -1705,6 +1973,7 @@ function updateListState() {
   $("count").textContent = items.length;
   $("saveAll").disabled = !items.length;
   if (window.showDirectoryPicker && window.self === window.top) $("pickDir").hidden = !items.length;
+  if (host) syncForms();
 }
 function removeItem(it) {
   const i = items.indexOf(it); if (i < 0) return;
@@ -1717,12 +1986,14 @@ function removeItem(it) {
     else {
       cur = null; lasso = null;
       view.hidden = true; $("drop").hidden = false; $("zoombar").hidden = true; $("selbar").hidden = true; $("saveOne").disabled = true;
+      syncLayers();
     }
   }
   updateListState(); persistSoon();
 }
 function markEdited(it) {
   it.saved = false; persistSoon();
+  if (it.face) faceChanged(it);
   const st = document.querySelector(`[data-id="${it.id}"] .st`);
   if (st) { st.textContent = "Adjusted"; st.className = "st"; }
 }
@@ -1732,7 +2003,9 @@ function select(it) {
   document.querySelector(`[data-id="${it.id}"]`)?.scrollIntoView({ block: "nearest" });
   view.hidden = false; $("drop").hidden = true; $("zoombar").hidden = false; $("saveOne").disabled = false;
   lasso = null; $("selbar").hidden = !it.sel; syncBgButtons();
-  syncControls(); sizeView(); fitView();
+  syncControls(); syncLayers(); sizeView(); fitView();
+  // The Faces tab marks the face that's open.
+  if (host && !$("formsPanel").hidden) syncForms();
 }
 function syncControls() {
   if (!cur) return;
@@ -1741,7 +2014,10 @@ function syncControls() {
   $("outName").value = cur.outName;
   $("size").value = cur.size || "auto";
   $("size").options[0].textContent = "Size: " + (cur.tpl === "big" ? 2048 : 1024) + " px (Template)";
-  $("zoom").value = Math.log2(cur.s / cur.base);
+  const q = activePiece(cur);
+  $("zoom").value = Math.log2(q.s / q.base);
+  $("rot").value = q.rot || 0; $("rotVal").textContent = `${+(q.rot || 0).toFixed(1)}°`;
+  $("flipH").setAttribute("aria-pressed", !!q.flip);
 }
 function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); }
 
@@ -1771,12 +2047,45 @@ for (const g of sections) {
 const setListHidden = (h) => { document.querySelector(".work").classList.toggle("list-hidden", h); prefs.listHidden = h; savePrefs(); if (!view.hidden) requestAnimationFrame(() => { sizeView(); draw(); }); };
 $("listHide").onclick = () => setListHidden(true);
 $("listShow").onclick = () => setListHidden(false);
+// Tokens, Faces or Layers in the list pane. Faces is only offered inside Foundry.
+const listTab = () => (!$("formsPanel").hidden ? "forms" : !$("layersPanel").hidden ? "layers" : "tokens");
+function showListTab(tab) {
+  if (tab === "forms" && $("tabForms").hidden) tab = "tokens";
+  const list = document.querySelector(".list");
+  $("tabTokens").setAttribute("aria-selected", tab === "tokens");
+  $("tabForms").setAttribute("aria-selected", tab === "forms");
+  $("tabLayers").setAttribute("aria-selected", tab === "layers");
+  list.classList.toggle("show-forms", tab === "forms"); $("formsPanel").hidden = tab !== "forms";
+  list.classList.toggle("show-layers", tab === "layers"); $("layersPanel").hidden = tab !== "layers";
+  if (tab === "forms") syncForms();
+  if (tab === "layers") syncLayers();
+}
+$("tabTokens").onclick = () => showListTab("tokens");
+$("tabForms").onclick = () => showListTab("forms");
+$("tabLayers").onclick = () => showListTab("layers");
+// Art dropped on the list joins the open tab: the token list, the actor's faces, or the open token's layers.
+const listPane = document.querySelector(".list");
+const fileDrag = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+listPane.addEventListener("dragover", (e) => { if (!fileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; listPane.classList.add("over"); });
+listPane.addEventListener("dragleave", (e) => { if (!listPane.contains(e.relatedTarget)) listPane.classList.remove("over"); });
+listPane.addEventListener("drop", async (e) => {
+  listPane.classList.remove("over");
+  if (!fileDrag(e)) return;
+  e.preventDefault();
+  const tab = listTab(), files = [...e.dataTransfer.files];
+  if (tab === "layers") return cur ? addLayers(cur, files) : toast("Open a token first, then drop art here to add it as a layer.", true);
+  const added = await addFiles(files);
+  if (tab !== "forms" || !added.length) return;
+  if (!formsNow?.canEdit) return toast("Added to the token list. Only the actor's owner can add faces.", true);
+  for (const it of added) toggleFace(it);
+  toast(added.length > 1 ? `Added ${added.length} faces.` : `Added ${added[0].outName} as a face.`);
+});
 if (prefs.listHidden) document.querySelector(".work").classList.add("list-hidden");
 $("listMode").onchange = (e) => {
   prefs.listMode = e.target.value; savePrefs(); persistNow();
   toast({ clear: "The list will clear when the tool closes.", session: "The list is kept until Foundry or the app is reloaded.", keep: "The list is kept until you remove tokens." }[prefs.listMode]);
 };
-window.addEventListener("pagehide", () => { if (listMode() === "session") SESSION.items = items.map(snapshot); });
+window.addEventListener("pagehide", () => { if (listMode() === "session") SESSION.items = items.map(snapshot); keepFaces(); });
 const isCmpDrag = (e) => [...(e.dataTransfer?.types || [])].includes(CMP_TYPE);
 ["dragenter", "dragover"].forEach((ev) => stage.addEventListener(ev, (e) => {
   e.preventDefault();
@@ -1787,17 +2096,19 @@ const isCmpDrag = (e) => [...(e.dataTransfer?.types || [])].includes(CMP_TYPE);
   e.preventDefault(); stage.classList.remove("over");
   if (cmpHover && (ev === "drop" || !stage.contains(e.relatedTarget))) { cmpHover = null; draw(); }
 }));
+// Art dropped on an open token becomes a layer where it lands. With nothing open it joins the list.
 stage.addEventListener("drop", (e) => {
   const id = e.dataTransfer.getData(CMP_TYPE);
   if (id) return dropCompare(id, toTok(e));
-  addFiles(e.dataTransfer.files);
+  if (cur) addLayers(cur, e.dataTransfer.files, toTok(e));
+  else addFiles(e.dataTransfer.files);
 });
 document.addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) addFiles(f); });
 
 $("tpl").onclick = (e) => {
   const v = e.target.dataset?.v; if (!v || !cur || v === cur.tpl) return;
   // One undo step keeps what the switch replaces.
-  hist(cur).push({ t: "tpl", tpl: cur.tpl, strokes: cur.strokes, s: cur.s, ox: cur.ox, oy: cur.oy, base: cur.base });
+  hist(cur).push(tplStep(cur));
   cur.tpl = v; cur.strokes = []; cur.sel = null; $("selbar").hidden = true; autofit(cur); markEdited(cur); syncControls(); draw();
 };
 $("quad").onclick = (e) => {
@@ -1814,15 +2125,31 @@ $("mode").onclick = (e) => {
   draw();
 };
 $("brush").oninput = (e) => { brush = +e.target.value; $("brushVal").textContent = brush; draw(); };
-$("autofit").onclick = () => { if (!cur) return; recXform(cur); autofit(cur); markEdited(cur); syncControls(); draw(); };
+// Resets the picked piece. A layer goes back to its first size, centered in the circle.
+$("autofit").onclick = () => {
+  if (!cur) return;
+  const q = activePiece(cur), T = TPL[cur.tpl];
+  recXform(cur, q);
+  if (q === cur) autofit(cur); else placeLayer(cur, q, T.cx, T.cy);
+  markEdited(cur); syncControls(); draw();
+};
 $("clearStrokes").onclick = () => { if (!cur) return; if (cur.strokes.length) hist(cur).push({ t: "clear", strokes: cur.strokes }); cur.strokes = []; markEdited(cur); draw(); };
 $("zoomIn").onclick = () => zoomAt(1.4, view.width / 2, view.height / 2);
 $("zoomOut").onclick = () => zoomAt(1 / 1.4, view.width / 2, view.height / 2);
 $("zoomFit").onclick = fitView;
 new ResizeObserver(() => { if (!view.hidden) sizeView(); }).observe(stage);
 // Undo history, newest last.
-const hist = (it) => (it.hist ??= []);
-function recXform(it) { hist(it).push({ t: "x", s: it.s, ox: it.ox, oy: it.oy }); }
+// Redo steps are kept in it.redo until a new step is recorded.
+const hist = (it) => { it.redo = null; rotDrag = null; return (it.hist ??= []); };
+// A piece's place. withMask also keeps the brush edits and selection, which turn with the token's own image.
+function xStep(it, q, withMask) {
+  const h = { t: "x", layer: q === it ? null : q.id, s: q.s, ox: q.ox, oy: q.oy, rot: q.rot, flip: q.flip };
+  if (withMask) { h.strokes = it.strokes; h.sel = it.sel?.canvas || null; }
+  return h;
+}
+function recXform(it, q = it, withMask = false) { hist(it).push(xStep(it, q, withMask)); }
+const tplStep = (it) => ({ t: "tpl", tpl: it.tpl, strokes: it.strokes, sel: it.sel?.canvas || null, s: it.s, ox: it.ox, oy: it.oy, base: it.base, rot: it.rot });
+const setSel = (c) => { if (c) setSelection(c); else { cur.sel = null; $("selbar").hidden = true; } };
 // Each selection step keeps a 2048 px canvas, so only the newest SEL_UNDO stay.
 const SEL_UNDO = 10;
 function recSel(it) {
@@ -1835,16 +2162,57 @@ let wheelRecAt = 0, zoomRec = false;
 function undo() {
   if (lasso) { lasso = null; draw(); return; }
   if (!cur) return;
-  const h = cur.hist?.pop();
-  if (!h) { if (cur.strokes.length) { cur.strokes.pop(); markEdited(cur); draw(); } return; }
-  // Undoing a selection doesn't mark the token edited.
-  if (h.t === "sel") { if (h.c) setSelection(h.c); else { cur.sel = null; $("selbar").hidden = true; draw(); } return; }
-  if (h.t === "bg") { undoBackground(cur); return; }
-  if (h.t === "x") { cur.s = h.s; cur.ox = h.ox; cur.oy = h.oy; syncControls(); }
-  else if (h.t === "s") cur.strokes.pop();
-  else if (h.t === "clear") cur.strokes = h.strokes;
-  else if (h.t === "tpl") { cur.tpl = h.tpl; cur.strokes = h.strokes; cur.s = h.s; cur.ox = h.ox; cur.oy = h.oy; cur.base = h.base; syncControls(); }
+  // Strokes loaded from a saved edit have no history steps.
+  const h = cur.hist?.pop() ?? (cur.strokes.length ? { t: "s" } : null);
+  const back = h && applyStep(h);
+  if (back) (cur.redo ??= []).push(back);
+}
+function redo() {
+  if (lasso || !cur?.redo?.length) return;
+  const back = applyStep(cur.redo.pop());
+  if (back) (cur.hist ??= []).push(back);
+}
+// Puts back what a step holds and returns the step that reverses it.
+function applyStep(h) {
+  const q = h.layer ? cur.layers?.find((l) => l.id === h.layer) : cur;
+  let back = null; rotDrag = null;
+  // Selection steps don't mark the token edited.
+  if (h.t === "sel") { back = { t: "sel", c: cur.sel?.canvas || null }; setSel(h.c); draw(); return back; }
+  if (h.t === "bg") {
+    if (!q?.bgUndo?.length) return null;
+    back = { t: "bgRedo", layer: h.layer, img: q.img, file: q.file };
+    undoBackground(cur, q); return back;
+  }
+  if (h.t === "bgRedo") {
+    if (!q) return null;
+    (q.bgUndo ??= []).push({ img: q.img, file: q.file });
+    q.img = h.img; q.file = h.file; q.pix = null; q.small = alphaSample(h.img);
+    syncBgButtons(); syncLayers(); $("bgStatus").textContent = "Background change redone.";
+    back = { t: "bg", layer: h.layer };
+  }
+  else if (h.t === "x") {
+    if (!q) return null;
+    back = xStep(cur, q, "strokes" in h);
+    q.s = h.s; q.ox = h.ox; q.oy = h.oy; q.rot = h.rot; q.flip = h.flip;
+    if ("strokes" in h) { cur.strokes = h.strokes; setSel(h.sel); }
+    syncControls(); syncLayers();
+  }
+  else if (h.t === "layers") {
+    back = { t: "layers", list: (cur.layers ?? []).map((l) => ({ ...l })) };
+    cur.layers = h.list;
+    if (!cur.layers.some((l) => l.id === cur.active)) cur.active = null;
+    syncControls(); syncBgButtons(); syncLayers();
+  }
+  else if (h.t === "s") { const st = cur.strokes.pop(); if (st) back = { t: "stroke", st }; }
+  else if (h.t === "stroke") { cur.strokes.push(h.st); back = { t: "s" }; }
+  else if (h.t === "clear") { back = { t: "clear", strokes: cur.strokes }; cur.strokes = h.strokes; }
+  else if (h.t === "tpl") {
+    back = tplStep(cur);
+    cur.tpl = h.tpl; cur.strokes = h.strokes; cur.s = h.s; cur.ox = h.ox; cur.oy = h.oy; cur.base = h.base; cur.rot = h.rot;
+    setSel(h.sel); syncControls();
+  }
   markEdited(cur); draw();
+  return back;
 }
 function applySel(kind) {
   if (!cur?.sel) return;
@@ -1862,11 +2230,80 @@ $("wandTol").oninput = (e) => { wandTol = +e.target.value; $("wandTolVal").textC
 $("selCancel").onclick = clearSelection;
 $("zoom").oninput = (e) => {
   if (!cur) return;
-  if (!zoomRec) { recXform(cur); zoomRec = true; }
-  const T = TPL[cur.tpl], ns = cur.base * Math.pow(2, +e.target.value), f = ns / cur.s;
-  cur.ox = T.cx - (T.cx - cur.ox) * f; cur.oy = T.cy - (T.cy - cur.oy) * f; cur.s = ns; markEdited(cur); draw();
+  const q = activePiece(cur);
+  if (!zoomRec) { recXform(cur, q); zoomRec = true; }
+  // The token scales around the circle's center, a layer around its own.
+  const T = TPL[cur.tpl], ns = q.base * Math.pow(2, +e.target.value), f = ns / q.s;
+  const cx = q === cur ? T.cx : q.ox + (q.w * q.s) / 2, cy = q === cur ? T.cy : q.oy + (q.h * q.s) / 2;
+  q.ox = cx - (cx - q.ox) * f; q.oy = cy - (cy - q.oy) * f; q.s = ns; markEdited(cur); draw();
 };
 $("zoom").onchange = () => { zoomRec = false; persistSoon(); };
+// Rotate and Flip work on the picked piece. The token's own image turns around the circle's center and its
+// brush edits and selection (which live in token space) turn with it. A layer turns around its own center.
+function turnMatrix(px, py, deg, flip) {
+  let m = new DOMMatrix().translate(px, py).rotate(deg);
+  if (flip) m = m.scale(-1, 1);
+  return m.translate(-px, -py);
+}
+// A token-space canvas (selection or stroke clip) moved by m.
+function turnCanvas(src, m) {
+  const c = document.createElement("canvas"); c.width = c.height = SEL;
+  const x = c.getContext("2d"); x.setTransform(SEL / 1024, 0, 0, SEL / 1024, 0, 0); x.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+  x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, 1024, 1024);
+  return c;
+}
+function turnStrokes(list, m) {
+  const clips = new Map(); // strokes from one selection share its canvas
+  return list.map((st) => {
+    const o = { ...st };
+    if (st.pts) o.pts = st.pts.map(([x, y]) => { const p = m.transformPoint({ x, y }); return [p.x, p.y]; });
+    if (st.clip) {
+      if (!clips.has(st.clip.canvas)) clips.set(st.clip.canvas, turnCanvas(st.clip.canvas, m));
+      o.clip = { ...st.clip, canvas: clips.get(st.clip.canvas) };
+    }
+    return o;
+  });
+}
+const turnFrom = (it, q) => ({ q, ox: q.ox, oy: q.oy, rot: q.rot || 0, flip: !!q.flip, strokes: it.strokes, sel: it.sel?.canvas || null });
+// Turns q by deg and mirrors it if flip is set, starting from state f. Returns the turned selection when withSel is set.
+function turnPiece(it, q, deg, flip, f = turnFrom(it, q), withSel = false) {
+  const w = q.w * q.s, h = q.h * q.s, base = q === it, T = TPL[it.tpl];
+  const c0 = { x: f.ox + w / 2, y: f.oy + h / 2 };
+  const m = turnMatrix(base ? T.cx : c0.x, base ? T.cy : c0.y, deg, flip), c = m.transformPoint(c0);
+  q.ox = c.x - w / 2; q.oy = c.y - h / 2;
+  const r = deg + (flip ? -f.rot : f.rot);
+  q.rot = Math.round((r - 360 * Math.ceil((r - 180) / 360)) * 1e6) / 1e6; // kept in -180..180
+  q.flip = flip !== f.flip;
+  if (!base) return null;
+  it.strokes = turnStrokes(f.strokes, m);
+  return withSel && f.sel ? turnCanvas(f.sel, m) : null;
+}
+function turnPicked(deg, flip) {
+  if (!cur) return;
+  const q = activePiece(cur), base = q === cur;
+  recXform(cur, q, base);
+  const sel = turnPiece(cur, q, deg, flip, undefined, true);
+  if (sel) setSelection(sel);
+  markEdited(cur); syncControls(); syncLayers(); draw();
+}
+$("rotLeft").onclick = () => turnPicked(-90, false);
+$("rotRight").onclick = () => turnPicked(90, false);
+$("flipH").onclick = () => turnPicked(0, true);
+// The slider turns from where its drag began. The selection catches up when the drag ends.
+let rotDrag = null;
+$("rot").oninput = (e) => {
+  if (!cur) return;
+  const q = activePiece(cur);
+  if (rotDrag?.q !== q) { recXform(cur, q, q === cur); rotDrag = turnFrom(cur, q); }
+  turnPiece(cur, q, +e.target.value - rotDrag.rot, false, rotDrag);
+  $("rotVal").textContent = `${+(q.rot || 0).toFixed(1)}°`; markEdited(cur); draw();
+};
+$("rot").onchange = () => {
+  const f = rotDrag; rotDrag = null;
+  if (!f || !cur || f.q !== activePiece(cur)) return;
+  if (f.q === cur && f.sel) { const sel = turnPiece(cur, cur, +$("rot").value - f.rot, false, f, true); if (sel) setSelection(sel); }
+  syncLayers(); persistSoon();
+};
 $("showRing").onchange = (e) => { prefs.ring = e.target.checked; savePrefs(); draw(); };
 // Ring and background size each have two sliders.
 function showSize(key, ids) { for (const id of ids) { $(id).value = prefs[key]; $(id + "Val").textContent = prefs[key] + "%"; } }
@@ -2523,7 +2960,14 @@ view.addEventListener("pointerdown", (e) => {
   if (hit && e.button === 0) { setCompare(compare.filter((c) => c !== hit.slot)); return; }
   view.setPointerCapture(e.pointerId);
   if (spaceDown || e.button === 1) { drag = { kind: "pan", sx: p.sx, sy: p.sy }; view.classList.add("panning"); return; }
-  if (mode === "move" || e.button === 2) { recXform(cur); drag = { kind: "move", x: p.x, y: p.y, ox: cur.ox, oy: cur.oy }; view.classList.add("dragging"); }
+  if (mode === "move" || e.button === 2) {
+    // With layers, clicking a piece's art picks it. Clicking empty space drags the picked one.
+    const hitP = cur.layers?.length ? pieceAt(cur, p) : null;
+    if (hitP && hitP !== activePiece(cur)) pickLayer(cur, hitP === cur ? null : hitP.id);
+    const q = activePiece(cur);
+    const redoList = cur.redo;
+    recXform(cur, q); drag = { kind: "move", q, x: p.x, y: p.y, ox: q.ox, oy: q.oy, redoList }; view.classList.add("dragging");
+  }
   else if (mode === "lasso") {
     if (lasso) {
       const [x0, y0] = lasso.pts[0];
@@ -2542,7 +2986,7 @@ view.addEventListener("pointerdown", (e) => {
 view.addEventListener("pointermove", (e) => {
   const p = toTok(e); pointer = p;
   if (drag?.kind === "pan") { cam.x += p.sx - drag.sx; cam.y += p.sy - drag.sy; drag.sx = p.sx; drag.sy = p.sy; }
-  else if (drag?.kind === "move") { cur.ox += p.x - drag.x; cur.oy += p.y - drag.y; drag.x = p.x; drag.y = p.y; markEdited(cur); }
+  else if (drag?.kind === "move") { drag.q.ox += p.x - drag.x; drag.q.oy += p.y - drag.y; drag.x = p.x; drag.y = p.y; markEdited(cur); }
   else if (drag?.kind === "paint") drag.st.pts.push([p.x, p.y]);
   else if (drag?.kind === "lasso") {
     const [lx, ly] = lasso.pts[lasso.pts.length - 1];
@@ -2554,7 +2998,7 @@ view.addEventListener("pointermove", (e) => {
 const endDrag = () => {
   if (drag && cur) persistSoon();
   // A click without movement isn't worth an undo step.
-  if (drag?.kind === "move" && cur && cur.ox === drag.ox && cur.oy === drag.oy) cur.hist?.pop();
+  if (drag?.kind === "move" && cur && drag.q.ox === drag.ox && drag.q.oy === drag.oy) { cur.hist?.pop(); cur.redo = drag.redoList; }
   if (drag?.kind === "lasso" && drag.moved && lasso && lasso.pts.length > 8) finishLasso();
   drag = null; view.classList.remove("dragging", "panning"); draw();
 };
@@ -2567,9 +3011,10 @@ view.addEventListener("wheel", (e) => {
   const p = toTok(e), f = Math.exp(-e.deltaY * 0.0015);
   if (mode === "move" && !e.ctrlKey && !e.metaKey) {
     // One undo step per burst of scrolling.
-    if (performance.now() - wheelRecAt > 500) recXform(cur);
+    const q = activePiece(cur);
+    if (performance.now() - wheelRecAt > 500) recXform(cur, q);
     wheelRecAt = performance.now();
-    cur.ox = p.x - (p.x - cur.ox) * f; cur.oy = p.y - (p.y - cur.oy) * f; cur.s *= f;
+    q.ox = p.x - (p.x - q.ox) * f; q.oy = p.y - (p.y - q.oy) * f; q.s *= f;
     markEdited(cur); syncControls(); draw();
   } else zoomAt(f, p.sx, p.sy);
 }, { passive: false });
@@ -2577,7 +3022,8 @@ function setBrush(v) { brush = Math.round(Math.min(300, Math.max(1, v))); $("bru
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input[type=text], select")) return;
   if (e.code === "Space") { if (!spaceDown) { spaceDown = true; view.classList.add("panning"); draw(); } e.preventDefault(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { undo(); e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { if (e.shiftKey) redo(); else undo(); e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { redo(); e.preventDefault(); return; }
   if (e.key === "Escape") { if (lasso) { lasso = null; draw(); } else clearSelection(); }
   if (e.key === "Enter" && lasso) finishLasso();
   if ((e.key === "Delete" || e.key === "Backspace") && cur?.sel) { applySel("in"); e.preventDefault(); }
@@ -2760,7 +3206,8 @@ const objIds = new WeakMap(); let objN = 0;
 const objId = (o) => (o ? objIds.get(o) ?? (objIds.set(o, ++objN), objN) : 0);
 function sigOf(it) {
   const last = it.strokes[it.strokes.length - 1];
-  return [it.id, it.s, it.ox, it.oy, it.tpl, JSON.stringify(it.keep), it.strokes.length, last?.pts?.length ?? 0, objId(it.img),
+  const layers = (it.layers ?? []).map((l) => [l.id, l.s, l.ox, l.oy, l.rot || 0, !!l.flip, l.hidden, l.under, objId(l.img)].join(",")).join(";");
+  return [it.id, it.s, it.ox, it.oy, it.rot || 0, !!it.flip, objId(it.strokes[0]), it.tpl, JSON.stringify(it.keep), it.strokes.length, last?.pts?.length ?? 0, objId(it.img), layers,
     prefs.ringScale, prefs.ringCut, objId(ring), objId(ringFrame), objId(back), prefs.backScale].join("|");
 }
 function cmpCanvas(it) {
@@ -2855,7 +3302,7 @@ function setActor(id) {
   loadRingFx(a?.id ?? "");
   foundryRing(a?.id ?? "");
   if (cur) fitView();
-  syncLoadEdits();
+  syncLoadEdits(); syncForms();
   if (mapPrev) setMapPrev(!!a, true);
 }
 // Hides actors that don't match the search. The first option and the picked actor stay.
@@ -2947,7 +3394,7 @@ async function foundryRing(id) {
 }
 function attachHost(h, actorId) {
   host = h;
-  $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
+  $("actorPick").hidden = false; $("sendActor").hidden = false; $("batchOpen").hidden = !host.openBatch; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
   $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
   const sel = $("actorSel");
@@ -2968,7 +3415,9 @@ $("sendActor").onclick = () => {
   if (!host) return;
   const id = $("actorSel").value;
   if (!id) return toast("Choose an actor first, or drag one onto the actor box.", true);
-  if (!cur) return toast("Upload an image first.", true);
+  // Held Faces tab changes make this a forms send, which can go without an image.
+  syncForms(); sendForms = formsPayload();
+  if (!cur && !sendForms) return toast("Upload an image first.", true);
   const hostPrefs = host.prefs();
   $("sendTitle").textContent = "Send to " + (host.actor(id)?.name ?? "Actor");
   $("sendTitle").title = $("sendTitle").textContent;   // full name on hover when it's cut off
@@ -2985,10 +3434,11 @@ $("sendActor").onclick = () => {
 let wildInfo = null;
 function fillWild(id) {
   wildInfo = host.wildcard?.(id) ?? null;
-  $("sendWildSec").hidden = !(items.length > 1 || wildInfo);
+  // Send as only offers a choice when a set is possible, and not in a forms send.
+  $("sendModeRow").hidden = !!sendForms || !(items.length > 1 || wildInfo);
   const list = $("sendWildList"); list.replaceChildren();
   for (const it of items) {
-    const ok = it.tpl === cur.tpl;
+    const ok = it.tpl === cur?.tpl;
     const row = document.createElement("label"); row.className = "wild-row" + (ok ? "" : " off");
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = it.id; cb.checked = ok; cb.disabled = !ok;
     const c = document.createElement("canvas"); c.width = c.height = 72;
@@ -3000,34 +3450,50 @@ function fillWild(id) {
   }
   $("sendWildAddLabel").textContent = wildInfo ? `Add to the existing set (${wildInfo.count} token${wildInfo.count === 1 ? "" : "s"})` : "";
   $("sendWildAdd").checked = !!wildInfo;
-  $("sendWild").checked = false; syncWild();
+  $("sendMode").value = "single"; syncMode();
 }
-function syncWild() {
-  const on = $("sendWild").checked;
-  $("sendWildList").hidden = !on; $("sendWildAddRow").hidden = !on || !wildInfo;
-  $("sendGo").textContent = on ? "Send Wildcard Set" : "Send to Actor";
+const sendMode = () => (sendForms ? "forms" : $("sendMode").value);
+function syncMode() {
+  const mode = sendMode(), wild = mode === "wild", forms = mode === "forms";
+  $("sendWildSec").hidden = !wild; $("sendWildAddRow").hidden = !wild || !wildInfo;
+  $("sendGo").textContent = wild ? "Send Wildcard Set" : forms ? "Send Forms" : "Send to Actor";
+  $("sendPlacedHint").textContent = forms ? "Also changes tokens on scenes that wear a form you changed." : "Also changes copies of this actor already on scenes.";
+  // What this send changes or replaces on the actor.
+  const n = formsNow?.list.filter((f) => !f.original).length ?? 0, note = $("sendModeNote");
+  note.textContent = forms ? formsSummary() + (formsNow?.wildcard ? " This turns off the actor's wildcard set. Its files stay in the token folder." : "")
+    : n ? `This actor has ${n} form${n > 1 ? "s" : ""}. Sending a ${wild ? "wildcard set" : "single token"} clears the forms list. Their files stay in the token folder. To keep them, click this token's face button instead.` : "";
+  note.hidden = !note.textContent;
   syncPortraitFrom(); syncApprovalNote();
 }
-// Tell players when their send needs GM approval.
+$("sendMode").onchange = syncMode;
+// The tokens a send renders: the ticked set, the active forms, or the current token.
+function sendTokenIds() {
+  if (sendMode() === "wild") return [...$("sendWildList").querySelectorAll("input:checked")].map((cb) => cb.value);
+  if (sendForms) return sendForms.list.filter((e) => e.item).map((e) => e.item);
+  return cur ? [cur.id] : [];
+}
+// Tell players when their send needs GM approval. Form changes with nothing to upload don't.
 function syncApprovalNote() {
   // Only for users who upload directly.
-  $("sendMarkerSec").hidden = !(inFoundry && host?.turnMarkers) || !!host?.needsGM?.($("sendWild").checked);
+  const needsGM = !!host?.needsGM?.(sendMode() === "wild");
+  $("sendMarkerSec").hidden = !(inFoundry && host?.turnMarkers) || needsGM;
   const st = $("sendStatus");
   if (st.classList.contains("err") || $("sendGo").disabled) return;
-  st.textContent = host?.needsGM?.($("sendWild").checked) ? "Your GM will be asked to approve this before it's uploaded." : "";
+  const uploads = sendTokenIds().length || sendPortraitFile || ($("sendPortrait").checked && (cur || sendTokenIds().length));
+  st.textContent = needsGM && uploads ? "Your GM will be asked to approve this before it's uploaded." : "";
 }
-// Which ticked token gives the portrait.
+// Which ticked token or active form gives the portrait.
 function syncPortraitFrom() {
-  const show = $("sendWild").checked && $("sendPortrait").checked && !sendPortraitFile;
+  const ids = sendTokenIds();
+  const show = sendMode() !== "single" && ids.length > 1 && $("sendPortrait").checked && !sendPortraitFile;
   $("sendPortraitFromRow").hidden = !show;
+  syncApprovalNote();
   if (!show) return;
   const sel = $("sendPortraitFrom"), keep = sel.value;
-  const ids = [...$("sendWildList").querySelectorAll("input:checked")].map((cb) => cb.value);
-  sel.replaceChildren(...ids.map((id) => { const it = items.find((i) => i.id === id); const o = new Option(it?.outName ?? id, id); o.title = o.text; return o; }));
+  sel.replaceChildren(...ids.map((id) => { const it = findItem(id); const o = new Option(it?.outName ?? id, id); o.title = o.text; return o; }));
   sel.value = ids.includes(keep) ? keep : ids.includes(cur?.id) ? cur.id : ids[0] ?? "";
 }
 $("sendWildList").addEventListener("change", syncPortraitFrom);
-$("sendWild").onchange = syncWild;
 function syncSendPortrait() {
   $("sendPortraitName").hidden = !sendPortraitFile;
   $("sendPortraitLabel").textContent = sendPortraitFile ? "Portrait: " + sendPortraitFile.name : "";
@@ -3046,7 +3512,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("send
 $("sendGo").onclick = async () => {
   const st = $("sendStatus");
   let wildcard = null;
-  if ($("sendWild").checked) {
+  if (sendMode() === "wild") {
     const ids = [...$("sendWildList").querySelectorAll("input:checked")].map((cb) => cb.value);
     const add = !!wildInfo && $("sendWildAdd").checked;
     if (!ids.length || (ids.length < 2 && !add)) {
@@ -3055,17 +3521,26 @@ $("sendGo").onclick = async () => {
     }
     wildcard = { ids, add };
   }
+  // With one token to choose from, the portrait comes from it.
+  const only = sendMode() !== "single" ? sendTokenIds()[0] ?? null : null;
+  const actorId = $("actorSel").value, forms = sendForms;
   $("sendGo").disabled = $("sendCancel").disabled = true;
   try {
-    const msg = await host.send({ actorId: $("actorSel").value, usePortrait: $("sendPortrait").checked,
-      portraitFile: sendPortraitFile, updatePlaced: $("sendPlaced").checked, wildcard,
+    const msg = await host.send({ actorId, usePortrait: $("sendPortrait").checked,
+      portraitFile: sendPortraitFile, updatePlaced: $("sendPlaced").checked, wildcard, forms,
       marker: !$("sendMarkerSec").hidden && $("sendMarker").checked,
       // Only a changed disposition is sent.
       disposition: disposition !== null && disposition !== host.actorDisposition?.($("actorSel").value) ? disposition : null,
       effects: baking() ? null : fxValue,
-      portraitFrom: $("sendPortraitFromRow").hidden ? null : $("sendPortraitFrom").value || null },
+      portraitFrom: $("sendPortraitFromRow").hidden ? only : $("sendPortraitFrom").value || null },
       (m) => { st.textContent = m; st.className = "hint info send-status"; });
-    closeSend(); toast(msg); syncLoadEdits();
+    // Sent changes are on the actor now, so the held ones are dropped.
+    if (forms) {
+      formPlans.delete(actorId);
+      // Open faces the send saved stay open; the rest close.
+      dropFaces(actorId, (it) => { const e = forms.list.find((x) => x.id === it.formId); return !!e && (!e.item || e.item === it.id); });
+    }
+    closeSend(); toast(msg); syncLoadEdits(); syncForms();
     if (mapPrev) setMapPrev(true, true);
   } catch (err) {
     st.textContent = "Couldn't send: " + (err?.message || err); st.className = "hint info send-status err";
@@ -3129,11 +3604,27 @@ const fileToJson = async (f) => (f ? { name: f.name || "image", type: f.type || 
 const DATA_URL = /^data:[\w.+-]+\/[\w.+-]+;base64,/;
 const fromData = async (d) => { if (typeof d !== "string" || !DATA_URL.test(d)) throw new Error("not a saved edit"); return (await fetch(d)).blob(); };
 const jsonToFile = async (o) => (o ? new File([await fromData(o.data)], String(o.name ?? "image"), { type: String(o.type ?? "") }) : null);
+// The standalone page has no host, so it compresses by default.
+const compressOn = () => host?.prefs?.().compressEdits !== false;
+// Lossless WebP copy of an image for the saved edit; the original if it isn't smaller or WebP can't be written.
+async function packBlob(b) {
+  if (!b || !compressOn() || b.type === "image/webp") return b;
+  try {
+    const bmp = await createImageBitmap(b), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+    c.getContext("2d").drawImage(bmp, 0, 0); bmp.close();
+    const w = await new Promise((r) => c.toBlob(r, "image/webp", 1));
+    return w?.type === "image/webp" && w.size < b.size ? w : b;
+  } catch (e) { return b; }
+}
+// Keeps the file's name so a portrait link still matches it; only the data changes.
+const packFile = async (f) => { if (!f) return f; const b = await packBlob(f); return b === f ? f : new File([b], f.name, { type: b.type }); };
 async function exportEdit(id) {
-  const it = items.find((i) => i.id === id); if (!it) throw new Error("That token isn't in the list any more.");
+  const it = findItem(id); if (!it) throw new Error("That token isn't in the list any more.");
   const snap = await serialize(it);
-  const strokes = await Promise.all(snap.strokes.map(async (st) => (st.clip ? { ...st, clip: { invert: st.clip.invert, png: await blobToData(st.clip.png) } } : st)));
-  return JSON.stringify({ format: EDIT_FORMAT, version: 1, item: { ...snap, saved: false, file: await fileToJson(snap.file), origFile: await fileToJson(snap.origFile), strokes } });
+  const strokes = await Promise.all(snap.strokes.map(async (st) => (st.clip ? { ...st, clip: { invert: st.clip.invert, png: await blobToData(await packBlob(st.clip.png)) } } : st)));
+  const layers = await Promise.all(snap.layers.map(async (l) => ({ ...l, file: await fileToJson(await packFile(l.file)) })));
+  // An open face saves under its form's id, so loading the edit later still matches the form.
+  return JSON.stringify({ format: EDIT_FORMAT, version: 1, item: { ...snap, id: it.face ? it.formId : snap.id, saved: false, file: await fileToJson(await packFile(snap.file)), origFile: await fileToJson(await packFile(snap.origFile)), strokes, layers } });
 }
 // The actor's owner writes edit files and a GM may open them, so fields are checked.
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -3141,10 +3632,14 @@ const CORNERS = ["tl", "tr", "bl", "br"];
 // A fill stroke has a clip instead of a size and points.
 const strokeOk = (st) => st && typeof st === "object" && ["erase", "restore"].includes(st.mode)
   && (st.fill === true ? !!st.clip : finite(st.size) && Array.isArray(st.pts) && st.pts.length > 0 && st.pts.every((p) => Array.isArray(p) && p.length === 2 && finite(p[0]) && finite(p[1])));
+// Rotation and flip are absent in edits saved before they existed.
+const turnOk = (p) => (p.rot === undefined || finite(p.rot)) && (p.flip === undefined || typeof p.flip === "boolean");
+const layerOk = (l) => l && typeof l === "object" && l.file && typeof l.file === "object" && [l.s, l.ox, l.oy, l.base].every(finite) && l.s > 0 && l.base > 0 && turnOk(l);
 function editOk(it) {
-  return Object.hasOwn(TPL, it.tpl) && it.keep && typeof it.keep === "object" && CORNERS.every((c) => typeof it.keep[c] === "boolean")
+  return Object.hasOwn(TPL, it.tpl) && turnOk(it) && it.keep && typeof it.keep === "object" && CORNERS.every((c) => typeof it.keep[c] === "boolean")
     && [it.s, it.ox, it.oy, it.base].every(finite) && (it.size == null || ["auto", "1024", "2048"].includes(it.size))
-    && (it.strokes == null || (Array.isArray(it.strokes) && it.strokes.every(strokeOk)));
+    && (it.strokes == null || (Array.isArray(it.strokes) && it.strokes.every(strokeOk)))
+    && (it.layers == null || (Array.isArray(it.layers) && it.layers.length <= MAX_LAYERS && it.layers.every(layerOk)));
 }
 async function importEdit(text) {
   const doc = JSON.parse(text), it = doc?.item;
@@ -3155,6 +3650,9 @@ async function importEdit(text) {
     file: await jsonToFile(it.file), origFile: await jsonToFile(it.origFile) };
   snap.strokes = await Promise.all((it.strokes || []).map(async ({ mode, size, pts, fill, clip }) => (clip
     ? { mode, size, pts, fill, clip: { invert: !!clip.invert, png: await fromData(clip.png) } } : { mode, size, pts, fill })));
+  // Only the known fields are kept, with fresh ids.
+  snap.layers = await Promise.all((it.layers || []).map(async (l) => ({ id: Math.random().toString(36).slice(2), name: String(l.name ?? "layer").slice(0, 80),
+    file: await jsonToFile(l.file), s: l.s, ox: l.ox, oy: l.oy, base: l.base, rot: l.rot, flip: l.flip, hidden: l.hidden === true, under: l.under === true })));
   return restore(snap);
 }
 function syncLoadEdits() {
@@ -3162,6 +3660,7 @@ function syncLoadEdits() {
   $("loadEdits").hidden = !n;
   $("loadEdits").textContent = n > 1 ? `Load Edits (${n})` : "Load Edits";
 }
+$("batchOpen").onclick = () => host?.openBatch?.();
 $("loadEdits").onclick = async () => {
   const btn = $("loadEdits"); btn.disabled = true;
   try {
@@ -3181,17 +3680,357 @@ $("loadEdits").onclick = async () => {
   finally { btn.disabled = false; }
 };
 
+// Faces tab: the picked actor's forms with the changes held for the next send. Tokens join through their face button.
+// Held changes per actor: tokens made forms (in the order clicked), names, sizes, removals, a new order and a default.
+const formPlans = new Map();
+let formsNow = null, sendForms = null;
+const MAX_FORMS = 50, FORM_ID = /^[a-z0-9]{1,32}$/i;
+function planFor(id) {
+  if (!formPlans.has(id)) formPlans.set(id, { added: [], names: {}, sizes: {}, removed: new Set(), order: null, def: null });
+  return formPlans.get(id);
+}
+// A token's form id is its own id, so a token loaded from a form's saved edit stands for that form.
+const formIdOf = (it) => it.formId ?? (FORM_ID.test(it.id) ? it.id : (it.formId = Math.random().toString(36).slice(2, 12)));
+// Faces opened from the Faces tab, by "actor|form". They're edited on the canvas apart from the token list.
+const faceItems = new Map();
+const faceKey = (actorId, formId) => `${actorId}|${formId}`;
+const findItem = (id) => items.find((i) => i.id === id) ?? [...faceItems.values()].find((i) => i.id === id);
+const sizeKey = (s) => (s ? `${s.width}x${s.height}` : "");
+
+// The tab's rows in order, each with the name, size and image the next send gives it.
+function formRows() {
+  const actorId = $("actorSel").value, p = planFor(actorId), rows = (formsNow?.list ?? []).map((f) => ({ id: f.id, form: f, item: null }));
+  for (const itemId of p.added) {
+    const it = items.find((i) => i.id === itemId); if (!it) continue;
+    const id = formIdOf(it), row = rows.find((r) => r.id === id);
+    if (row) row.item = it; else rows.push({ id, form: null, item: it });
+  }
+  // An edited face is its form's new image, unless a token from the list already gives it one.
+  for (const r of rows) {
+    const fi = r.form && !r.item ? faceItems.get(faceKey(actorId, r.id)) : null;
+    if (fi?.faceEdited) r.item = fi;
+  }
+  if (p.order) {
+    // Rows the order doesn't name keep their place at the end.
+    const at = (r) => { const i = p.order.indexOf(r.id); return i < 0 ? p.order.length : i; };
+    rows.sort((a, b) => at(a) - at(b));
+  }
+  for (const r of rows) {
+    r.name = p.names[r.id] ?? r.form?.name ?? r.item.outName;
+    r.size = Object.hasOwn(p.sizes, r.id) ? p.sizes[r.id] : r.form?.size ?? null;
+    r.removed = p.removed.has(r.id);
+  }
+  const live = rows.filter((r) => !r.removed);
+  // The first form is the default unless another is picked.
+  const def = live.find((r) => r.id === p.def) ?? live.find((r) => r.form?.isDefault) ?? live[0] ?? null;
+  return { p, rows, live, def };
+}
+// Whether the tab holds anything to send.
+function formsDirty({ rows, live, def }) {
+  const base = formsNow?.list ?? [];
+  if (rows.some((r) => r.item || r.removed || (r.form && (r.name !== r.form.name || sizeKey(r.size) !== sizeKey(r.form.size))))) return true;
+  const kept = live.map((r) => r.id);
+  if (kept.join() !== base.map((f) => f.id).filter((id) => kept.includes(id)).join()) return true;
+  return !!def && def.id !== base.find((f) => f.isDefault)?.id;
+}
+// What Send to Actor sends for the Faces tab, or null when nothing is held.
+function formsPayload() {
+  if (!formsNow?.canEdit) return null;
+  const e = formRows();
+  if (!formsDirty(e)) return null;
+  return { list: e.live.map((r) => ({ id: r.id, name: r.name, size: r.size, item: r.item?.id ?? null })),
+    remove: e.rows.filter((r) => r.removed).map((r) => r.id), def: e.def?.id ?? null };
+}
+// One line for the Send to Actor dialog.
+function formsSummary() {
+  const e = formRows(), n = e.live.length, fresh = e.live.filter((r) => r.item).length, gone = e.rows.filter((r) => r.removed).length;
+  let text = `Saves your Faces tab changes: ${n} form${n === 1 ? "" : "s"} on the actor${fresh ? `, ${fresh} with a new image` : ""}${gone ? `, ${gone} removed` : ""}.`;
+  text += e.def ? ` New tokens get "${e.def.name}".` : " The actor goes back to a single token.";
+  const orig = e.live.find((r) => r.form?.original);
+  if (orig) text += ` The actor's current token is kept as the form "${orig.name}".`;
+  return text;
+}
+
+function syncForms() {
+  const id = $("actorSel").value, tab = $("tabForms");
+  formsNow = id ? host?.forms?.(id) ?? null : null;
+  tab.hidden = !host?.forms;
+  if (tab.hidden && tab.getAttribute("aria-selected") === "true") showListTab("tokens");
+  // Tokens no longer in the bar drop out of every plan.
+  for (const p of formPlans.values()) p.added = p.added.filter((i) => items.some((it) => it.id === i));
+  keepFaces();
+  const e = formsNow ? formRows() : null, dirty = !!e && formsNow.canEdit && formsDirty(e);
+  $("formsCount").textContent = e?.live.length || "";
+  tab.classList.toggle("pending", dirty);
+  tab.title = dirty ? "The picked actor's faces. Some changes aren't sent yet." : "The picked actor's faces";
+  $("formsReset").disabled = !dirty;
+  $("formsNote").textContent = !formsNow ? "" : !formsNow.canEdit ? "Only the actor's owner can change its forms."
+    : dirty ? "Changes are waiting. Send to Actor saves them." : "Send to Actor saves the changes you make here.";
+  syncFaceButtons(e);
+  // The rows are drawn only while the tab is open.
+  if ($("formsPanel").hidden) return;
+  renderFormRows(e);
+}
+// The face button on each token in the Tokens tab.
+function syncFaceButtons(e) {
+  const can = !!formsNow?.canEdit;
+  for (const it of items) {
+    const btn = document.querySelector(`[data-id="${it.id}"] .face`); if (!btn) continue;
+    const on = !!e?.p.added.includes(it.id);
+    btn.hidden = !can; btn.setAttribute("aria-pressed", on);
+    btn.title = on ? "Remove from Faces" : "Add to Faces";
+    btn.setAttribute("aria-label", `${btn.title}: ${it.outName}`);
+  }
+}
+function toggleFace(it) {
+  if (!formsNow?.canEdit) return;
+  const e = formRows();
+  toggleFormToken(it, e, e.rows.some((x) => x.id === formIdOf(it) && x.form));
+}
+$("formsReset").onclick = () => { const id = $("actorSel").value; formPlans.delete(id); dropFaces(id); syncForms(); };
+
+function renderFormRows(e) {
+  const list = $("formsList"), edit = !!formsNow?.canEdit, empty = $("formsEmpty");
+  list.replaceChildren();
+  empty.textContent = !$("actorSel").value ? "Choose an actor to see its forms." : !formsNow ? "You can't change this actor's forms."
+    : !e.rows.length ? "This actor has no faces yet. Click the face button on a token in the Tokens tab to add the first one." : "";
+  empty.hidden = !empty.textContent;
+  if (!e) return;
+  const actorId = $("actorSel").value;
+  e.rows.forEach((r, i) => {
+    const isDef = r === e.def, row = document.createElement("div");
+    const open = !!cur && (r.item === cur || faceItems.get(faceKey(actorId, r.id)) === cur);
+    row.className = "form-row" + (isDef ? " default" : "") + (r.removed ? " removed" : "") + (open ? " editing" : "");
+    const main = document.createElement("div"); main.className = "form-main";
+    const top = document.createElement("div"); top.className = "form-top";
+    const name = document.createElement("span"); name.className = "form-name"; name.textContent = r.name; name.title = r.name;
+    if (!r.removed) name.onclick = () => openFace(r);
+    const tag = document.createElement("span"); tag.className = "form-tag";
+    tag.textContent = r.removed ? "Removed" : !r.form ? "New" : r.item?.face ? "Edited" : r.item ? "New Image"
+      : r.name !== r.form.name || sizeKey(r.size) !== sizeKey(r.form.size) ? "Changed" : "";
+    const star = formBtn(isDef ? "★" : "☆", isDef ? "Default Form" : "Make Default", r.name, () => { e.p.def = r.id; syncForms(); }, !edit || r.removed || isDef);
+    star.classList.add("star"); star.classList.toggle("on", isDef);
+    top.append(name, tag, star);
+    const tools = document.createElement("div"); tools.className = "form-tools";
+    if (r.removed) tools.append(formBtn("Undo", "Keep This Form", r.name, () => { e.p.removed.delete(r.id); syncForms(); }, !edit, "undo"));
+    else tools.append(sizePick(r, e.p, edit),
+      formBtn("✎", "Rename", r.name, () => renameForm(name, r, e.p), !edit),
+      formBtn("▲", "Move Up", r.name, () => moveForm(e, i, -1), !edit || i === 0),
+      formBtn("▼", "Move Down", r.name, () => moveForm(e, i, 1), !edit || i === e.rows.length - 1),
+      formBtn("✕", "Remove", r.name, () => removeForm(r, e.p), !edit));
+    main.append(top, tools); row.append(formPic(r), main); list.append(row);
+  });
+}
+// The face's picture; clicking it opens the face on the canvas.
+function formPic(r) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "form-pic"; b.disabled = r.removed;
+  b.title = "Edit This Face"; b.setAttribute("aria-label", `Edit This Face: ${r.name}`);
+  b.onclick = () => openFace(r);
+  const it = r.item ?? faceItems.get(faceKey($("actorSel").value, r.id));
+  if (!it) { const img = document.createElement("img"); img.src = r.form.img; img.alt = ""; b.append(img); return b; }
+  const c = document.createElement("canvas"); c.width = c.height = 80;
+  c.getContext("2d").drawImage(renderToken(it, 160), 0, 0, 80, 80);
+  b.append(c);
+  return b;
+}
+// Opens a face on the canvas. A face given a token from the list opens that token; a saved face loads its edit
+// into a copy of its own, so the token list doesn't change.
+async function openFace(r) {
+  if (r.removed) return;
+  if (r.item) { select(r.item); return; }
+  const actorId = $("actorSel").value, key = faceKey(actorId, r.id);
+  let it = faceItems.get(key);
+  if (!it) {
+    if (!r.form?.hasEdit) return toast("This face has no saved edit to open. Give it a token from the Tokens tab instead.", true);
+    let text = null;
+    try { text = await host.formEdit(actorId, r.id); } catch (e) { return toast("Couldn't open the face: " + (e?.message || e), true); }
+    if (text?.damaged) return toast("Couldn't open the face. Its saved edit is damaged.", true);
+    if (!text) return toast("Couldn't open the face. Its saved edit may have been moved or deleted.", true);
+    try { it = await importEdit(text); } catch (e) { return toast("Couldn't open the face. Its saved edit is damaged.", true); }
+    Object.assign(it, { id: "fc" + r.id, formId: r.id, face: true, faceEdited: false });
+    // A second click while loading keeps the first copy.
+    if (faceItems.has(key)) it = faceItems.get(key); else faceItems.set(key, it);
+  }
+  select(it);
+}
+// The first change to an open face marks its row; later ones redraw its picture.
+let faceT = 0;
+function faceChanged(it) {
+  const first = !it.faceEdited;
+  it.faceEdited = true;
+  clearTimeout(faceT); faceT = setTimeout(syncForms, first ? 0 : 250);
+}
+// Closes an actor's open faces, or after a send only those the send didn't save. The canvas falls back to the list.
+function dropFaces(actorId, keep = () => false) {
+  for (const [key, it] of faceItems) {
+    if (!key.startsWith(actorId + "|")) continue;
+    if (keep(it)) { it.faceEdited = false; continue; }
+    faceItems.delete(key);
+    if (cur === it) leaveFace();
+  }
+}
+function leaveFace() {
+  if (items.length) return select(items[0]);
+  cur = null; lasso = null;
+  view.hidden = true; $("drop").hidden = false; $("zoombar").hidden = true; $("selbar").hidden = true; $("saveOne").disabled = true;
+  syncLayers();
+}
+function formBtn(text, title, name, act, off, cls) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "icon-btn" + (cls ? " " + cls : ""); b.textContent = text; b.title = title;
+  b.setAttribute("aria-label", `${title}: ${name}`); b.disabled = !!off; b.onclick = act;
+  return b;
+}
+function sizePick(r, p, edit) {
+  const sel = document.createElement("select");
+  sel.title = "Token size in grid squares while this form is worn"; sel.setAttribute("aria-label", `Size: ${r.name}`); sel.disabled = !edit;
+  sel.append(new Option("Actor Size", ""), ...[1, 2, 3, 4].map((n) => new Option(`${n} × ${n}`, `${n}x${n}`)));
+  const key = sizeKey(r.size);
+  // A size set some other way still shows.
+  if (key && ![...sel.options].some((o) => o.value === key)) sel.append(new Option(`${r.size.width} × ${r.size.height}`, key));
+  sel.value = key;
+  sel.onchange = () => { const [width, height] = sel.value.split("x").map(Number); p.sizes[r.id] = width ? { width, height } : null; syncForms(); };
+  return sel;
+}
+function renameForm(name, r, p) {
+  const input = document.createElement("input");
+  input.type = "text"; input.maxLength = 60; input.value = r.name; input.setAttribute("aria-label", "Form name");
+  name.replaceWith(input); input.focus(); input.select();
+  let done = false;
+  const finish = (save) => {
+    if (done) return; done = true;
+    const v = input.value.replace(/\s+/g, " ").trim();
+    if (save && v) p.names[r.id] = v;
+    syncForms();
+  };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); else if (e.key === "Escape") { e.stopPropagation(); finish(false); } });
+  input.addEventListener("blur", () => finish(true));
+}
+function moveForm(e, i, step) {
+  const ids = e.rows.map((r) => r.id);
+  [ids[i], ids[i + step]] = [ids[i + step], ids[i]];
+  e.p.order = ids; syncForms();
+}
+// A new form is taken out at once. A form on the actor is marked, and goes when you send.
+function removeForm(r, p) {
+  if (r.item) p.added = p.added.filter((i) => i !== r.item.id);
+  if (r.form) p.removed.add(r.id);
+  syncForms();
+}
+
+// The face button makes a token a form; clicking again stops.
+function toggleFormToken(it, e, replaces) {
+  const p = e.p;
+  if (p.added.includes(it.id)) p.added = p.added.filter((i) => i !== it.id);
+  else if (!replaces && e.live.length >= MAX_FORMS) return toast(`An actor can keep ${MAX_FORMS} forms at most.`, true);
+  else { p.added.push(it.id); p.removed.delete(formIdOf(it)); }
+  syncForms();
+}
+
+// Layers tab: the open token's pieces, top first.
+function syncLayers() {
+  $("layersCount").textContent = cur?.layers?.length || "";
+  $("layerAdd").hidden = !cur;
+  if (!$("layersPanel").hidden) renderLayers();
+}
+function pickLayer(it, id) {
+  it.active = id;
+  syncControls(); syncBgButtons(); syncLayers(); draw();
+}
+// Every change to the list is one undo step.
+function changeLayers(fn) {
+  recLayers(cur); fn();
+  if (!cur.layers.some((l) => l.id === cur.active)) cur.active = null;
+  markEdited(cur); syncControls(); syncBgButtons(); syncLayers(); draw();
+}
+const EYE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`;
+function renderLayers() {
+  const list = $("layersList"), empty = $("layersEmpty");
+  list.replaceChildren();
+  empty.textContent = !cur ? "Open a token or face to see its layers." : !cur.layers?.length ? "No layers yet. Drop art on the token to add one." : "";
+  empty.hidden = !empty.textContent;
+  if (!cur) return;
+  const it = cur, shown = layerStack(it).reverse(), act = activePiece(it);
+  shown.forEach((q, i) => {
+    const base = q === it, name = base ? it.outName : q.name;
+    const row = document.createElement("div");
+    row.className = "form-row layer-row" + (q === act ? " editing" : "") + (q.hidden ? " hidden-layer" : "");
+    row.title = base ? "The token's own image" : "Click to pick this layer";
+    row.onclick = (e) => { if (!e.target.closest("button:not(.form-pic)")) pickLayer(it, base ? null : q.id); };
+    const pic = document.createElement("button"); pic.type = "button"; pic.className = "form-pic";
+    pic.setAttribute("aria-label", `Pick ${name}`);
+    const c = document.createElement("canvas"); c.width = c.height = 68;
+    const cx = c.getContext("2d"); cx.imageSmoothingQuality = "high";
+    if (!turned(q)) { const k = 68 / Math.max(q.w, q.h); cx.drawImage(q.img, (68 - q.w * k) / 2, (68 - q.h * k) / 2, q.w * k, q.h * k); }
+    else {
+      // Sized by the diagonal so any angle fits.
+      const k = 68 / Math.hypot(q.w, q.h), w = q.w * k, h = q.h * k;
+      cx.translate(34, 34); cx.rotate(((q.rot || 0) * Math.PI) / 180); if (q.flip) cx.scale(-1, 1); cx.drawImage(q.img, -w / 2, -h / 2, w, h);
+    }
+    pic.append(c);
+    const main = document.createElement("div"); main.className = "form-main";
+    const top = document.createElement("div"); top.className = "form-top";
+    const nm = document.createElement("span"); nm.className = "form-name"; nm.textContent = name; nm.title = name;
+    const tag = document.createElement("span"); tag.className = "form-tag"; tag.textContent = base ? "Token" : q.hidden ? "Hidden" : "";
+    top.append(nm, tag);
+    const tools = document.createElement("div"); tools.className = "form-tools";
+    // Moving a row swaps it with its neighbor; a layer moved past the token goes behind or in front of it.
+    const move = (step) => changeLayers(() => { const s = [...shown]; [s[i], s[i + step]] = [s[i + step], s[i]]; setStack(it, s.reverse()); });
+    if (!base) {
+      const eye = formBtn("", q.hidden ? "Show Layer" : "Hide Layer", name, () => changeLayers(() => { it.layers.find((l) => l.id === q.id).hidden = !q.hidden; }));
+      eye.classList.add("eye"); eye.innerHTML = EYE + (q.hidden ? `<path d="M4 4l16 16"/>` : "") + "</svg>";
+      tools.append(eye);
+    }
+    tools.append(formBtn("▲", "Move Up", name, () => move(-1), i === 0), formBtn("▼", "Move Down", name, () => move(1), i === shown.length - 1));
+    if (!base) {
+      const del = formBtn("✕", "Remove Layer", name, null);
+      twoClick(del, "✕", "✓", () => changeLayers(() => { it.layers = it.layers.filter((l) => l.id !== q.id); }));
+      tools.append(del);
+    }
+    main.append(top, tools); row.append(pic, main); list.append(row);
+  });
+}
+$("layerFiles").onchange = (e) => { if (cur) addLayers(cur, e.target.files); e.target.value = ""; };
+
 // Background mode's one job: rebuild a sent token from its saved edit, cut for the given ring.
 let bgRingSrc = null;
-async function rebuildToken(text, ringSrc, cut) {
-  if (!BACKGROUND) throw new Error("rebuildToken only runs in background mode");
+// Background mode cuts for the world's ring. Leaving cut out keeps the user's overhang choice.
+async function bgRing(ringSrc, cut) {
+  if (!BACKGROUND) throw new Error("only runs in background mode");
   host ??= { bakeRings: () => false }; // composeToken only cuts with a host
   if (bgRingSrc !== ringSrc) {
     const im = new Image(); im.src = ringSrc; await loaded(im);
     ring = im; ringCustom = false; ringBase = 1024; ringPix = null; ringFrame = solidParts(im); bgRingSrc = ringSrc;
   }
-  prefs.ringScale = 100; prefs.ringCut = !!cut; back = null;
+  prefs.ringScale = 100; back = null;
+  if (cut !== undefined) prefs.ringCut = !!cut;
+}
+async function rebuildToken(text, ringSrc, cut) {
+  await bgRing(ringSrc, cut);
   return encode(await importEdit(text));
+}
+// Batch mode: a new token from an actor's art, kept in the list until sent or dropped so exportEdit finds it.
+async function batchToken(blob, name, tpl, ringSrc) {
+  await bgRing(ringSrc);
+  const it = await makeItem(new File([blob], name, { type: blob.type }), tpl === "big" ? "big" : "standard");
+  items.push(it);
+  return { id: it.id, blob: await encode(it) };
+}
+function batchDrop(id) {
+  const it = items.find((i) => i.id === id);
+  if (!it) return;
+  items = items.filter((i) => i !== it);
+  URL.revokeObjectURL(it.img.src);
+}
+// Batch mode's Open in Editor: the token from its edit joins the list and opens.
+async function addEdit(text) {
+  await keptListReady;
+  const it = await importEdit(text);
+  const have = items.find((i) => i.id === it.id);
+  if (have) { select(have); return true; }
+  items.push(it); addRow(it); updateListState(); persistSoon(); select(it);
+  return true;
 }
 
 // Adds an image from another module (api.open({ image })) and selects it, after the kept list has loaded.
@@ -3210,6 +4049,6 @@ async function addFromUrl(url, name) {
   return !!it;
 }
 
-window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw, encodeMarker, addFromUrl };
+window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, batchToken, batchDrop, addEdit, redraw: draw, encodeMarker, addFromUrl, syncForms, allItems: () => [...items, ...faceItems.values()] };
 const keptListReady = BACKGROUND ? Promise.resolve() : loadKeptList().catch(() => {});
 </script>
