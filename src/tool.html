@@ -338,6 +338,52 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 #sendDlg .lib-head { align-self: stretch; }
 #sendDlg .send-body { flex: 1; width: min(560px, 100%); }
 #sendDlg .send-foot { width: min(560px, 100%); }
+/* 3.0 Studio: actor bar, list, stage with tool strip, settings as boxes, footer */
+.app { display: flex; flex-direction: column; }
+.area { flex: 1; }
+.actor-bar { display: flex; align-items: center; gap: 10px; }
+.actor-bar:not(:has(> :not([hidden]))) { display: none; }
+.actor-bar .actor-pick { flex: 0 1 680px; padding: 6px 10px; }
+.actor-bar .actor-pick > img { width: 40px; height: 40px; align-self: center; }
+.actor-bar .actor-fields { flex-direction: row; align-items: center; gap: 8px; }
+.actor-bar .actor-fields > input, .actor-bar .actor-fields > select { flex: 1; height: 34px; }
+.actor-bar .actor-hits { top: 40px; right: auto; width: min(320px, 100%); }
+.actor-bar .load-edits { width: auto; margin: 0; }
+.work { grid-template-columns: 250px minmax(0, 1fr) 320px; }
+.work.list-hidden { grid-template-columns: 38px minmax(0, 1fr) 320px; }
+.list-hide { position: static; flex: none; width: auto; height: auto; padding: 2px 4px; border: 0; border-radius: 0; background: none; font-size: .8rem; }
+.add-art { margin: 4px 6px; text-align: center; border-style: dashed; background: none; color: var(--muted); }
+.add-art:hover { color: var(--fg); }
+.list-foot { padding: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.btn.line { background: none; border-color: var(--brass); color: var(--brass); font-weight: 700; }
+.btn.line:disabled { border-color: var(--line); color: var(--muted); }
+.center { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.center > .stage { flex: 1; }
+.toolstrip { display: flex; gap: 8px; }
+.toolbtns { flex: 5; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.toolbtns button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); color: var(--muted); cursor: pointer; font-size: .85rem; }
+.toolbtns button > * { pointer-events: none; }
+.toolbtns svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.toolbtns button:hover { color: var(--fg); border-color: var(--muted); }
+.toolbtns button[aria-pressed="true"] { color: var(--fg); border-color: var(--brass); background: var(--accent-soft); }
+.brush-ctl { flex: 2; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); }
+.brush-ctl .label { white-space: nowrap; }
+.brush-ctl input { flex: 1; min-width: 0; }
+/* Centred with auto margins so the bars can use the stage's full width before wrapping. */
+.zoombar { top: auto; bottom: 12px; left: 0; right: 0; width: fit-content; max-width: calc(100% - 40px); margin: 0 auto; flex-wrap: wrap; justify-content: center; }
+.tip { top: auto; bottom: calc(100% + 10px); transform: translateY(4px); }
+.tip::before { top: auto; bottom: -6px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.selbar { left: 0; right: 0; width: fit-content; max-width: calc(100% - 40px); margin: 0 auto; justify-content: center; }
+.side.pane { background: none; border: 0; border-radius: 0; padding: 0 2px 0 0; gap: 10px; }
+.side > .group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; }
+.side > .group.sel-box { border-color: var(--brass); }
+.sec-btn { top: 6px; right: 6px; }
+.tab-links { display: none !important; }
+.app-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.app-foot .btn { min-width: 120px; }
+.app[data-tab="send"] #sendActor { display: none; }
+@media (max-width: 900px) { .toolstrip { flex-wrap: wrap; } .actor-bar { flex-wrap: wrap; } }
+:root[data-theme="modern"] .toolbtns span, :root[data-theme="modern"] .btn.line, :root[data-theme="modern"] .app-foot .btn.primary, :root[data-theme="modern"] .selbar .btn { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
 /* Modern theme type styles */
 :root[data-theme="modern"] h1 { font: 600 1rem/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); }
 :root[data-theme="modern"] .lib-head h2, :root[data-theme="modern"] .help-head h2, :root[data-theme="modern"] .rb-sec h3 { font: 600 .85rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); }
@@ -366,7 +412,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
-<div class="app">
+<div class="app" data-tab="studio">
   <header>
     <h1>Feather &amp; Frame: Dynamic Token Studio</h1>
     <p>Make Foundry ring tokens from your character art.</p>
@@ -384,10 +430,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     <button id="tabSend" role="tab" data-tab="send" aria-selected="false" aria-controls="sendDlg" hidden>Send</button>
   </nav>
 
-  <div class="area">
-  <div class="work" id="work">
-    <div class="col left">
-    <button class="list-hide" id="listHide" title="Hide the token list" aria-label="Hide the token list">‹</button>
+  <div class="actor-bar" id="actorBar">
     <div class="actor-pick" id="actorPick" hidden title="Drag an actor from the Actors sidebar here, or choose one">
       <img id="actorImg" alt="">
       <div class="actor-fields">
@@ -397,6 +440,10 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       </div>
     </div>
     <button class="btn load-edits" id="loadEdits" hidden title="Bring back the edits saved the last time you sent to this actor">Load Edits</button>
+  </div>
+
+  <div class="area">
+  <div class="work" id="work">
     <section class="pane list" aria-label="Tokens">
       <button class="list-tab" id="listShow" title="Show the token list"><b>›</b><span>Tokens</span></button>
       <div class="list-head">
@@ -405,6 +452,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
           <button class="tab-btn label" id="tabForms" role="tab" aria-selected="false" aria-controls="formsPanel" hidden title="The picked actor's faces">Faces <span id="formsCount"></span></button>
           <button class="tab-btn label" id="tabLayers" role="tab" aria-selected="false" aria-controls="layersPanel" title="The layers of the token or face you're editing">Layers <span id="layersCount"></span></button>
         </div>
+        <button class="list-hide" id="listHide" title="Hide the token list" aria-label="Hide the token list">‹ Hide</button>
       </div>
       <div class="forms-panel" id="layersPanel" role="tabpanel" aria-labelledby="tabLayers" hidden>
         <p class="hint list-hint">Drop art on the token or into this list to add a layer. Click a layer to pick it, then drag it with Move and scroll to resize it.</p>
@@ -438,17 +486,18 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       <p class="hint list-hint list-tok">Clear on Close empties the list. Keep This Session survives closing the window. Keep Until Removed survives restarts.</p>
       <p class="hint list-hint list-tok">Drop art here to add it to the list. Drag a token from this list onto the work area to compare it with the one you're editing.</p>
       <div class="items list-tok" id="items"></div>
-      <div class="list-tok" style="padding:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
+      <label class="btn add-art list-tok" for="files">+ Upload Token Art</label>
+      <div class="list-foot list-tok">
         <div class="nav">
           <button class="btn" id="prev">‹ Previous</button>
           <button class="btn" id="next">Next ›</button>
         </div>
-        <button class="btn primary" id="saveAll" disabled>Save All (.zip)</button>
+        <button class="btn line" id="saveAll" disabled>Save All (.zip)</button>
         <button class="btn" id="pickDir" hidden>Save All to Folder...</button>
       </div>
     </section>
-    </div>
 
+    <div class="center">
     <section class="pane stage" id="stage" aria-label="Token preview">
       <canvas id="markerLayer" aria-hidden="true"></canvas>
       <canvas id="view" hidden></canvas>
@@ -484,13 +533,40 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         <label class="btn" for="files">Choose Files</label>
       </div>
     </section>
-
-    <div class="col">
-    <div class="actions">
-      <label class="btn primary" for="files">Upload Token Art</label>
-      <button class="btn primary" id="sendActor" hidden>Send to Actor</button>
+      <div class="toolstrip">
+        <div class="toolbtns" id="mode" role="group" aria-label="Tool">
+          <button data-v="move" aria-pressed="true" title="Drag to place, scroll to resize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span>Move</span></button>
+          <button data-v="restore" aria-pressed="false" title="Paint the image back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3l3 3-9 9-3-3zM9 12c-3 0-5 2-5 5 0 1-1 2-2 2 2 2 7 2 8-1 1-2 1-4-1-6z"/></svg><span>Restore</span></button>
+          <button data-v="erase" aria-pressed="false" title="Remove parts of the image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-11 11H5l-3-3zM10 19h11"/></svg><span>Erase</span></button>
+          <button data-v="lasso" aria-pressed="false" title="Select an area by drawing around it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 5 0 1 0 16 0 8 5 0 1 0-16 0M7 13c-1 2 0 4 2 4 1.5 0 2 1 1 3"/></svg><span>Lasso</span></button>
+          <button data-v="wand" aria-pressed="false" title="Select an area of similar color"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L16 8M15 4v2M20 9h-2M18.5 5.5l-1.5 1.5M12 3l.5 1.5M21 12l-1.5-.5"/></svg><span>Fuzzy</span></button>
+        </div>
+        <div class="brush-ctl">
+          <label class="label" for="brush">Brush <span id="brushVal">60</span></label>
+          <input type="range" id="brush" min="1" max="300" value="60">
+        </div>
+      </div>
     </div>
+
     <aside class="pane side" aria-label="Token settings">
+      <div class="group sel-box" id="selOpts" hidden>
+        <span class="label">Selection</span>
+        <div class="seg" id="selOp">
+          <button data-v="new" aria-pressed="true">New</button>
+          <button data-v="add" aria-pressed="false">Add</button>
+          <button data-v="sub" aria-pressed="false">Subtract</button>
+        </div>
+        <p class="hint">New replaces the selection. Add and Subtract change it. <kbd>Shift</kbd> and <kbd>Alt</kbd> do the same.</p>
+        <div class="group" id="wandOpts" hidden>
+          <label class="label" for="wandTol">Fuzzy tolerance <span id="wandTolVal">60</span></label>
+          <input type="range" id="wandTol" min="0" max="160" value="60">
+          <p class="hint">Higher grabs a wider range of similar colors.</p>
+        </div>
+        <p class="hint" id="lassoHint">Drag around an area, or click points and click the first one to close.</p>
+        <p class="hint" id="wandHint" hidden>Click a color to select the connected area around it.</p>
+        <p class="hint">Restore and Erase respect the selection.</p>
+      </div>
+
       <div class="group" data-sec="template">
         <span class="label">Template</span>
         <div class="seg" id="tpl">
@@ -499,9 +575,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         </div>
         <p class="hint"><strong>Standard</strong>: standard tokens with little overhang.</p>
         <p class="hint"><strong>Oversized</strong>: overhang exceeds the grid square.</p>
-      </div>
-
-      <div class="group" data-sec="overhang">
         <span class="label">Overhang Regions</span>
         <div class="quad-wrap">
           <div class="quad" id="quad">
@@ -514,55 +587,11 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         </div>
       </div>
 
-      <div class="group" data-sec="tool">
-        <span class="label">Tool</span>
-        <div class="seg" id="mode">
-          <button data-v="move" aria-pressed="true">Move</button>
-          <button data-v="restore" aria-pressed="false">Restore</button>
-          <button data-v="erase" aria-pressed="false">Erase</button>
-          <button data-v="lasso" aria-pressed="false">Lasso</button>
-          <button data-v="wand" aria-pressed="false">Fuzzy</button>
-        </div>
-        <p class="hint">Move: drag to place, scroll to resize. Restore paints the image back. Erase removes it. Lasso and Fuzzy select areas.</p>
-        <label class="label" for="brush">Brush size <span id="brushVal">60</span></label>
-        <input type="range" id="brush" min="1" max="300" value="60">
-        <p class="hint">Size of the Restore and Erase brushes.</p>
-      </div>
-
-      <div class="group" data-sec="edits">
-        <span class="label">Edits and Shortcuts</span>
-        <div class="group" id="selOpts" hidden>
-          <span class="label">Selection</span>
-          <div class="seg" id="selOp">
-            <button data-v="new" aria-pressed="true">New</button>
-            <button data-v="add" aria-pressed="false">Add</button>
-            <button data-v="sub" aria-pressed="false">Subtract</button>
-          </div>
-          <p class="hint">New replaces the selection. Add and Subtract change it. <kbd>Shift</kbd> and <kbd>Alt</kbd> do the same.</p>
-          <div class="group" id="wandOpts" hidden>
-            <label class="label" for="wandTol">Fuzzy tolerance <span id="wandTolVal">60</span></label>
-            <input type="range" id="wandTol" min="0" max="160" value="60">
-            <p class="hint">Higher grabs a wider range of similar colors.</p>
-          </div>
-          <p class="hint" id="lassoHint">Drag around an area, or click points and click the first one to close.</p>
-          <p class="hint" id="wandHint" hidden>Click a color to select the connected area around it.</p>
-          <p class="hint">Restore and Erase respect the selection.</p>
-        </div>
-        <div class="row">
-          <button class="btn" id="autofit">Reset Image</button>
-          <button class="btn" id="clearStrokes">Remove Edits</button>
-        </div>
-        <p class="hint">Reset Image re-sizes, straightens and centers the image. Remove Edits clears all brush and selection edits.</p>
-        <p class="hint"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, <kbd>[</kbd> <kbd>]</kbd> size the brush.</p>
-      </div>
-
-      <div class="group" data-sec="scale">
+      <div class="group" data-sec="image">
+        <span class="label">Image</span>
         <label class="label" for="zoom">Image Scale</label>
         <input type="range" id="zoom" min="-3" max="3" step="0.005" value="0">
         <p class="hint">Makes the image bigger or smaller inside the ring.</p>
-      </div>
-
-      <div class="group" data-sec="turn">
         <label class="label" for="rot">Rotation <span id="rotVal">0°</span></label>
         <input type="range" id="rot" min="-180" max="180" step="0.5" value="0">
         <div class="row">
@@ -571,19 +600,11 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
           <button class="btn" id="flipH" title="Mirror the image left to right">Flip</button>
         </div>
         <p class="hint">Turns or mirrors the picked image. Brush edits and the selection turn with the token's own image.</p>
-      </div>
-
-      <div class="group" data-sec="background">
-        <span class="label">Background</span>
         <div class="row">
-          <button class="btn" id="bgQuick">Remove Background</button>
-          <button class="btn" id="bgUndo" disabled>Undo</button>
+          <button class="btn" id="autofit">Reset Image</button>
+          <button class="btn" id="clearStrokes">Remove Edits</button>
         </div>
-        <p class="hint">Removes the plain background touching the edges of the image.</p>
-        <label class="label" for="bgTol">Background tolerance <span id="bgTolVal">40</span></label>
-        <input type="range" id="bgTol" min="2" max="120" value="40">
-        <p class="hint">Raise it for uneven or shaded backgrounds. Lower it if parts of the character disappear.</p>
-        <p class="hint info" id="bgStatus"></p>
+        <p class="hint">Reset Image re-sizes, straightens and centers the image. Remove Edits clears all brush and selection edits.</p>
       </div>
 
       <div class="group" data-sec="ring">
@@ -607,6 +628,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
           <div class="pills" id="fxList"></div>
           <p class="hint" id="fxHint" hidden></p>
         </div>
+        <div class="tab-links">
         <button class="btn" id="rbOpen">Rings &amp; Backgrounds</button>
         <p class="hint">Manage rings &amp; backgrounds. Create dynamic rings and upload to foundry.</p>
         <div class="group" id="drRow" hidden style="gap:6px">
@@ -616,6 +638,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         <div class="group" id="tmRow" hidden style="gap:6px">
           <button class="btn" id="tmOpen">Turn Markers</button>
           <p class="hint">Pick the turn marker shown behind this token in combat, or upload your own.</p>
+        </div>
         </div>
         <div class="group" id="backGroup" hidden style="gap:6px">
           <div class="group" id="backSizeRow" hidden style="gap:6px">
@@ -632,6 +655,19 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         <p class="hint">Parts of the ring that reach inward sit over the image, except where Restore or an overhang region keeps it.</p>
       </div>
 
+      <div class="group" data-sec="background">
+        <span class="label">Background</span>
+        <div class="row">
+          <button class="btn" id="bgQuick">Remove Background</button>
+          <button class="btn" id="bgUndo" disabled>Undo</button>
+        </div>
+        <p class="hint">Removes the plain background touching the edges of the image.</p>
+        <label class="label" for="bgTol">Background tolerance <span id="bgTolVal">40</span></label>
+        <input type="range" id="bgTol" min="2" max="120" value="40">
+        <p class="hint">Raise it for uneven or shaded backgrounds. Lower it if parts of the character disappear.</p>
+        <p class="hint info" id="bgStatus"></p>
+      </div>
+
       <div class="group" data-sec="view">
         <span class="label">View Options</span>
         <label class="check"><input type="checkbox" id="showGhost" checked> Show cropped image</label>
@@ -642,6 +678,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       </div>
 
       <div class="group" data-sec="save">
+        <span class="label">File and Quality</span>
         <label class="label" for="outName">File name</label>
         <input type="text" id="outName" spellcheck="false">
         <div class="group" style="gap:6px">
@@ -650,10 +687,14 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         </div>
         <p class="hint">Size comes from the template unless you pick one. Higher quality means sharper, larger files.</p>
         <p class="hint info" id="bakeInfo" hidden>The custom ring is saved into the token image.</p>
-        <button class="btn primary" id="saveOne" disabled>Save Token</button>
+      </div>
+
+      <div class="group" data-sec="keys">
+        <span class="label">Tools and Shortcuts</span>
+        <p class="hint">Move: drag to place, scroll to resize. Restore paints the image back. Erase removes it. Lasso and Fuzzy select areas. The brush size sets Restore and Erase.</p>
+        <p class="hint info"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, <kbd>[</kbd> <kbd>]</kbd> size the brush.</p>
       </div>
     </aside>
-    </div>
   </div>
 <section class="tabpanel" id="rb" hidden role="tabpanel" aria-labelledby="tabRb">
   <div class="lib-box rb-box">
@@ -829,6 +870,11 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
   </div>
 </section>
   </div>
+  <footer class="app-foot">
+    <button class="btn" id="closeTool" hidden>Close</button>
+    <button class="btn line" id="saveOne" disabled>Save Token</button>
+    <button class="btn primary" id="sendActor" hidden>Send to Actor</button>
+  </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="help-pop" id="helpPop" hidden role="dialog" aria-labelledby="helpTitle">
@@ -1337,7 +1383,7 @@ const TAB_PANELS = { rb: "rb", dr: "dr", tm: "tm", send: "sendDlg" };
 let tab = "studio";
 function showTab(t) {
   if (t === tab) return;
-  tab = t;
+  tab = t; document.querySelector(".app").dataset.tab = t;
   for (const [k, id] of Object.entries(TAB_PANELS)) $(id).hidden = k !== t;
   document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
   $("work").classList.toggle("behind", t !== "studio");
@@ -2232,7 +2278,7 @@ $("quad").onclick = (e) => {
   cur.keep[q] = !cur.keep[q]; markEdited(cur); syncControls(); draw();
 };
 $("mode").onclick = (e) => {
-  const v = e.target.dataset?.v; if (!v) return;
+  const v = e.target.closest("button")?.dataset.v; if (!v) return;
   mode = v; setSeg("mode", v); view.classList.toggle("brush", v === "restore" || v === "erase"); view.classList.toggle("cross", v === "lasso" || v === "wand");
   if (v !== "lasso") lasso = null;
   $("selOpts").hidden = v !== "lasso" && v !== "wand";
@@ -3511,7 +3557,7 @@ async function foundryRing(id) {
 }
 function attachHost(h, actorId) {
   host = h;
-  $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
+  $("actorPick").hidden = false; $("sendActor").hidden = false; $("closeTool").hidden = !host.close; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
   $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
   $("tabSend").hidden = false; $("tabDr").hidden = !host.dynamicRings; $("tabTm").hidden = !host.turnMarkers;
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
@@ -3529,6 +3575,7 @@ function attachHost(h, actorId) {
   });
 }
 function closeSend() { showTab("studio"); }
+$("closeTool").onclick = () => host?.close?.();
 $("sendActor").onclick = () => {
   if (!host) return;
   const id = $("actorSel").value;

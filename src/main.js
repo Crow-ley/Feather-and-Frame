@@ -580,6 +580,7 @@ class FeatherFrameApp extends ApplicationV2 {
       previewStart: (id) => this.previewStart(id),
       previewUpdate: (src, opts) => this.previewUpdate(src, opts),
       previewStop: () => this.previewStop(),
+      close: () => this.close(),
       ring: (id) => ringImage(getActor(id)),
       ringOnly: (id) => ringImage(getActor(id), "ring"),
       // Layers the tool needs to show ring effects in its own preview.
