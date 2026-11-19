@@ -797,7 +797,9 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
   const pf = portraitFile ?? (usePortrait && from ? (from.origFile ?? from.file) : null);
   // A portrait that is the token's own original is linked from its edit (linkPortrait).
   const link = portraitFile || !from ? null : { id: from.id, field: from.origFile ? "origFile" : "file" };
-  const portrait = pf ? { name: from?.outName ?? "portrait", ext: (pf.name?.match(/\.[^.]+$/) || [".webp"])[0].toLowerCase(), blob: pf, link } : null;
+  // The extension follows the data, since packed edits keep a .png name on WebP data.
+  const ext = /^image\/[a-z]+$/.test(pf?.type ?? "") ? `.${pf.type.slice(6).replace("jpeg", "jpg")}` : (pf?.name?.match(/\.[^.]+$/) || [".webp"])[0].toLowerCase();
+  const portrait = pf ? { name: from?.outName ?? "portrait", ext, blob: pf, link } : null;
   progress("Saving edits...");
   const edits = [];
   for (const item of sent) edits.push({ id: item.id, name: item.outName, json: await tool.exportEdit(item.id, portrait?.link?.id === item.id ? portrait.link.field : null) });
@@ -935,7 +937,7 @@ async function applyPackage(actor, pkg, progress = () => {}) {
       placedSrc = () => pool[Math.floor(Math.random() * pool.length)];
     }
     for (const scene of game.scenes) {
-      const ups = scene.tokens.filter((t) => t.actorId === actor.id).map((t) => ({ _id: t.id, ...tokenUpdate(placedSrc(), t) }));
+      const ups = scene.tokens.filter((t) => t.actorId === actor.id && t.isOwner).map((t) => ({ _id: t.id, ...tokenUpdate(placedSrc(), t) }));
       if (ups.length) { await scene.updateEmbeddedDocuments("Token", ups); placed += ups.length; }
     }
   }
@@ -1061,7 +1063,8 @@ async function applyForms(actor, pkg, progress) {
   } else {
     // Every form removed: the actor is back to one token, and keeps its default form's edit.
     const kept = plan.gone.find((f) => f.id === plan.curDef) ?? plan.gone[0];
-    Object.assign(update, { [`flags.${ID}.forms`]: null, [`flags.${ID}.defaultForm`]: null, [`flags.${ID}.edits`]: formEdits(kept ? [kept] : []), [`prototypeToken.flags.${ID}.form`]: null });
+    Object.assign(update, { [`flags.${ID}.forms`]: null, [`flags.${ID}.defaultForm`]: null, [`flags.${ID}.edits`]: formEdits(kept ? [kept] : []), [`prototypeToken.flags.${ID}.form`]: null },
+      prefixed(sizeUpdate(actor._source.prototypeToken, null), "prototypeToken."));
   }
 
   progress(`Updating ${actor.name}...`);
@@ -1072,7 +1075,7 @@ async function applyForms(actor, pkg, progress) {
     if (pkg.updatePlaced) {
       const changed = new Set(plan.list.filter(formLookChanged).map((l) => l.id));
       for (const scene of game.scenes) {
-        const ups = scene.tokens.filter((t) => t.actorId === actor.id).map((t) => {
+        const ups = scene.tokens.filter((t) => t.actorId === actor.id && t.isOwner).map((t) => {
           const id = t.getFlag(ID, "form");
           return { _id: t.id, ...(changed.has(id) ? formUpdate(byId.get(id), t._source) : {}), ...markerUpdate, ...dispositionUpdate };
         }).filter((u) => Object.keys(u).length > 1);
@@ -1525,7 +1528,7 @@ async function rewearPlaced(actor, goneIds, form) {
   let n = 0;
   for (const scene of game.scenes) {
     const ups = scene.tokens.filter((t) => t.actorId === actor.id && gone.has(t.getFlag(ID, "form")) && t.isOwner)
-      .map((t) => ({ _id: t.id, ...(form ? formUpdate(form, t._source) : { [`flags.${ID}.form`]: null }) }));
+      .map((t) => ({ _id: t.id, ...(form ? formUpdate(form, t._source) : { [`flags.${ID}.form`]: null, ...sizeUpdate(t._source, null) }) }));
     if (ups.length) { await scene.updateEmbeddedDocuments("Token", ups); n += ups.length; }
   }
   return n;
@@ -1705,7 +1708,11 @@ async function recutTokens(actors) {
       bg = await backgroundTool();
       for (const a of ready) {
         try { await recutActor(a, bg.tool, sheet); updated++; }
-        catch (e) { failed.push(`${a.name} (${e?.message ?? e})`); console.warn(`${TITLE} | token update: ${a.name}`, e); }
+        catch (e) {
+          failed.push(`${a.name} (${e?.message ?? e})`); console.warn(`${TITLE} | token update: ${a.name}`, e);
+          // Art too big to open will never rebuild, so its note goes.
+          if (e?.tooBig) await a.update({ [`flags.${ID}.ring`]: null }).catch(() => {});
+        }
         await new Promise((r) => setTimeout(r, 150));
       }
     } catch (e) { failed.push(`all (${e?.message ?? e})`); console.warn(`${TITLE} | token update`, e); }
