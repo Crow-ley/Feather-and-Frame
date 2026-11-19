@@ -1317,11 +1317,17 @@ document.addEventListener("keydown", (e) => {
 // Loading
 const cleanName = (n) => stem(n).replace(/[\s_-]*(no[\s_-]?blue|no[\s_-]?mist|transparent)$/i, "");
 const imageFiles = (list) => [...list].filter((f) => f.type.startsWith("image/") || /\.(webp|png|jpe?g)$/i.test(f.name));
+// Art over this many pixels can run the browser out of memory once decoded.
+const MAX_PIXELS = 40e6;
+function sizeCheck(img) {
+  if (img.naturalWidth * img.naturalHeight <= MAX_PIXELS) return;
+  throw Object.assign(new Error(`the image is too big (${img.naturalWidth} × ${img.naturalHeight}). Use one under 40 megapixels`), { tooBig: true });
+}
 // A new token from an image file, placed by Auto-fit.
 async function makeItem(f) {
   const url = URL.createObjectURL(f);
   const img = new Image(); img.src = url;
-  try { await loaded(img); } catch (e) { URL.revokeObjectURL(url); throw e; }
+  try { await loaded(img); sizeCheck(img); } catch (e) { URL.revokeObjectURL(url); throw e; }
   const it = { id: Math.random().toString(36).slice(2), name: f.name, file: f, outName: cleanName(f.name), img, w: img.naturalWidth, h: img.naturalHeight,
     tpl: "standard", keep: { tl: true, tr: true, bl: false, br: false }, strokes: [], layers: [], s: 1, ox: 0, oy: 0, saved: false };
   it.small = alphaSample(img);
@@ -1337,7 +1343,7 @@ async function addFiles(list) {
       addRow(it);
       added.push(it);
       if (!cur) select(it);
-    } catch (e) { toast("Couldn't read " + f.name + ". Try PNG or WebP.", true); }
+    } catch (e) { toast(e?.tooBig ? `Couldn't add ${f.name}: ${e.message}.` : "Couldn't read " + f.name + ". Try PNG or WebP.", true); }
   }
   updateListState(); persistSoon();
   return added;
@@ -1411,14 +1417,14 @@ async function addLayers(it, list, at) {
   const T = TPL[it.tpl], fresh = [];
   for (const [i, f] of files.entries()) {
     try {
-      let img = new Image(); img.src = URL.createObjectURL(f); await loaded(img);
+      let img = new Image(); img.src = URL.createObjectURL(f); await loaded(img); sizeCheck(img);
       const small = await shrinkArt(img, f);
       if (small) img = small.img;
       const l = { id: Math.random().toString(36).slice(2), name: cleanName(f.name), file: small?.file ?? f, img, w: img.naturalWidth, h: img.naturalHeight, hidden: false, under: false };
       l.small = alphaSample(img);
       placeLayer(it, l, (at?.x ?? T.cx) + i * 30, (at?.y ?? T.cy) + i * 30);
       fresh.push(l);
-    } catch (e) { toast("Couldn't read " + f.name + ". Try PNG or WebP.", true); }
+    } catch (e) { toast(e?.tooBig ? `Couldn't add ${f.name}: ${e.message}.` : "Couldn't read " + f.name + ". Try PNG or WebP.", true); }
   }
   if (!fresh.length) return;
   recLayers(it);
@@ -1546,7 +1552,7 @@ async function serialize(it) {
   return snap;
 }
 async function restore(snap) {
-  const img = new Image(); img.src = URL.createObjectURL(snap.file); await loaded(img);
+  const img = new Image(); img.src = URL.createObjectURL(snap.file); await loaded(img); sizeCheck(img);
   // One canvas per clip blob, shared by its strokes.
   const canvases = new Map();
   const clipCanvas = (png) => {
@@ -1565,7 +1571,7 @@ async function restore(snap) {
   const layers = [];
   for (const l of snap.layers ?? []) {
     try {
-      const li = new Image(); li.src = URL.createObjectURL(l.file); await loaded(li);
+      const li = new Image(); li.src = URL.createObjectURL(l.file); await loaded(li); sizeCheck(li);
       layers.push({ ...l, img: li, w: li.naturalWidth, h: li.naturalHeight, small: alphaSample(li) });
     } catch (e) { /* skip */ }
   }
@@ -3483,12 +3489,14 @@ $("sendActor").onclick = () => {
   const id = $("actorSel").value;
   if (!id) return toast("Choose an actor first, or drag one onto the actor box.", true);
   // An open face only goes to its own actor, as a form.
-  if (cur?.face) {
-    if (faceActor(cur) !== id) return toast("This face belongs to another actor. Pick that actor to send it.", true);
-    cur.faceEdited = true;
-  }
+  if (cur?.face && faceActor(cur) !== id) return toast("This face belongs to another actor. Pick that actor to send it.", true);
+  // syncForms closes a face whose form is gone, and says so.
+  const was = cur;
+  syncForms();
+  if (was?.face && cur !== was) return;
+  if (cur?.face) { cur.faceEdited = true; syncForms(); }
   // Held Faces tab changes make this a forms send, which can go without an image.
-  syncForms(); sendForms = formsPayload();
+  sendForms = formsPayload();
   if (cur?.face && !sendForms) return toast("This face's form isn't on the actor any more.", true);
   if (!cur && !sendForms) return toast("Upload an image first.", true);
   const hostPrefs = host.prefs();
@@ -3697,7 +3705,6 @@ async function packNow(b) {
     return w?.type === "image/webp" && w.size < b.size ? w : b;
   } catch (e) { return b; }
 }
-// Keeps the file's name so a portrait link still matches it; only the data changes.
 const packFile = async (f) => { const b = await packBlob(f); return b === f ? f : new File([b], f.name, { type: b.type }); };
 // skip names the field a portrait link replaces, so it isn't packed.
 async function exportEdit(id, skip = null) {
@@ -3838,6 +3845,18 @@ function syncForms() {
   const id = $("actorSel").value, tab = $("tabForms");
   formsNow = id ? host?.forms?.(id) ?? null : null;
   tab.hidden = !host?.forms;
+  // Open faces whose form is gone close, with a warning if they had edits.
+  if (formsNow) {
+    const ids = new Set(formsNow.list.map((f) => f.id));
+    let lost = 0;
+    for (const [key, it] of faceItems) {
+      if (!key.startsWith(id + "|") || ids.has(it.formId)) continue;
+      faceItems.delete(key);
+      if (it.faceEdited) lost++;
+      if (cur === it) leaveFace();
+    }
+    if (lost) toast(`${lost} open face${lost > 1 ? "s were" : " was"} closed because ${lost > 1 ? "their forms were" : "its form was"} removed from the actor. The unsent edits are lost.`, true);
+  }
   // Tokens removed from the list drop out of every plan.
   for (const p of formPlans.values()) p.added = p.added.filter((i) => items.some((it) => it.id === i));
   keepFaces();
