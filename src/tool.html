@@ -26,6 +26,7 @@
   --scrim: rgba(8,6,10,.72);
   --accent-soft: color-mix(in srgb, var(--brass) 35%, var(--raise));
   --r-lg: 10px; --r: 8px; --r-sm: 6px; --r-xs: 4px; --r-pill: 999px;
+  --dlg-head: transparent;
   color-scheme: dark;
 }
 /* Modern theme: the Dice Clutch look. Themes only change these values and a few type styles, never layout. */
@@ -47,6 +48,7 @@
   --scrim: rgba(0,0,0,.7);
   --accent-soft: color-mix(in srgb, var(--brass) 14%, transparent);
   --r-lg: 0; --r: 0; --r-sm: 0; --r-xs: 0; --r-pill: 0;
+  --dlg-head: #000;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -384,6 +386,65 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .app[data-tab="send"] #sendActor { display: none; }
 @media (max-width: 900px) { .toolstrip { flex-wrap: wrap; } .actor-bar { flex-wrap: wrap; } }
 :root[data-theme="modern"] .toolbtns span, :root[data-theme="modern"] .btn.line, :root[data-theme="modern"] .app-foot .btn.primary, :root[data-theme="modern"] .selbar .btn { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
+/* 3.0 library tabs and Send: cards, section heads, boxes, dialogs */
+.rb-lists .lib-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.lib-card { padding: 0; gap: 0; overflow: hidden; background: var(--panel); text-align: left; }
+.lib-card[aria-current="true"] { box-shadow: 0 0 0 1px var(--brass); }
+.lib-card .pic { position: relative; width: 100%; border-radius: 0; border-bottom: 1px solid var(--line); padding: 8%; background-origin: content-box; }
+.lib-card .pic canvas { position: absolute; inset: 0; }
+.lib-meta { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; min-width: 0; }
+.lib-card .lib-meta input { text-align: left; }
+.lib-name { font-size: .92rem; min-height: 28px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-tags { font-size: .78rem; min-height: 1.2em; }
+.lib-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib-card .lib-acts .btn { flex: 1 1 auto; padding: 4px 8px; font-size: .8rem; white-space: nowrap; }
+.lib-card[aria-current="true"] .lib-acts .use { border-color: var(--brass); background: var(--accent-soft); }
+.btn[data-armed="1"] { border-color: var(--brass); color: var(--brass); }
+.lib-badge { position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 1px 6px; font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; color: var(--fg); background: rgba(0,0,0,.72); border: 1px solid var(--line); border-radius: var(--r-xs); }
+.lib-badge.on { color: var(--brass); border-color: var(--brass); }
+/* Section heads: title, a rule to the buttons, the scale slider underneath */
+.rb-sec { margin-bottom: 4px; }
+.rb-sec h3 { display: flex; align-items: center; gap: 10px; }
+.rb-sec h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+#dr .rb-sec h3 { flex: 1; }
+.rb-lists > .hint { margin: 0 0 6px; }
+#drPicked { padding-top: 8px; border-top: 1px solid var(--line); text-align: center; }
+#tmPicked { text-align: center; }
+#tm .rb-canvas canvas { width: 80%; margin: 0 auto; }
+/* Send: one column of boxes */
+#sendDlg > .lib-box { background: none; border: 0; }
+#sendDlg .lib-head { align-self: center; width: min(620px, 100%); justify-content: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--brass); border-radius: var(--r); background: var(--panel); margin-top: 4px; }
+#sendDlg .lib-head h2 { text-align: left; }
+#sendDlg .send-body { width: min(620px, 100%); padding: 10px 0; gap: 10px; align-items: stretch; }
+.sbox { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.sbox:not(:has(> :not([hidden]))) { display: none; }
+.sbox-head { margin-bottom: 2px; }
+.send-body .sbox .hint { margin: -2px 0 4px 26px; }
+.send-body .sbox > .row, .send-body .sbox > .hint.info { margin-left: 0; }
+.send-body .sbox > .send-mode-note { margin: 0; }
+.sbox .send-mode { width: 100%; flex-wrap: nowrap; margin: 0; }
+.sbox .send-mode .label { flex: none; margin: 0 6px 0 0; }
+.sbox .send-mode .seg { flex: 1; }
+.send-body .sbox .wild-list { margin-left: 0; width: 100%; max-width: none; border: 0; padding: 0; }
+.wild-row { padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raise); }
+.wild-row span { max-width: none; flex: 1; }
+#sendDlg .send-body { flex: 0 1 auto; }
+#sendDlg .send-foot { width: min(620px, 100%); justify-content: flex-end; border-top: 0; padding: 4px 0 10px; }
+/* Status lines in Send and the dialogs */
+.send-status:not(:empty) { align-self: stretch; padding: 8px 10px; border-left: 3px solid var(--line); background: var(--raise); color: var(--fg); }
+.send-status.ok { border-left-color: var(--ok); color: var(--fg); }
+.send-status.err { border-left-color: var(--blood); color: var(--fg); }
+/* Small dialogs over a tab */
+.lib > .send-box { width: min(440px, 100%); max-width: none; border-color: var(--line); box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+.lib > .send-box .lib-head { justify-content: flex-start; background: var(--dlg-head); }
+.lib > .send-box .send-body { align-items: stretch; gap: 8px; padding: 16px; }
+.lib > .send-box .send-body .hint { margin: 0; }
+.lib > .send-box .send-foot { justify-content: flex-end; background: var(--bg); }
+:root[data-theme="modern"] .lib-card .lib-acts .btn, :root[data-theme="modern"] .lib-badge, :root[data-theme="modern"] .sbox-head { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; }
+:root[data-theme="modern"] .rb-sec h3::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--brass); }
+:root[data-theme="modern"] .sbox-head { display: flex; align-items: center; gap: 8px; }
+:root[data-theme="modern"] .sbox-head::before { content: ""; width: 7px; height: 7px; background: var(--brass); }
+:root[data-theme="modern"] #sendDlg .lib-head h2 { text-transform: none; letter-spacing: 0; font: 600 1.2rem/1.2 var(--body); }
 /* Modern theme type styles */
 :root[data-theme="modern"] h1 { font: 600 1rem/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); }
 :root[data-theme="modern"] .lib-head h2, :root[data-theme="modern"] .help-head h2, :root[data-theme="modern"] .rb-sec h3 { font: 600 .85rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); }
@@ -730,7 +791,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
             </div>
           </div>
         </div>
-        <button class="btn" id="rbCreate" hidden>Create Dynamic Ring</button>
+        <button class="btn line" id="rbCreate" hidden>Create Dynamic Ring</button>
       </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Saved Rings</h3>
@@ -813,7 +874,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
             </div>
           </div>
         </div>
-        <button class="btn" id="tmSave" hidden>Save as New Turn Marker</button>
+        <button class="btn line" id="tmSave" hidden>Save as New Turn Marker</button>
       </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Turn Markers</h3>
@@ -828,38 +889,46 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
   <div class="lib-box send-box">
     <div class="lib-head"><h2 id="sendTitle">Send to Actor</h2></div>
     <div class="send-body">
-      <label class="check"><input type="checkbox" id="sendPortrait"> Original image as portrait</label>
-      <p class="hint">Saves the originally uploaded image as the character sheet portrait.</p>
-      <div class="row portrait-from" id="sendPortraitFromRow" hidden>
-        <label for="sendPortraitFrom">Portrait from</label>
-        <select id="sendPortraitFrom" title="Which token's original image becomes the portrait"></select>
+      <div class="sbox">
+        <span class="label sbox-head">Portrait</span>
+        <label class="check"><input type="checkbox" id="sendPortrait"> Original image as portrait</label>
+        <p class="hint">Saves the originally uploaded image as the character sheet portrait.</p>
+        <div class="row portrait-from" id="sendPortraitFromRow" hidden>
+          <label for="sendPortraitFrom">Portrait from</label>
+          <select id="sendPortraitFrom" title="Which token's original image becomes the portrait"></select>
+        </div>
+        <div class="row">
+          <button class="btn" id="sendPickPortrait">Alternative Portrait</button>
+          <input type="file" id="sendPortraitFile" accept="image/*" hidden>
+        </div>
+        <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
+        <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
       </div>
-      <div class="row">
-        <button class="btn" id="sendPickPortrait">Alternative Portrait</button>
-        <input type="file" id="sendPortraitFile" accept="image/*" hidden>
+      <div class="sbox">
+        <div class="row send-mode" id="sendModeRow">
+          <label class="label sbox-head" for="sendMode">Send as</label>
+          <div class="seg" id="sendModeSeg"><button type="button" data-v="single" aria-pressed="true">Single Token</button><button type="button" data-v="wild" aria-pressed="false">Wildcard Set</button></div>
+          <select id="sendMode" title="How this token goes to the actor" hidden>
+            <option value="single">Single Token</option>
+            <option value="wild">Wildcard Set</option>
+          </select>
+        </div>
+        <p class="hint info send-mode-note" id="sendModeNote" hidden></p>
+        <div class="send-sec" id="sendWildSec" hidden>
+          <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
+          <div class="wild-list" id="sendWildList"></div>
+          <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
+        </div>
       </div>
-      <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
-      <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
-      <div class="row send-mode" id="sendModeRow">
-        <label for="sendMode">Send as</label>
-        <select id="sendMode" title="How this token goes to the actor">
-          <option value="single">Single Token</option>
-          <option value="wild">Wildcard Set</option>
-        </select>
-      </div>
-      <p class="hint info send-mode-note" id="sendModeNote" hidden></p>
-      <div class="send-sec" id="sendWildSec" hidden>
-        <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
-        <div class="wild-list" id="sendWildList"></div>
-        <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
-      </div>
-      <div class="send-sec" id="sendPlacedSec">
-        <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
-        <p class="hint" id="sendPlacedHint">Also changes copies of this actor already on scenes.</p>
-      </div>
-      <div class="send-sec" id="sendMarkerSec" hidden>
-        <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
-        <p class="hint">Saves the marker you picked, at its size and color, as this actor's turn marker, with the chosen animation.</p>
+      <div class="sbox">
+        <div class="send-sec" id="sendPlacedSec">
+          <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
+          <p class="hint" id="sendPlacedHint">Also changes copies of this actor already on scenes.</p>
+        </div>
+        <div class="send-sec" id="sendMarkerSec" hidden>
+          <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
+          <p class="hint">Saves the marker you picked, at its size and color, as this actor's turn marker, with the chosen animation.</p>
+        </div>
       </div>
       <p class="hint info send-status" id="sendStatus"></p>
     </div>
@@ -1081,6 +1150,11 @@ function rememberRingSettings() {
 const LIB = { rings: "ring", backs: "background" };
 // Fills a grid with one kind's cards. The last fill's object URLs are freed first.
 const libUrls = { rings: [], backs: [] };
+// A small tag on a card's picture.
+function libBadge(text, on) {
+  const b = document.createElement("span"); b.className = "lib-badge" + (on ? " on" : ""); b.textContent = text;
+  return b;
+}
 async function fillLib(grid, kind) {
   const what = LIB[kind], inUse = kind === "rings" ? ringRec : backRec, use = kind === "rings" ? useRing : useBack;
   let recs = [];
@@ -1092,9 +1166,10 @@ async function fillLib(grid, kind) {
     const pic = document.createElement("button"); pic.className = "pic"; if (url) pic.style.backgroundImage = `url("${url}")`;
     pic.title = "Use this " + what; pic.setAttribute("aria-label", "Use " + name);
     pic.onclick = () => { use(rec); toast("Using " + name); };
-    c.append(pic);
-    const row = document.createElement("div"); row.className = "row";
-    const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
+    if (current) pic.append(libBadge("In Use", true));
+    const meta = document.createElement("div"); meta.className = "lib-meta";
+    const row = document.createElement("div"); row.className = "lib-acts";
+    const btn = document.createElement("button"); btn.className = "btn use"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
     if (rec) {
       const nm = document.createElement("input"); nm.type = "text"; nm.value = rec.name; nm.setAttribute("aria-label", what + " name");
       nm.onchange = () => { rec.name = nm.value.trim() || rec.name; RingDB.put(rec, kind).catch(() => {}); };
@@ -1104,12 +1179,12 @@ async function fillLib(grid, kind) {
         if (inUse?.id === rec.id) use(null); else renderRB();
         toast("Removed " + rec.name);
       });
-      row.append(btn, del); c.append(nm, row);
+      row.append(btn, del); meta.append(nm, row);
     } else {
-      const lbl = document.createElement("div"); lbl.textContent = name; lbl.style.fontSize = ".9rem";
-      row.append(lbl, btn); c.append(row);
+      const lbl = document.createElement("div"); lbl.className = "lib-name"; lbl.textContent = name;
+      row.append(btn); meta.append(lbl, row);
     }
-    grid.append(c);
+    c.append(pic, meta); grid.append(c);
   };
   if (kind === "rings") card(host ? "Foundry ring" : "Default ring", defaultRing, !ringRec, null);
   else card("No background", null, !backRec, null);
@@ -2585,11 +2660,13 @@ function renderDR() {
     const pic = document.createElement("button"); pic.className = "pic"; pic.dataset.ring = r.id;
     pic.title = "Show in the preview"; pic.setAttribute("aria-label", "Show " + r.label);
     pic.onclick = () => { drPicked = r.id; renderDR(); };
-    const nm = document.createElement("div"); nm.textContent = r.label; nm.style.fontSize = ".9rem";
-    const tags = document.createElement("div"); tags.className = "hint info";
-    tags.textContent = [r.world && "World ring", r.mine && "Custom", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
-    const row = document.createElement("div"); row.className = "row";
-    const use = document.createElement("button"); use.className = "btn";
+    if (r.world) pic.append(libBadge("World Ring", true));
+    else if (r.waiting) pic.append(libBadge("After Reload"));
+    const nm = document.createElement("div"); nm.className = "lib-name"; nm.textContent = r.label;
+    const tags = document.createElement("div"); tags.className = "hint info lib-tags";
+    tags.textContent = [r.world && "World ring", r.mine ? "Custom" : "Foundry", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
+    const row = document.createElement("div"); row.className = "lib-acts";
+    const use = document.createElement("button"); use.className = "btn use";
     if (r.world) { use.textContent = "World Ring"; use.disabled = true; }
     else twoClick(use, "Set as Active", "Confirm and Reload", async () => {
       use.disabled = true; use.textContent = "Reloading";
@@ -2608,7 +2685,8 @@ function renderDR() {
       });
       row.append(del);
     }
-    c.append(pic, nm, tags, row); grid.append(c);
+    const meta = document.createElement("div"); meta.className = "lib-meta"; meta.append(nm, tags, row);
+    c.append(pic, meta); grid.append(c);
   }
   $("drPicked").textContent = list.find((r) => r.id === drPicked)?.label ?? "";
   drawDR(); drCardPics();
@@ -2707,9 +2785,11 @@ function renderTM() {
     drawMarker(cv, null); // the ring alone until the marker loads
     pic.title = "Use this turn marker"; pic.setAttribute("aria-label", "Use " + m.label);
     pic.onclick = () => { useMarker(saved ? m.id : null); toast("Using " + m.label); };
-    const nm = document.createElement("div"); nm.textContent = m.label; nm.style.fontSize = ".9rem";
-    const row = document.createElement("div"); row.className = "row";
-    const use = document.createElement("button"); use.className = "btn"; use.textContent = current ? "In Use" : "Use"; use.onclick = pic.onclick;
+    if (!saved) pic.append(libBadge("World Default", current));
+    else if (current) pic.append(libBadge("In Use", true));
+    const nm = document.createElement("div"); nm.className = "lib-name"; nm.textContent = m.label;
+    const row = document.createElement("div"); row.className = "lib-acts";
+    const use = document.createElement("button"); use.className = "btn use"; use.textContent = current ? "In Use" : "Use"; use.onclick = pic.onclick;
     row.append(use);
     if (saved && tmData.canRemove) {
       const del = document.createElement("button"); del.className = "btn";
@@ -2720,7 +2800,8 @@ function renderTM() {
       });
       row.append(del);
     }
-    c.append(pic, nm, row); grid.append(c);
+    const meta = document.createElement("div"); meta.className = "lib-meta"; meta.append(nm, row);
+    c.append(pic, meta); grid.append(c);
   };
   card(tmData.world, false);
   for (const m of tmData.list) card(m, true);
@@ -3631,6 +3712,7 @@ function fillWild(id) {
 const sendMode = () => (sendForms ? "forms" : $("sendMode").value);
 function syncMode() {
   const mode = sendMode(), wild = mode === "wild", forms = mode === "forms";
+  document.querySelectorAll("#sendModeSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === $("sendMode").value));
   $("sendWildSec").hidden = !wild; $("sendWildAddRow").hidden = !wild || !wildInfo;
   $("sendGo").textContent = wild ? "Send Wildcard Set" : forms ? "Send Forms" : "Send to Actor";
   $("sendPlacedHint").textContent = forms ? "Also changes tokens on scenes that wear a form you changed." : "Also changes copies of this actor already on scenes.";
@@ -3642,6 +3724,8 @@ function syncMode() {
   syncPortraitFrom();
 }
 $("sendMode").onchange = syncMode;
+// The Send as buttons set the hidden select.
+document.querySelectorAll("#sendModeSeg button").forEach((b) => { b.onclick = () => { $("sendMode").value = b.dataset.v; syncMode(); }; });
 // The tokens a send renders: the ticked set, the active forms, or the current token.
 function sendTokenIds() {
   if (sendMode() === "wild") return [...$("sendWildList").querySelectorAll("input:checked")].map((cb) => cb.value);
