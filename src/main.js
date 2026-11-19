@@ -724,7 +724,7 @@ class FeatherFrameApp extends ApplicationV2 {
     if (!tool?.current() && !forms) throw new Error("Load an image first.");
     await this.previewStop();
 
-    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard: forms ? null : wildcard, portraitFrom, marker, disposition, effects, forms }, progress);
+    const pkg = await buildPackage(actor, tool, { usePortrait, portraitFile, updatePlaced, wildcard, portraitFrom, marker, disposition, effects, forms }, progress);
     // Changes that upload nothing don't need the GM.
     const ask = needsApproval(!!pkg.wildcard) && (pkg.tokens.length || pkg.portrait);
     const message = ask ? await requestApproval(pkg, progress) : await applyPackage(actor, pkg, progress);
@@ -771,14 +771,13 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
     // Faces opened from the Faces tab aren't in the token list.
     const all = tool.allItems?.() ?? tool.items();
     sent = [];
-    const list = (Array.isArray(forms.list) ? forms.list : []).map((e) => {
+    const list = forms.list.map((e) => {
       const item = e?.item ? all.find((i) => i.id === e.item) : null;
       if (e?.item && !item) throw new Error("A token picked as a form isn't in the token list any more.");
       if (item) sent.push(item);
       return { ...e, token: item ? sent.length - 1 : null };
     });
     forms = formsChoice({ ...forms, list }, sent.length);
-    if (!forms) throw new Error("There are no form changes to send.");
   }
   if (wildcard) {
     if (sent.some((i) => i.tpl !== it.tpl)) throw new Error("A wildcard set can't mix Standard and Oversized tokens.");
@@ -792,15 +791,16 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
     if (blob.type !== "image/webp") throw new Error("This browser can't write WebP files.");
     tokens.push({ id: item.id, name: item.outName, tpl: item.tpl, blob });
   }
-  // A set's or a forms send's portrait can come from any of its tokens.
-  const from = ((wildcard || forms) && portraitFrom && sent.find((i) => i.id === portraitFrom)) || it;
+  // A set's portrait can come from any of its tokens; a forms send's only from its own.
+  const from = forms ? (sent.find((i) => i.id === portraitFrom) ?? sent[0] ?? null)
+    : (wildcard && portraitFrom && sent.find((i) => i.id === portraitFrom)) || it;
   const pf = portraitFile ?? (usePortrait && from ? (from.origFile ?? from.file) : null);
   // A portrait that is the token's own original is linked from its edit (linkPortrait).
   const link = portraitFile || !from ? null : { id: from.id, field: from.origFile ? "origFile" : "file" };
   const portrait = pf ? { name: from?.outName ?? "portrait", ext: (pf.name?.match(/\.[^.]+$/) || [".webp"])[0].toLowerCase(), blob: pf, link } : null;
   progress("Saving edits...");
   const edits = [];
-  for (const item of sent) edits.push({ id: item.id, name: item.outName, json: await tool.exportEdit(item.id) });
+  for (const item of sent) edits.push({ id: item.id, name: item.outName, json: await tool.exportEdit(item.id, portrait?.link?.id === item.id ? portrait.link.field : null) });
   // Not offered to users who need GM approval.
   let turnMarker = null;
   if (marker && !needsApproval(!!wildcard)) { progress("Rendering turn marker..."); turnMarker = await tool.encodeMarker(); }
@@ -809,8 +809,7 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
     updatePlaced: !!updatePlaced, tokens, portrait, edits, items: sent, marker: turnMarker, disposition: validDisposition(disposition),
     effects: baked ? null : validEffects(effects), forms };
 }
-// The forms part of a send, from the tool or a player's request: the forms wanted in order, the ones to remove,
-// and the default. An entry with a token number gets that token as its image. Throws on anything malformed.
+// Checks the forms part of a send: forms in order, ones to remove, the default. Throws on bad input.
 function formsChoice(p, nTokens) {
   if (!p || typeof p !== "object" || !Array.isArray(p.list)) return null;
   if (p.list.length > MAX_FORMS) throw new Error(`An actor can keep ${MAX_FORMS} forms at most.`);
@@ -955,9 +954,8 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   return `Sent to ${actor.name}: ${parts.join(", ")}.`;
 }
 
-// Turn marker and disposition, for every kind of send. Adds them to the actor update and returns the token parts.
 async function sharedParts(actor, pkg, update, progress) {
-  // An edited marker is uploaded; an unedited or video one is linked. Custom mode uses the token's own marker.
+  // An edited marker is uploaded; an unedited or video one is linked.
   let markerUpdate = null;
   if (pkg.marker) {
     let src = pkg.marker.src ?? null;
@@ -973,21 +971,18 @@ async function sharedParts(actor, pkg, update, progress) {
   return { markerUpdate, dispositionUpdate };
 }
 
-// Uploads the portrait, if any, and sets it on the actor update.
 async function portraitOf(actor, pkg, update, progress) {
   if (!pkg.portrait) return null;
   progress("Uploading the portrait...");
   const p = pkg.portrait;
-  // An edit can link to its token's portrait, so that file is named after the token and only its own sends replace it.
-  // Other portraits get their own name. The plain -portrait name is left for edits from older versions.
-  const tag = p.link?.id ? safeName(p.link.id).slice(0, 32) : "alt";
-  const path = await upload(new File([p.blob], `${fileName(actor)}-portrait-${tag}${p.ext}`, { type: p.blob.type || "image/webp" }), actorFolder(actor));
+  // Forms and sets name each linked portrait after its token; a single send reuses one file.
+  const tag = !(pkg.forms || pkg.wildcard) ? "" : `-${p.link?.id ? safeName(p.link.id).slice(0, 32) : "alt"}`;
+  const path = await upload(new File([p.blob], `${fileName(actor)}-portrait${tag}${p.ext}`, { type: p.blob.type || "image/webp" }), actorFolder(actor));
   update.img = path;
   return path;
 }
 
-// The forms list a forms send will leave, worked out before anything is uploaded. Entries naming a form that's
-// gone since the tool showed it are skipped; forms the send doesn't mention or remove stay, at the end.
+// The forms list after this send; forms it doesn't name stay at the end.
 function formsPlan(actor, choice) {
   const forms = validForms(actor);
   // The first forms send keeps the token the actor already had.
@@ -1008,10 +1003,8 @@ function formsPlan(actor, choice) {
   return { list, gone, original, curDef, def, before: forms };
 }
 const sizeKey = (s) => (s ? `${s.width}x${s.height}` : "");
-// Whether a form gets a new look: a new image or a new size.
 const formLookChanged = (l) => !l.old || l.token !== null || sizeKey(l.size) !== sizeKey(l.old.size);
 
-// What a forms send changes, in short phrases for the GM's dialog and the result message.
 function formsChanges(plan) {
   const q = (list) => list.map((l) => `"${l.name}"`).join(", ");
   const out = [];
@@ -1030,8 +1023,7 @@ function formsChanges(plan) {
   return out;
 }
 
-// A forms send: uploads each new image with its edit beside it, then writes the whole list, the default and the
-// prototype token in one actor update. Placed tokens on a changed form follow it; those on a removed one move to the default.
+// Uploads new form images and edits, then updates the actor once.
 async function applyForms(actor, pkg, progress) {
   const plan = formsPlan(actor, pkg.forms), said = formsChanges(plan);
   const name = fileName(actor), formFolder = `${actorFolder(actor)}/forms`;
@@ -1297,7 +1289,7 @@ async function handleRequest(reqId, userId, text) {
 
     // Ask the GM.
     const esc = escapeHtml;
-    const pics = tokens.slice(0, 12).map((t) => `<img src="${esc(t.data)}" alt="" style="width:72px;height:72px;object-fit:contain;border:1px solid #444;border-radius:6px;background:#111">`).join("");
+    const pics = tokens.map((t) => `<img src="${esc(t.data)}" alt="" style="width:72px;height:72px;object-fit:contain;border:1px solid #444;border-radius:6px;background:#111">`).join("");
     const changes = [
       forms ? (tokens.length ? `${tokens.length} form image${tokens.length > 1 ? "s" : ""}` : "changes to the forms")
         : wildcard ? `${tokens.length} tokens as a wildcard set${wildcard.add ? " (added to the existing set)" : ""}` : "a new token",
@@ -1309,9 +1301,9 @@ async function handleRequest(reqId, userId, text) {
     ].filter(Boolean);
     const content = `
       <p><strong>${esc(user.name)}</strong> wants to send ${esc(changes[0])} to <strong>${esc(actor.name)}</strong>.</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${pics}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;max-height:240px;overflow-y:auto">${pics}</div>
       ${formsSaid.length ? `<p>Forms: ${esc(formsSaid.join(", "))}.</p>` : ""}
-      ${portrait ?`<p>Portrait:</p><img src="${esc(portrait.data)}" alt="" style="max-width:120px;max-height:120px;border-radius:6px">` : ""}
+      ${portrait ? `<p>Portrait:</p><img src="${esc(portrait.data)}" alt="" style="max-width:120px;max-height:120px;border-radius:6px">` : ""}
       ${changes.length > 1 ? `<p>Also changes: ${esc(changes.slice(1).join(", "))}.</p>` : ""}
       <p>Approving uploads these files to your token folders and updates the actor.</p>`;
     const choice = await foundry.applications.api.DialogV2.wait({
@@ -1398,8 +1390,8 @@ function validEdit(json) {
   if (doc?.format !== "feather-and-frame-edit" || !it || typeof it !== "object" || !file(it.file)) return false;
   if (it.origFile != null && !file(it.origFile)) return false;
   if (it.strokes != null && !Array.isArray(it.strokes)) return false;
-  // Layers carry their art as data URLs too. The tool allows 12.
-  if (it.layers != null && !(Array.isArray(it.layers) && it.layers.length <= 12 && it.layers.every((l) => l && typeof l === "object" && file(l.file)))) return false;
+  // Layers carry their art as data URLs too.
+  if (it.layers != null && !(Array.isArray(it.layers) && it.layers.length <= MAX_LAYERS && it.layers.every((l) => l && typeof l === "object" && file(l.file)))) return false;
   return (it.strokes ?? []).every((s) => s && typeof s === "object" && (!s.clip || (typeof s.clip.png === "string" && DATA_URL.test(s.clip.png))));
 }
 // One saved edit as { text }, { missing: true } or { damaged: true }.
@@ -1411,7 +1403,6 @@ async function readEditResult(e) {
     return validEdit(text) ? { text } : { damaged: true };
   } catch (err) { return { missing: true }; }
 }
-// One saved edit's text, or null if it can't be read.
 const readEdit = async (e) => (await readEditResult(e)).text ?? null;
 async function loadEdits(actor) {
   if (!actor || !canUse(actor)) throw new Error("You can't open this actor's edits.");
@@ -1425,12 +1416,10 @@ async function loadEdits(actor) {
 }
 
 // Token forms
-// Named versions of an actor's token. The default one is on the prototype token, so new drags use it.
-// The actor's owner can write these flags and a GM's client acts on them, so every value is checked when read.
-const MAX_FORMS = 50;
+// Owners write these flags, so every value is checked on read.
+const MAX_FORMS = 50, MAX_LAYERS = 12;
 const FORM_ID = /^[a-z0-9]{1,32}$/i;
 const formName = (n) => String(n ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-// A number from min to max, else null.
 const inRange = (v, min, max) => {
   const n = (typeof v === "number" || typeof v === "string") && v !== "" ? Number(v) : NaN;
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
@@ -1451,7 +1440,6 @@ function formPathOk(p, ext) {
   return !!base && new URL(dir).pathname.includes(`/${base}/`);
 }
 
-// The actor's forms in order. Malformed ones are left out.
 function validForms(actor) {
   const list = actor?.getFlag?.(ID, "forms");
   if (!Array.isArray(list)) return [];
@@ -1474,8 +1462,7 @@ const formEdits = (forms) => forms.filter((f) => f.edit).map((f) => ({ id: f.id,
 // A placed token's forms belong to its world actor, for unlinked tokens too.
 const formActor = (doc) => (doc?.actorId ? game.actors.get(doc.actorId) ?? null : null);
 
-// A form with its own size locks the token's size against dnd5e and PF2e. The old size and locks are kept on the
-// token and come back with the next form that has no size of its own.
+// A sized form locks the token size; a sizeless one restores the saved size.
 function sizeUpdate(src, size) {
   const saved = src?.flags?.[ID]?.baseSize, size0 = validSize(saved), sys = game.system?.id, u = {};
   const base = size0 && { ...size0, lockSize: saved.lockSize, link: saved.link };
@@ -1492,7 +1479,7 @@ function sizeUpdate(src, size) {
   return u;
 }
 
-// What a token needs to wear a form. src is its source data; prefix "prototypeToken." aims it at the prototype.
+// Token data for wearing a form; prefix aims it at the prototype.
 function formUpdate(form, src, prefix = "") {
   const img = formSrc(form), on = ringOnBit(), old = Number(src?.ring?.effects) || 0;
   const u = form.baked
@@ -1517,7 +1504,6 @@ function originalForm(actor) {
     effects: ringOn ? validEffects((Number(tok.ring?.effects) || 0) & ~ringOnBit()) : null, size: null };
 }
 
-// Switches one placed token. Needs only ownership of the token, no upload.
 async function switchForm(doc, id) {
   const form = validForms(formActor(doc)).find((f) => f.id === id);
   if (!form) throw new Error("That form isn't on this actor any more.");
@@ -1533,21 +1519,19 @@ async function setDefaultForm(actor, id) {
   await actor.update({ ...formUpdate(form, actor._source.prototypeToken, "prototypeToken."), "prototypeToken.randomImg": false, [`flags.${ID}.defaultForm`]: id });
 }
 
-// Placed tokens wearing a removed form move to the default form, on every scene. No form left: just drop the stale id.
-// Returns how many tokens changed.
+// Moves placed tokens on a removed form to the default (or clears the id). Returns the count.
 async function rewearPlaced(actor, goneIds, form) {
-  if (actor.pack) return 0;
   const gone = new Set(goneIds);
   let n = 0;
   for (const scene of game.scenes) {
-    const ups = scene.tokens.filter((t) => t.actorId === actor.id && gone.has(t.getFlag(ID, "form")) && (t.isOwner || game.user.isGM))
+    const ups = scene.tokens.filter((t) => t.actorId === actor.id && gone.has(t.getFlag(ID, "form")) && t.isOwner)
       .map((t) => ({ _id: t.id, ...(form ? formUpdate(form, t._source) : { [`flags.${ID}.form`]: null }) }));
     if (ups.length) { await scene.updateEmbeddedDocuments("Token", ups); n += ups.length; }
   }
   return n;
 }
 
-// What the tool shows of an actor's forms. With none yet, the token from a single send shows as the form it would become.
+// The actor's forms for the tool, or its single-send token as one.
 function formsInfo(actor) {
   if (!actor || !canUse(actor)) return null;
   let forms = validForms(actor);
@@ -1557,7 +1541,7 @@ function formsInfo(actor) {
   return { list: forms.map((f) => ({ id: f.id, name: f.name, img: fullUrl(formSrc(f)), isDefault: f.id === def, size: f.size, original: f === original, hasEdit: !!f.edit })),
     canEdit: !!actor.isOwner, wildcard: !!wildcardSet(actor) };
 }
-// One form's saved edit, for opening that face in the tool. null when it has none or it's missing, { damaged: true } when it can't be parsed.
+// A form's edit text; null if missing, { damaged } if unreadable.
 async function formEditText(actor, formId) {
   if (!actor || !canUse(actor)) throw new Error("You can't open this actor's faces.");
   const forms = validForms(actor), list = forms.length ? forms : [originalForm(actor)].filter(Boolean);
@@ -1841,27 +1825,19 @@ class SizeLockApp extends ApplicationV2 {
   _replaceHTML(result, content) { content.replaceChildren(result); }
 }
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
 // Entry points
-// The tool window's page once it has started, or null.
-async function readyTool(actor) {
+// Opens the tool with an image in the token list, for other modules. Resolves true once added.
+async function openWithImage({ actor = null, image, name } = {}) {
   const app = openApp(actor);
-  if (!(app instanceof FeatherFrameApp)) return null;   // openApp already said why
-  try { await app.opening; } catch (e) { return null; }   // a reopened window still reads CLOSED until render gets going
+  if (!(app instanceof FeatherFrameApp)) return false;   // openApp already said why
+  try { await app.opening; } catch (e) { return false; }   // a reopened window still reads CLOSED until render gets going
   const started = Date.now();
   let tool = app.tool;
   while (!tool?.addFromUrl) {
-    if (app.state === ApplicationV2.RENDER_STATES.CLOSED || Date.now() - started > 8000) return null;
-    await wait(100);
+    if (app.state === ApplicationV2.RENDER_STATES.CLOSED || Date.now() - started > 8000) return false;
+    await new Promise((r) => setTimeout(r, 100));
     tool = app.tool;
   }
-  return tool;
-}
-// Opens the tool with an image in the token list, for other modules. Resolves true once added.
-async function openWithImage({ actor = null, image, name } = {}) {
-  const tool = await readyTool(actor);
-  if (!tool) return false;
   try { return await tool.addFromUrl(fullUrl(image), name); }
   catch (e) {
     console.error(`${TITLE} | open image`, e);
@@ -1929,8 +1905,7 @@ contextEntry.visible = contextEntry.condition;   // v14 name; v13 still reads co
 contextEntry.onClick = (event, li) => contextEntry.callback(li ?? event?.currentTarget);
 Hooks.on("getActorContextOptions", (app, options) => { options.push(contextEntry); });
 
-// Token HUD: a Forms palette to switch this token or pick the default, and a button that opens the tool.
-// v13 and v14 both open palettes through the HUD's togglePalette action, so the palette needs no code of its own.
+// Token HUD: forms palette and open button.
 const HUD_TEXT = {
   forms: "Forms",
   open: "Open in Feather & Frame",

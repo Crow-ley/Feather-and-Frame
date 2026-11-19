@@ -230,14 +230,12 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .send-status { margin-left: 0 !important; }
 .send-status:empty { display: none; }
 .portrait-from { gap: 8px; font-size: .9rem; flex-wrap: nowrap; }
-.portrait-from select { width: auto; max-width: 200px; padding: 3px 6px; text-overflow: ellipsis; }
+.portrait-from select, .send-mode select { width: auto; max-width: 200px; padding: 3px 6px; text-overflow: ellipsis; }
 .send-body .wild-list { margin-left: 24px; width: fit-content; max-width: calc(100% - 24px); padding-right: 14px; }
 .send-status.err { color: var(--blood); } .send-status.ok { color: var(--ok); }
 .send-foot { display: flex; justify-content: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .send-foot .btn { min-width: 110px; }
-.send-body > .send-mode { margin-left: 0; margin-top: 4px; gap: 8px; font-size: .95rem; flex-wrap: nowrap; }
-.send-mode select { width: auto; max-width: 200px; padding: 3px 6px; text-overflow: ellipsis; }
-.send-body > .send-mode-note { margin-left: 0; }
+.send-body > .send-mode { margin-left: 0; margin-top: 4px; gap: 8px; font-size: .95rem; flex-wrap: nowrap; }.send-body > .send-mode-note { margin-left: 0; }
 /* Tokens, Faces and Layers tabs in the list header */
 .list-tabs { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: 1; min-width: 0; }
 .tab-btn { border: 0; border-bottom: 2px solid transparent; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); white-space: nowrap; letter-spacing: .06em; }
@@ -1260,14 +1258,13 @@ document.addEventListener("keydown", (e) => {
 // Loading
 const cleanName = (n) => stem(n).replace(/[\s_-]*(no[\s_-]?blue|no[\s_-]?mist|transparent)$/i, "");
 const imageFiles = (list) => [...list].filter((f) => f.type.startsWith("image/") || /\.(webp|png|jpe?g)$/i.test(f.name));
-// Adds files to the token list and returns the new tokens.
 // A new token from an image file, placed by Auto-fit.
-async function makeItem(f, tpl = "standard") {
+async function makeItem(f) {
   const url = URL.createObjectURL(f);
   const img = new Image(); img.src = url;
   try { await loaded(img); } catch (e) { URL.revokeObjectURL(url); throw e; }
   const it = { id: Math.random().toString(36).slice(2), name: f.name, file: f, outName: cleanName(f.name), img, w: img.naturalWidth, h: img.naturalHeight,
-    tpl, keep: { tl: true, tr: true, bl: false, br: false }, strokes: [], layers: [], s: 1, ox: 0, oy: 0, saved: false };
+    tpl: "standard", keep: { tl: true, tr: true, bl: false, br: false }, strokes: [], layers: [], s: 1, ox: 0, oy: 0, saved: false };
   it.small = alphaSample(img);
   autofit(it);
   return it;
@@ -1287,11 +1284,10 @@ async function addFiles(list) {
   return added;
 }
 
-// Layers: extra pieces of art on a token, each moved and sized on its own. The token itself is the base.
+// Layers: extra art on a token; the token itself is the base.
 const MAX_LAYERS = 12;
 // Bottom to top, base included. Layers marked under sit below the base.
 const layerStack = (it) => { const ls = it.layers ?? []; return [...ls.filter((l) => l.under), it, ...ls.filter((l) => !l.under)]; };
-// Writes a reordered stack back to the token.
 function setStack(it, stack) {
   const b = stack.indexOf(it);
   it.layers = stack.filter((p) => p !== it);
@@ -1299,15 +1295,15 @@ function setStack(it, stack) {
 }
 const shownPieces = (it) => layerStack(it).filter((p) => p === it || !p.hidden);
 function drawArt(x, it) { for (const p of shownPieces(it)) drawPiece(x, p); }
-// A piece's rotation (degrees, clockwise) and mirror flag turn it around the middle of its box.
-// Pieces saved before rotate and flip existed have neither.
+// Rotation (degrees, clockwise) and flip turn a piece about its center.
 const turned = (p) => !!(p.rot || p.flip);
+const rotText = (q) => `${+(q.rot || 0).toFixed(1)}°`;
 function turnTo(x, p) {
   const w = p.w * p.s, h = p.h * p.s;
   x.translate(p.ox + w / 2, p.oy + h / 2); x.rotate(((p.rot || 0) * Math.PI) / 180); if (p.flip) x.scale(-1, 1);
   return [w, h];
 }
-// Unturned pieces keep the plain drawImage call, so their output doesn't change.
+// Unturned pieces skip the transform.
 function drawPiece(x, p, img = p.img) {
   if (!turned(p)) return x.drawImage(img, p.ox, p.oy, p.w * p.s, p.h * p.s);
   x.save(); const [w, h] = turnTo(x, p); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
@@ -1321,7 +1317,6 @@ function unturn(p, pt) {
 }
 // The piece Move, Image Scale and Remove Background work on.
 const activePiece = (it) => (it ? it.layers?.find((l) => l.id === it.active) ?? it : null);
-// The topmost shown piece with art under a point, or null.
 function pieceAt(it, p) {
   const st = shownPieces(it);
   for (let i = st.length - 1; i >= 0; i--) {
@@ -1336,7 +1331,7 @@ function placeLayer(it, l, cx, cy) {
   const s = (TPL[it.tpl].r * 1.2) / Math.max(l.w, l.h);
   l.s = l.base = s; l.ox = cx - (l.w * s) / 2; l.oy = cy - (l.h * s) / 2; l.rot = 0;
 }
-// Layer art is saved inside the edit file, so anything over LAYER_MAX px is shrunk first. Null when it fits.
+// Layer art over LAYER_MAX px is shrunk; null when it fits.
 const LAYER_MAX = 2048;
 async function shrinkArt(img, f) {
   const W = img.naturalWidth, H = img.naturalHeight, k = LAYER_MAX / Math.max(W, H);
@@ -1349,7 +1344,6 @@ async function shrinkArt(img, f) {
   const ext = blob.type === "image/webp" ? ".webp" : ".png", out = new Image(); out.src = URL.createObjectURL(blob); await loaded(out);
   return { img: out, file: new File([blob], stem(f.name) + ext, { type: blob.type }) };
 }
-// One undo step for changes to the layer list.
 const recLayers = (it) => hist(it).push({ t: "layers", list: (it.layers ?? []).map((l) => ({ ...l })) });
 async function addLayers(it, list, at) {
   const files = imageFiles(list);
@@ -1381,7 +1375,6 @@ function sourcePixels(it) {
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(it.img, 0, 0);
   return { c, x, data: x.getImageData(0, 0, it.w, it.h) };
 }
-// Replaces a piece's image (the token's or a layer's) with an edited copy.
 async function applyEditedImage(it, canvas, label, q = it) {
   let blob = compressOn() ? await new Promise((r) => canvas.toBlob(r, "image/webp", 1)) : null;
   if (blob?.type !== "image/webp") blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
@@ -1390,8 +1383,7 @@ async function applyEditedImage(it, canvas, label, q = it) {
   (q.bgUndo ??= []).push({ img: q.img, file: q.file });
   hist(it).push({ t: "bg", layer: q === it ? null : q.id });
   if (q === it) it.origFile ??= it.file;
-  q.img = img; q.file = new File([blob], stem(q.name) + ext, { type: blob.type });
-  q.pix = null; q.small = alphaSample(img);
+  setPieceImage(q, img, new File([blob], stem(q.name) + ext, { type: blob.type }));
   markEdited(it); syncBgButtons(); syncLayers(); draw();
   $("bgStatus").textContent = label;
 }
@@ -1438,17 +1430,17 @@ $("bgQuick").onclick = async () => {
     await applyEditedImage(cur, r.canvas, `Removed ${Math.round((r.removed / (q.w * q.h)) * 100)}% of the ${q === cur ? "image" : "layer"} as background.`, q);
   } finally { $("bgQuick").disabled = false; }
 };
-// Restores a piece's image from before its last background change.
+function setPieceImage(q, img, file) { q.img = img; q.file = file; q.pix = null; q.small = alphaSample(img); }
 function undoBackground(it, q = it) {
   const prev = q.bgUndo?.pop(); if (!prev) return;
-  q.img = prev.img; q.file = prev.file; q.pix = null; q.small = alphaSample(prev.img);
+  setPieceImage(q, prev.img, prev.file);
   markEdited(it); syncBgButtons(); syncLayers(); draw(); $("bgStatus").textContent = "Background change undone.";
 }
 // Drops the matching history step so Ctrl+Z doesn't undo it twice.
 $("bgUndo").onclick = () => {
   const q = activePiece(cur);
   if (!q?.bgUndo?.length) return;
-  const h = hist(cur), lid = q === cur ? null : q.id, i = h.findLastIndex((s) => s.t === "bg" && (s.layer ?? null) === lid);
+  const h = (cur.hist ??= []), lid = q === cur ? null : q.id, i = h.findLastIndex((s) => s.t === "bg" && (s.layer ?? null) === lid);
   if (i >= 0) h.splice(i, 1);
   undoBackground(cur, q);
 };
@@ -1496,11 +1488,19 @@ async function serialize(it) {
 }
 async function restore(snap) {
   const img = new Image(); img.src = URL.createObjectURL(snap.file); await loaded(img);
+  // One canvas per clip blob, shared by its strokes.
+  const canvases = new Map();
+  const clipCanvas = (png) => {
+    if (!canvases.has(png)) canvases.set(png, createImageBitmap(png).then((bm) => {
+      const c = document.createElement("canvas"); c.width = c.height = SEL;
+      c.getContext("2d").drawImage(bm, 0, 0, SEL, SEL); bm.close();
+      return c;
+    }));
+    return canvases.get(png);
+  };
   const strokes = await Promise.all((snap.strokes || []).map(async (st) => {
     if (!st.clip || st.clip.canvas) return st;
-    const bm = await createImageBitmap(st.clip.png); const c = document.createElement("canvas"); c.width = c.height = SEL;
-    c.getContext("2d").drawImage(bm, 0, 0, SEL, SEL);
-    return { mode: st.mode, size: st.size, pts: st.pts, fill: st.fill, clip: { invert: st.clip.invert, canvas: c } };
+    return { mode: st.mode, size: st.size, pts: st.pts, fill: st.fill, clip: { invert: st.clip.invert, canvas: await clipCanvas(st.clip.png) } };
   }));
   // A layer that won't load is left out rather than losing the token.
   const layers = [];
@@ -1521,8 +1521,7 @@ function persistSoon() {
   keepFaces();
   clearTimeout(persistT); persistT = setTimeout(persistNow, 700);
 }
-// Unsent Faces tab work (held changes and open faces) stays on the host page in every list mode, so closing
-// the window keeps it. A reload still clears it. Off until loadKeptList has put the last copy back.
+// Unsent Faces work, kept on the host page once restoreFaces has run.
 let facesReady = false;
 function keepFaces() {
   if (BACKGROUND || !facesReady) return;
@@ -1630,7 +1629,7 @@ function autofit(it) {
   it.s = s * S.k; it.ox = p.ox; it.oy = p.oy; it.base = it.s;
   unturnFit(it);
 }
-// Auto-fit measures unturned art, so it clears the rotation and mirrors a flipped fit across the circle.
+// Auto-fit measures unturned art: clears rotation, mirrors a flipped fit.
 function unturnFit(it) {
   if (it.rot) it.rot = 0;
   if (it.flip) it.ox = 2 * TPL[it.tpl].cx - it.ox - it.w * it.s;
@@ -1783,7 +1782,6 @@ function drawNow() {
   scheduleSide();
   schedulePreview();
 }
-// Dashed box around the picked layer, so it's clear what Move drags.
 function drawLayerOutline() {
   const q = activePiece(cur); if (!q || q === cur) return;
   const u = DPR() / cam.s;
@@ -1982,13 +1980,14 @@ function removeItem(it) {
   if (cur === it) {
     const next = items[i] || items[i - 1];
     if (next) select(next);
-    else {
-      cur = null; lasso = null;
-      view.hidden = true; $("drop").hidden = false; $("zoombar").hidden = true; $("selbar").hidden = true; $("saveOne").disabled = true;
-      syncLayers();
-    }
+    else clearCanvas();
   }
   updateListState(); persistSoon();
+}
+function clearCanvas() {
+  cur = null; lasso = null;
+  view.hidden = true; $("drop").hidden = false; $("zoombar").hidden = true; $("selbar").hidden = true; $("saveOne").disabled = true;
+  syncLayers();
 }
 function markEdited(it) {
   it.saved = false; persistSoon();
@@ -2015,7 +2014,7 @@ function syncControls() {
   $("size").options[0].textContent = "Size: " + (cur.tpl === "big" ? 2048 : 1024) + " px (Template)";
   const q = activePiece(cur);
   $("zoom").value = Math.log2(q.s / q.base);
-  $("rot").value = q.rot || 0; $("rotVal").textContent = `${+(q.rot || 0).toFixed(1)}°`;
+  $("rot").value = q.rot || 0; $("rotVal").textContent = rotText(q);
   $("flipH").setAttribute("aria-pressed", !!q.flip);
 }
 function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); }
@@ -2049,7 +2048,6 @@ $("listShow").onclick = () => setListHidden(false);
 // Tokens, Faces or Layers in the list pane. Faces is only offered inside Foundry.
 const listTab = () => (!$("formsPanel").hidden ? "forms" : !$("layersPanel").hidden ? "layers" : "tokens");
 function showListTab(tab) {
-  if (tab === "forms" && $("tabForms").hidden) tab = "tokens";
   const list = document.querySelector(".list");
   $("tabTokens").setAttribute("aria-selected", tab === "tokens");
   $("tabForms").setAttribute("aria-selected", tab === "forms");
@@ -2062,7 +2060,7 @@ function showListTab(tab) {
 $("tabTokens").onclick = () => showListTab("tokens");
 $("tabForms").onclick = () => showListTab("forms");
 $("tabLayers").onclick = () => showListTab("layers");
-// Art dropped on the list joins the open tab: the token list, the actor's faces, or the open token's layers.
+// Art dropped on the list joins the open tab.
 const listPane = document.querySelector(".list");
 const fileDrag = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
 listPane.addEventListener("dragover", (e) => { if (!fileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; listPane.classList.add("over"); });
@@ -2095,7 +2093,7 @@ const isCmpDrag = (e) => [...(e.dataTransfer?.types || [])].includes(CMP_TYPE);
   e.preventDefault(); stage.classList.remove("over");
   if (cmpHover && (ev === "drop" || !stage.contains(e.relatedTarget))) { cmpHover = null; draw(); }
 }));
-// Art dropped on an open token becomes a layer where it lands. With nothing open it joins the list.
+// Art dropped on an open token becomes a layer; with none open, a list token.
 stage.addEventListener("drop", (e) => {
   const id = e.dataTransfer.getData(CMP_TYPE);
   if (id) return dropCompare(id, toTok(e));
@@ -2107,7 +2105,7 @@ document.addEventListener("paste", (e) => { const f = [...(e.clipboardData?.file
 $("tpl").onclick = (e) => {
   const v = e.target.dataset?.v; if (!v || !cur || v === cur.tpl) return;
   // One undo step keeps what the switch replaces.
-  hist(cur).push(tplStep(cur));
+  hist(cur).push(tplStep(cur)); trimHeavy(cur.hist);
   cur.tpl = v; cur.strokes = []; cur.sel = null; $("selbar").hidden = true; autofit(cur); markEdited(cur); syncControls(); draw();
 };
 $("quad").onclick = (e) => {
@@ -2146,18 +2144,21 @@ function xStep(it, q, withMask) {
   if (withMask) { h.strokes = it.strokes; h.sel = it.sel?.canvas || null; }
   return h;
 }
-function recXform(it, q = it, withMask = false) { hist(it).push(xStep(it, q, withMask)); }
+function recXform(it, q = it, withMask = false) { hist(it).push(xStep(it, q, withMask)); if (withMask) trimHeavy(it.hist); }
 const tplStep = (it) => ({ t: "tpl", tpl: it.tpl, strokes: it.strokes, sel: it.sel?.canvas || null, s: it.s, ox: it.ox, oy: it.oy, base: it.base, rot: it.rot });
 const setSel = (c) => { if (c) setSelection(c); else { cur.sel = null; $("selbar").hidden = true; } };
-// Each selection step keeps a 2048 px canvas, so only the newest SEL_UNDO stay.
+// Steps that hold 2048 px canvases; past SEL_UNDO, the oldest and everything before it go.
 const SEL_UNDO = 10;
-function recSel(it) {
-  const h = hist(it);
-  h.push({ t: "sel", c: it.sel?.canvas || null });
+const heavy = (s) => s.t === "sel" || ((s.t === "x" || s.t === "tpl") && !!(s.sel || s.strokes?.some((st) => st.clip)));
+function trimHeavy(h) {
   let n = 0;
-  for (let i = h.length - 1; i >= 0; i--) if (h[i].t === "sel" && ++n > SEL_UNDO) h.splice(i, 1);
+  for (let i = h.length - 1; i >= 0; i--) if (heavy(h[i]) && ++n > SEL_UNDO) { h.splice(0, i + 1); return; }
 }
-let wheelRecAt = 0, zoomRec = false;
+function recSel(it) {
+  hist(it).push({ t: "sel", c: it.sel?.canvas || null });
+  trimHeavy(it.hist);
+}
+let wheelRecAt = 0, wheelPiece = null, zoomRec = false;
 function undo() {
   if (lasso) { lasso = null; draw(); return; }
   if (!cur) return;
@@ -2185,7 +2186,7 @@ function applyStep(h) {
   if (h.t === "bgRedo") {
     if (!q) return null;
     (q.bgUndo ??= []).push({ img: q.img, file: q.file });
-    q.img = h.img; q.file = h.file; q.pix = null; q.small = alphaSample(h.img);
+    setPieceImage(q, h.img, h.file);
     syncBgButtons(); syncLayers(); $("bgStatus").textContent = "Background change redone.";
     back = { t: "bg", layer: h.layer };
   }
@@ -2198,7 +2199,9 @@ function applyStep(h) {
   }
   else if (h.t === "layers") {
     back = { t: "layers", list: (cur.layers ?? []).map((l) => ({ ...l })) };
-    cur.layers = h.list;
+    // Layer steps restore place, visibility and order; images stay as they are now.
+    const live = new Map((cur.layers ?? []).map((l) => [l.id, l]));
+    cur.layers = h.list.map((l) => { const m = live.get(l.id); return m ? { ...l, img: m.img, file: m.file, w: m.w, h: m.h, small: m.small, pix: m.pix, bgUndo: m.bgUndo } : l; });
     if (!cur.layers.some((l) => l.id === cur.active)) cur.active = null;
     syncControls(); syncBgButtons(); syncLayers();
   }
@@ -2237,8 +2240,7 @@ $("zoom").oninput = (e) => {
   q.ox = cx - (cx - q.ox) * f; q.oy = cy - (cy - q.oy) * f; q.s = ns; markEdited(cur); draw();
 };
 $("zoom").onchange = () => { zoomRec = false; persistSoon(); };
-// Rotate and Flip work on the picked piece. The token's own image turns around the circle's center and its
-// brush edits and selection (which live in token space) turn with it. A layer turns around its own center.
+// Rotate and Flip: the token turns about the circle's center, strokes included.
 function turnMatrix(px, py, deg, flip) {
   let m = new DOMMatrix().translate(px, py).rotate(deg);
   if (flip) m = m.scale(-1, 1);
@@ -2264,7 +2266,7 @@ function turnStrokes(list, m) {
   });
 }
 const turnFrom = (it, q) => ({ q, ox: q.ox, oy: q.oy, rot: q.rot || 0, flip: !!q.flip, strokes: it.strokes, sel: it.sel?.canvas || null });
-// Turns q by deg and mirrors it if flip is set, starting from state f. Returns the turned selection when withSel is set.
+// Turns q from state f; returns the turned selection when withSel is set.
 function turnPiece(it, q, deg, flip, f = turnFrom(it, q), withSel = false) {
   const w = q.w * q.s, h = q.h * q.s, base = q === it, T = TPL[it.tpl];
   const c0 = { x: f.ox + w / 2, y: f.oy + h / 2 };
@@ -2295,7 +2297,7 @@ $("rot").oninput = (e) => {
   const q = activePiece(cur);
   if (rotDrag?.q !== q) { recXform(cur, q, q === cur); rotDrag = turnFrom(cur, q); }
   turnPiece(cur, q, +e.target.value - rotDrag.rot, false, rotDrag);
-  $("rotVal").textContent = `${+(q.rot || 0).toFixed(1)}°`; markEdited(cur); draw();
+  $("rotVal").textContent = rotText(q); markEdited(cur); draw();
 };
 $("rot").onchange = () => {
   const f = rotDrag; rotDrag = null;
@@ -3011,8 +3013,8 @@ view.addEventListener("wheel", (e) => {
   if (mode === "move" && !e.ctrlKey && !e.metaKey) {
     // One undo step per burst of scrolling.
     const q = activePiece(cur);
-    if (performance.now() - wheelRecAt > 500) recXform(cur, q);
-    wheelRecAt = performance.now();
+    if (q !== wheelPiece || performance.now() - wheelRecAt > 500) recXform(cur, q);
+    wheelRecAt = performance.now(); wheelPiece = q;
     q.ox = p.x - (p.x - q.ox) * f; q.oy = p.y - (p.y - q.oy) * f; q.s *= f;
     markEdited(cur); syncControls(); draw();
   } else zoomAt(f, p.sx, p.sy);
@@ -3414,13 +3416,22 @@ $("sendActor").onclick = () => {
   if (!host) return;
   const id = $("actorSel").value;
   if (!id) return toast("Choose an actor first, or drag one onto the actor box.", true);
+  // An open face only goes to its own actor, as a form.
+  if (cur?.face) {
+    if (faceActor(cur) !== id) return toast("This face belongs to another actor. Pick that actor to send it.", true);
+    cur.faceEdited = true;
+  }
   // Held Faces tab changes make this a forms send, which can go without an image.
   syncForms(); sendForms = formsPayload();
+  if (cur?.face && !sendForms) return toast("This face's form isn't on the actor any more.", true);
   if (!cur && !sendForms) return toast("Upload an image first.", true);
   const hostPrefs = host.prefs();
   $("sendTitle").textContent = "Send to " + (host.actor(id)?.name ?? "Actor");
   $("sendTitle").title = $("sendTitle").textContent;   // full name on hover when it's cut off
-  $("sendPortrait").checked = !!hostPrefs.usePortrait; $("sendPlaced").checked = !!hostPrefs.updatePlaced;
+  // A forms send with no new images has no original to use as the portrait.
+  const noArt = !!sendForms && !sendTokenIds().length;
+  $("sendPortrait").checked = !noArt && !!hostPrefs.usePortrait; $("sendPortrait").disabled = noArt;
+  $("sendPlaced").checked = !!hostPrefs.updatePlaced;
   sendPortraitFile = null;
   fillWild(id);
   $("sendPlacedSec").hidden = !!host.isPack?.(id);   // compendium actors have no tokens on scenes
@@ -3462,7 +3473,7 @@ function syncMode() {
   note.textContent = forms ? formsSummary() + (formsNow?.wildcard ? " This turns off the actor's wildcard set. Its files stay in the token folder." : "")
     : n ? `This actor has ${n} form${n > 1 ? "s" : ""}. Sending a ${wild ? "wildcard set" : "single token"} clears the forms list. Their files stay in the token folder. To keep them, click this token's face button instead.` : "";
   note.hidden = !note.textContent;
-  syncPortraitFrom(); syncApprovalNote();
+  syncPortraitFrom();
 }
 $("sendMode").onchange = syncMode;
 // The tokens a send renders: the ticked set, the active forms, or the current token.
@@ -3471,14 +3482,14 @@ function sendTokenIds() {
   if (sendForms) return sendForms.list.filter((e) => e.item).map((e) => e.item);
   return cur ? [cur.id] : [];
 }
-// Tell players when their send needs GM approval. Form changes with nothing to upload don't.
+// Players' approval note; form-only changes need none.
 function syncApprovalNote() {
   // Only for users who upload directly.
   const needsGM = !!host?.needsGM?.(sendMode() === "wild");
   $("sendMarkerSec").hidden = !(inFoundry && host?.turnMarkers) || needsGM;
   const st = $("sendStatus");
   if (st.classList.contains("err") || $("sendGo").disabled) return;
-  const uploads = sendTokenIds().length || sendPortraitFile || ($("sendPortrait").checked && (cur || sendTokenIds().length));
+  const uploads = sendTokenIds().length || sendPortraitFile || ($("sendPortrait").checked && !sendForms && cur);
   st.textContent = needsGM && uploads ? "Your GM will be asked to approve this before it's uploaded." : "";
 }
 // Which ticked token or active form gives the portrait.
@@ -3605,9 +3616,14 @@ const fromData = async (d) => { if (typeof d !== "string" || !DATA_URL.test(d)) 
 const jsonToFile = async (o) => (o ? new File([await fromData(o.data)], String(o.name ?? "image"), { type: String(o.type ?? "") }) : null);
 // The standalone page has no host, so it compresses by default.
 const compressOn = () => host?.prefs?.().compressEdits !== false;
-// Lossless WebP copy of an image for the saved edit; the original if it isn't smaller or WebP can't be written.
-async function packBlob(b) {
-  if (!b || !compressOn() || b.type === "image/webp") return b;
+// Lossless WebP copy for saved edits, or the original if not smaller.
+const packed = new WeakMap();
+function packBlob(b) {
+  if (!b || !compressOn() || b.type === "image/webp" || b.type === "image/jpeg") return b;
+  if (!packed.has(b)) packed.set(b, packNow(b));
+  return packed.get(b);
+}
+async function packNow(b) {
   try {
     const bmp = await createImageBitmap(b), c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
     c.getContext("2d").drawImage(bmp, 0, 0); bmp.close();
@@ -3616,14 +3632,16 @@ async function packBlob(b) {
   } catch (e) { return b; }
 }
 // Keeps the file's name so a portrait link still matches it; only the data changes.
-const packFile = async (f) => { if (!f) return f; const b = await packBlob(f); return b === f ? f : new File([b], f.name, { type: b.type }); };
-async function exportEdit(id) {
+const packFile = async (f) => { const b = await packBlob(f); return b === f ? f : new File([b], f.name, { type: b.type }); };
+// skip names the field a portrait link replaces, so it isn't packed.
+async function exportEdit(id, skip = null) {
   const it = findItem(id); if (!it) throw new Error("That token isn't in the list any more.");
   const snap = await serialize(it);
+  const pack = async (field) => fileToJson(field === skip ? snap[field] : await packFile(snap[field]));
   const strokes = await Promise.all(snap.strokes.map(async (st) => (st.clip ? { ...st, clip: { invert: st.clip.invert, png: await blobToData(await packBlob(st.clip.png)) } } : st)));
   const layers = await Promise.all(snap.layers.map(async (l) => ({ ...l, file: await fileToJson(await packFile(l.file)) })));
   // An open face saves under its form's id, so loading the edit later still matches the form.
-  return JSON.stringify({ format: EDIT_FORMAT, version: 1, item: { ...snap, id: it.face ? it.formId : snap.id, saved: false, file: await fileToJson(await packFile(snap.file)), origFile: await fileToJson(await packFile(snap.origFile)), strokes, layers } });
+  return JSON.stringify({ format: EDIT_FORMAT, version: 1, item: { ...snap, id: it.face ? it.formId : snap.id, saved: false, file: await pack("file"), origFile: await pack("origFile"), strokes, layers } });
 }
 // The actor's owner writes edit files and a GM may open them, so fields are checked.
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -3631,7 +3649,7 @@ const CORNERS = ["tl", "tr", "bl", "br"];
 // A fill stroke has a clip instead of a size and points.
 const strokeOk = (st) => st && typeof st === "object" && ["erase", "restore"].includes(st.mode)
   && (st.fill === true ? !!st.clip : finite(st.size) && Array.isArray(st.pts) && st.pts.length > 0 && st.pts.every((p) => Array.isArray(p) && p.length === 2 && finite(p[0]) && finite(p[1])));
-// Rotation and flip are absent in edits saved before they existed.
+// rot and flip are optional.
 const turnOk = (p) => (p.rot === undefined || finite(p.rot)) && (p.flip === undefined || typeof p.flip === "boolean");
 const layerOk = (l) => l && typeof l === "object" && l.file && typeof l.file === "object" && [l.s, l.ox, l.oy, l.base].every(finite) && l.s > 0 && l.base > 0 && turnOk(l);
 function editOk(it) {
@@ -3645,10 +3663,13 @@ async function importEdit(text) {
   if (doc?.format !== EDIT_FORMAT || !it?.file || !editOk(it)) throw new Error("not a saved edit");
   // Ids go into querySelector strings, so an odd one is replaced.
   const id = typeof it.id === "string" && /^[a-z0-9]+$/i.test(it.id) ? it.id : Math.random().toString(36).slice(2);
-  const snap = { ...it, id, name: String(it.name ?? ""), outName: String(it.outName ?? "token"), keep: Object.fromEntries(CORNERS.map((c) => [c, it.keep[c]])),
-    file: await jsonToFile(it.file), origFile: await jsonToFile(it.origFile) };
+  const { tpl, s, ox, oy, base, size, rot, flip } = it;
+  const snap = { id, name: String(it.name ?? ""), outName: String(it.outName ?? "token"), tpl, keep: Object.fromEntries(CORNERS.map((c) => [c, it.keep[c]])),
+    s, ox, oy, base, size, rot, flip, file: await jsonToFile(it.file), origFile: await jsonToFile(it.origFile) };
+  // Strokes from one selection share a clip, so each one is decoded once.
+  const clips = new Map(), clipBlob = (d) => { if (!clips.has(d)) clips.set(d, fromData(d)); return clips.get(d); };
   snap.strokes = await Promise.all((it.strokes || []).map(async ({ mode, size, pts, fill, clip }) => (clip
-    ? { mode, size, pts, fill, clip: { invert: !!clip.invert, png: await fromData(clip.png) } } : { mode, size, pts, fill })));
+    ? { mode, size, pts, fill, clip: { invert: !!clip.invert, png: await clipBlob(clip.png) } } : { mode, size, pts, fill })));
   // Only the known fields are kept, with fresh ids.
   snap.layers = await Promise.all((it.layers || []).map(async (l) => ({ id: Math.random().toString(36).slice(2), name: String(l.name ?? "layer").slice(0, 80),
     file: await jsonToFile(l.file), s: l.s, ox: l.ox, oy: l.oy, base: l.base, rot: l.rot, flip: l.flip, hidden: l.hidden === true, under: l.under === true })));
@@ -3678,8 +3699,7 @@ $("loadEdits").onclick = async () => {
   finally { btn.disabled = false; }
 };
 
-// Faces tab: the picked actor's forms with the changes held for the next send. Tokens join through their face button.
-// Held changes per actor: tokens made forms (in the order clicked), names, sizes, removals, a new order and a default.
+// Faces tab: the picked actor's forms. Held changes per actor wait for the next send.
 const formPlans = new Map();
 let formsNow = null, sendForms = null;
 const MAX_FORMS = 50, FORM_ID = /^[a-z0-9]{1,32}$/i;
@@ -3687,11 +3707,12 @@ function planFor(id) {
   if (!formPlans.has(id)) formPlans.set(id, { added: [], names: {}, sizes: {}, removed: new Set(), order: null, def: null });
   return formPlans.get(id);
 }
-// A token's form id is its own id, so a token loaded from a form's saved edit stands for that form.
+// A token's form id is its own id, so a reloaded form edit maps back to its form.
 const formIdOf = (it) => it.formId ?? (FORM_ID.test(it.id) ? it.id : (it.formId = Math.random().toString(36).slice(2, 12)));
-// Faces opened from the Faces tab, by "actor|form". They're edited on the canvas apart from the token list.
+// Faces opened from the Faces tab, keyed "actor|form", apart from the token list.
 const faceItems = new Map();
 const faceKey = (actorId, formId) => `${actorId}|${formId}`;
+const faceActor = (it) => { const k = [...faceItems].find(([, v]) => v === it)?.[0]; return k ? k.slice(0, k.lastIndexOf("|")) : null; };
 const findItem = (id) => items.find((i) => i.id === id) ?? [...faceItems.values()].find((i) => i.id === id);
 const sizeKey = (s) => (s ? `${s.width}x${s.height}` : "");
 
@@ -3723,7 +3744,6 @@ function formRows() {
   const def = live.find((r) => r.id === p.def) ?? live.find((r) => r.form?.isDefault) ?? live[0] ?? null;
   return { p, rows, live, def };
 }
-// Whether the tab holds anything to send.
 function formsDirty({ rows, live, def }) {
   const base = formsNow?.list ?? [];
   if (rows.some((r) => r.item || r.removed || (r.form && (r.name !== r.form.name || sizeKey(r.size) !== sizeKey(r.form.size))))) return true;
@@ -3739,7 +3759,6 @@ function formsPayload() {
   return { list: e.live.map((r) => ({ id: r.id, name: r.name, size: r.size, item: r.item?.id ?? null })),
     remove: e.rows.filter((r) => r.removed).map((r) => r.id), def: e.def?.id ?? null };
 }
-// One line for the Send to Actor dialog.
 function formsSummary() {
   const e = formRows(), n = e.live.length, fresh = e.live.filter((r) => r.item).length, gone = e.rows.filter((r) => r.removed).length;
   let text = `Saves your Faces tab changes: ${n} form${n === 1 ? "" : "s"} on the actor${fresh ? `, ${fresh} with a new image` : ""}${gone ? `, ${gone} removed` : ""}.`;
@@ -3753,8 +3772,7 @@ function syncForms() {
   const id = $("actorSel").value, tab = $("tabForms");
   formsNow = id ? host?.forms?.(id) ?? null : null;
   tab.hidden = !host?.forms;
-  if (tab.hidden && tab.getAttribute("aria-selected") === "true") showListTab("tokens");
-  // Tokens no longer in the bar drop out of every plan.
+  // Tokens removed from the list drop out of every plan.
   for (const p of formPlans.values()) p.added = p.added.filter((i) => items.some((it) => it.id === i));
   keepFaces();
   const e = formsNow ? formRows() : null, dirty = !!e && formsNow.canEdit && formsDirty(e);
@@ -3769,7 +3787,6 @@ function syncForms() {
   if ($("formsPanel").hidden) return;
   renderFormRows(e);
 }
-// The face button on each token in the Tokens tab.
 function syncFaceButtons(e) {
   const can = !!formsNow?.canEdit;
   for (const it of items) {
@@ -3819,7 +3836,6 @@ function renderFormRows(e) {
     main.append(top, tools); row.append(formPic(r), main); list.append(row);
   });
 }
-// The face's picture; clicking it opens the face on the canvas.
 function formPic(r) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "form-pic"; b.disabled = r.removed;
@@ -3832,10 +3848,8 @@ function formPic(r) {
   b.append(c);
   return b;
 }
-// Opens a face on the canvas. A face given a token from the list opens that token; a saved face loads its edit
-// into a copy of its own, so the token list doesn't change.
+// Opens a face's list token, or loads its saved edit into its own copy.
 async function openFace(r) {
-  if (r.removed) return;
   if (r.item) { select(r.item); return; }
   const actorId = $("actorSel").value, key = faceKey(actorId, r.id);
   let it = faceItems.get(key);
@@ -3852,14 +3866,14 @@ async function openFace(r) {
   }
   select(it);
 }
-// The first change to an open face marks its row; later ones redraw its picture.
+// The first change marks the row at once; later ones redraw it after 250 ms.
 let faceT = 0;
 function faceChanged(it) {
   const first = !it.faceEdited;
   it.faceEdited = true;
   clearTimeout(faceT); faceT = setTimeout(syncForms, first ? 0 : 250);
 }
-// Closes an actor's open faces, or after a send only those the send didn't save. The canvas falls back to the list.
+// Closes an actor's open faces; keep() spares the ones a send saved.
 function dropFaces(actorId, keep = () => false) {
   for (const [key, it] of faceItems) {
     if (!key.startsWith(actorId + "|")) continue;
@@ -3870,9 +3884,7 @@ function dropFaces(actorId, keep = () => false) {
 }
 function leaveFace() {
   if (items.length) return select(items[0]);
-  cur = null; lasso = null;
-  view.hidden = true; $("drop").hidden = false; $("zoombar").hidden = true; $("selbar").hidden = true; $("saveOne").disabled = true;
-  syncLayers();
+  clearCanvas();
 }
 function formBtn(text, title, name, act, off, cls) {
   const b = document.createElement("button");
@@ -3917,7 +3929,6 @@ function removeForm(r, p) {
   syncForms();
 }
 
-// The face button makes a token a form; clicking again stops.
 function toggleFormToken(it, e, replaces) {
   const p = e.p;
   if (p.added.includes(it.id)) p.added = p.added.filter((i) => i !== it.id);
@@ -3973,7 +3984,7 @@ function renderLayers() {
     const tag = document.createElement("span"); tag.className = "form-tag"; tag.textContent = base ? "Token" : q.hidden ? "Hidden" : "";
     top.append(nm, tag);
     const tools = document.createElement("div"); tools.className = "form-tools";
-    // Moving a row swaps it with its neighbor; a layer moved past the token goes behind or in front of it.
+    // Swapping past the token moves a layer above or below it.
     const move = (step) => changeLayers(() => { const s = [...shown]; [s[i], s[i + step]] = [s[i + step], s[i]]; setStack(it, s.reverse()); });
     if (!base) {
       const eye = formBtn("", q.hidden ? "Show Layer" : "Hide Layer", name, () => changeLayers(() => { it.layers.find((l) => l.id === q.id).hidden = !q.hidden; }));
@@ -3993,19 +4004,14 @@ $("layerFiles").onchange = (e) => { if (cur) addLayers(cur, e.target.files); e.t
 
 // Background mode's one job: rebuild a sent token from its saved edit, cut for the given ring.
 let bgRingSrc = null;
-// Background mode cuts for the world's ring. Leaving cut out keeps the user's overhang choice.
-async function bgRing(ringSrc, cut) {
-  if (!BACKGROUND) throw new Error("only runs in background mode");
+async function rebuildToken(text, ringSrc, cut) {
+  if (!BACKGROUND) throw new Error("rebuildToken only runs in background mode");
   host ??= { bakeRings: () => false }; // composeToken only cuts with a host
   if (bgRingSrc !== ringSrc) {
     const im = new Image(); im.src = ringSrc; await loaded(im);
     ring = im; ringCustom = false; ringBase = 1024; ringPix = null; ringFrame = solidParts(im); bgRingSrc = ringSrc;
   }
-  prefs.ringScale = 100; back = null;
-  if (cut !== undefined) prefs.ringCut = !!cut;
-}
-async function rebuildToken(text, ringSrc, cut) {
-  await bgRing(ringSrc, cut);
+  prefs.ringScale = 100; prefs.ringCut = !!cut; back = null;
   return encode(await importEdit(text));
 }
 

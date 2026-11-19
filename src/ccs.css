@@ -2,7 +2,7 @@
 .ccs-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .ccs-frame { flex: 1; width: 100%; border: 0; min-height: 0; background: #141117; }
 #ff-size-locks .ff-locks-list { max-height: 60vh; overflow-y: auto; }
-/* Token HUD forms palette; placed here too in case a core version doesn't place left-column palettes. */
+/* Token HUD forms palette */
 #token-hud .palette.ff-forms { position: absolute; right: calc(var(--column-width, 48px) + 8px); top: 50%; transform: translateY(-50%); visibility: hidden;
   display: flex; flex-direction: column; gap: 3px; padding: 4px; min-width: 180px; max-height: 70vh; overflow-y: auto;
   background: var(--control-bg-color, rgba(0, 0, 0, 0.6)); border: 1px solid var(--control-border-color, #000); border-radius: 4px; pointer-events: all; }
