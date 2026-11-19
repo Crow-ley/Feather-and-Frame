@@ -53,7 +53,7 @@
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); }
 button, input, select { font: inherit; color: inherit; }
-.app { display: grid; grid-template-rows: auto 1fr; height: 100%; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px 14px; gap: 10px; }
+.app { display: grid; grid-template-rows: auto auto 1fr; height: 100%; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px 14px; gap: 10px; }
 header { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; position: relative; padding-right: 40px; text-align: center; }
 .help-btn { position: absolute; top: 50%; right: 0; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--brass); font-weight: 700; cursor: pointer; padding: 0; }
 .help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--brass); }
@@ -323,6 +323,21 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
   .list { max-height: 220px; }
   .stage { height: 70vh; }
 }
+/* Tabs: the Studio, and the panels that used to open as windows */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; border-bottom: 2px solid transparent; background: none; margin-bottom: -1px; padding: 5px 16px 6px; cursor: pointer; color: var(--muted); font: 400 1.1rem/1.2 var(--display); white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.tabs button:hover { color: var(--fg); }
+.tabs button[aria-selected="true"] { color: var(--brass); border-bottom-color: var(--brass); }
+.tab-tag { font: 700 .6rem/1 var(--body); letter-spacing: .08em; padding: 2px 4px; border: 1px solid currentColor; border-radius: var(--r-xs); opacity: .85; }
+.area { position: relative; display: grid; min-height: 0; }
+.work.behind { visibility: hidden; }
+.tabpanel { position: absolute; inset: 0; display: flex; min-height: 0; }
+.tabpanel > .lib-box { flex: 1; width: auto; height: auto; max-width: none; max-height: none; border-color: var(--line); }
+#rb .lib-head, #dr .lib-head, #tm .lib-head { display: none; }
+#sendDlg > .lib-box { align-items: center; }
+#sendDlg .lib-head { align-self: stretch; }
+#sendDlg .send-body { flex: 1; width: min(560px, 100%); }
+#sendDlg .send-foot { width: min(560px, 100%); }
 /* Modern theme type styles */
 :root[data-theme="modern"] h1 { font: 600 1rem/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); }
 :root[data-theme="modern"] .lib-head h2, :root[data-theme="modern"] .help-head h2, :root[data-theme="modern"] .rb-sec h3 { font: 600 .85rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); }
@@ -344,6 +359,9 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     linear-gradient(var(--b), var(--b)) right top / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 24px no-repeat,
     linear-gradient(var(--b), var(--b)) left bottom / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) left bottom / 2px 24px no-repeat,
     linear-gradient(var(--b), var(--b)) right bottom / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) right bottom / 2px 24px no-repeat; }
+:root[data-theme="modern"] .tabs button { font: 600 .74rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; padding: 10px 18px 9px; }
+:root[data-theme="modern"] .tabs button[aria-selected="true"] { color: var(--fg); }
+:root[data-theme="modern"] .tab-tag { color: var(--brass); }
 .theme-pick select { width: auto; padding: 2px 6px; font-size: .8rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -358,7 +376,16 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     <input id="files" type="file" accept="image/*" multiple hidden>
   </header>
 
-  <div class="work">
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button id="tabStudio" role="tab" data-tab="studio" aria-selected="true" aria-controls="work">Studio</button>
+    <button id="tabRb" role="tab" data-tab="rb" aria-selected="false" aria-controls="rb">Rings &amp; Backgrounds</button>
+    <button id="tabDr" role="tab" data-tab="dr" aria-selected="false" aria-controls="dr" hidden>Dynamic Rings <span class="tab-tag">GM</span></button>
+    <button id="tabTm" role="tab" data-tab="tm" aria-selected="false" aria-controls="tm" hidden>Turn Markers</button>
+    <button id="tabSend" role="tab" data-tab="send" aria-selected="false" aria-controls="sendDlg" hidden>Send</button>
+  </nav>
+
+  <div class="area">
+  <div class="work" id="work">
     <div class="col left">
     <button class="list-hide" id="listHide" title="Hide the token list" aria-label="Hide the token list">‹</button>
     <div class="actor-pick" id="actorPick" hidden title="Drag an actor from the Actors sidebar here, or choose one">
@@ -628,97 +655,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     </aside>
     </div>
   </div>
-</div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="help-pop" id="helpPop" hidden role="dialog" aria-labelledby="helpTitle">
-  <div class="help-head"><h2 id="helpTitle">Need Help?</h2><button class="icon-btn" id="helpClose" aria-label="Close">×</button></div>
-  <p>If something isn't working, or you have an idea, join my Discord server or send me a DM.</p>
-  <a class="help-link" href="https://discord.gg/HXHdzXR6mC" target="_blank" rel="noopener">
-    <img src="assets/discord-server.webp" alt="">
-    <span><b>Burn Bin Inn</b><small>Join the Discord server</small></span>
-  </a>
-  <button class="help-link" id="helpDm" title="Copy username">
-    <img src="assets/discord-user.webp" alt="">
-    <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
-  </button>
-  <p class="help-ver">Version __FF_VERSION__</p>
-</div>
-<div class="lib" id="sendDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sendTitle">
-  <div class="lib-box send-box">
-    <div class="lib-head"><h2 id="sendTitle">Send to Actor</h2></div>
-    <div class="send-body">
-      <label class="check"><input type="checkbox" id="sendPortrait"> Original image as portrait</label>
-      <p class="hint">Saves the originally uploaded image as the character sheet portrait.</p>
-      <div class="row portrait-from" id="sendPortraitFromRow" hidden>
-        <label for="sendPortraitFrom">Portrait from</label>
-        <select id="sendPortraitFrom" title="Which token's original image becomes the portrait"></select>
-      </div>
-      <div class="row">
-        <button class="btn" id="sendPickPortrait">Alternative Portrait</button>
-        <input type="file" id="sendPortraitFile" accept="image/*" hidden>
-      </div>
-      <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
-      <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
-      <div class="row send-mode" id="sendModeRow">
-        <label for="sendMode">Send as</label>
-        <select id="sendMode" title="How this token goes to the actor">
-          <option value="single">Single Token</option>
-          <option value="wild">Wildcard Set</option>
-        </select>
-      </div>
-      <p class="hint info send-mode-note" id="sendModeNote" hidden></p>
-      <div class="send-sec" id="sendWildSec" hidden>
-        <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
-        <div class="wild-list" id="sendWildList"></div>
-        <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
-      </div>
-      <div class="send-sec" id="sendPlacedSec">
-        <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
-        <p class="hint" id="sendPlacedHint">Also changes copies of this actor already on scenes.</p>
-      </div>
-      <div class="send-sec" id="sendMarkerSec" hidden>
-        <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
-        <p class="hint">Saves the marker you picked, at its size and color, as this actor's turn marker, with the chosen animation.</p>
-      </div>
-      <p class="hint info send-status" id="sendStatus"></p>
-    </div>
-    <div class="send-foot">
-      <button class="btn" id="sendCancel">Cancel</button>
-      <button class="btn primary" id="sendGo">Send to Actor</button>
-    </div>
-  </div>
-</div>
-<div class="lib" id="tmSaveDlg" hidden role="dialog" aria-modal="true" aria-labelledby="tmSaveTitle">
-  <div class="lib-box send-box">
-    <div class="lib-head"><h2 id="tmSaveTitle">Save Turn Marker</h2></div>
-    <div class="send-body">
-      <label class="label" for="tmSaveName">Marker name</label>
-      <input type="text" id="tmSaveName" spellcheck="false">
-      <p class="hint">Saves the marker at its size and tint as a new turn marker for every world on this server, with its animation and color choice. Saving under the name of a saved marker replaces it.</p>
-      <p class="hint info send-status" id="tmSaveStatus"></p>
-    </div>
-    <div class="send-foot">
-      <button class="btn" id="tmSaveCancel">Cancel</button>
-      <button class="btn primary" id="tmSaveGo">Save</button>
-    </div>
-  </div>
-</div>
-<div class="lib" id="ringUpDlg" hidden role="dialog" aria-modal="true" aria-labelledby="ringUpTitle">
-  <div class="lib-box send-box">
-    <div class="lib-head"><h2 id="ringUpTitle">Create Dynamic Ring</h2></div>
-    <div class="send-body">
-      <label class="label" for="ringUpName">Ring name</label>
-      <input type="text" id="ringUpName" spellcheck="false">
-      <p class="hint">Shown in Foundry's Dynamic Token Rings setting. Uploading again under the same name replaces that ring.</p>
-      <p class="hint info send-status" id="ringUpStatus"></p>
-    </div>
-    <div class="send-foot">
-      <button class="btn" id="ringUpCancel">Cancel</button>
-      <button class="btn primary" id="ringUpGo">Upload</button>
-    </div>
-  </div>
-</div>
-<div class="lib" id="rb" hidden role="dialog" aria-modal="true" aria-labelledby="rbTitle">
+<section class="tabpanel" id="rb" hidden role="tabpanel" aria-labelledby="tabRb">
   <div class="lib-box rb-box">
     <div class="lib-head">
       <h2 id="rbTitle">Rings &amp; Backgrounds</h2>
@@ -770,8 +707,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       </div>
     </div>
   </div>
-</div>
-<div class="lib" id="dr" hidden role="dialog" aria-modal="true" aria-labelledby="drTitle">
+</section>
+<section class="tabpanel" id="dr" hidden role="tabpanel" aria-labelledby="tabDr">
   <div class="lib-box rb-box">
     <div class="lib-head">
       <h2 id="drTitle">Dynamic Rings</h2>
@@ -792,8 +729,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       </div>
     </div>
   </div>
-</div>
-<div class="lib" id="tm" hidden role="dialog" aria-modal="true" aria-labelledby="tmTitle">
+</section>
+<section class="tabpanel" id="tm" hidden role="tabpanel" aria-labelledby="tabTm">
   <div class="lib-box rb-box">
     <div class="lib-head">
       <h2 id="tmTitle">Turn Markers</h2>
@@ -843,6 +780,97 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         <p class="hint">Turn markers saved on this server are shared by every world. World default is the marker set in Foundry's Combat Tracker settings. Removing a marker takes it off every world's list; its file stays in the turn marker folder.</p>
         <div class="lib-grid" id="tmList"></div>
       </div>
+    </div>
+  </div>
+</section>
+<section class="tabpanel" id="sendDlg" hidden role="tabpanel" aria-labelledby="tabSend">
+  <div class="lib-box send-box">
+    <div class="lib-head"><h2 id="sendTitle">Send to Actor</h2></div>
+    <div class="send-body">
+      <label class="check"><input type="checkbox" id="sendPortrait"> Original image as portrait</label>
+      <p class="hint">Saves the originally uploaded image as the character sheet portrait.</p>
+      <div class="row portrait-from" id="sendPortraitFromRow" hidden>
+        <label for="sendPortraitFrom">Portrait from</label>
+        <select id="sendPortraitFrom" title="Which token's original image becomes the portrait"></select>
+      </div>
+      <div class="row">
+        <button class="btn" id="sendPickPortrait">Alternative Portrait</button>
+        <input type="file" id="sendPortraitFile" accept="image/*" hidden>
+      </div>
+      <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
+      <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
+      <div class="row send-mode" id="sendModeRow">
+        <label for="sendMode">Send as</label>
+        <select id="sendMode" title="How this token goes to the actor">
+          <option value="single">Single Token</option>
+          <option value="wild">Wildcard Set</option>
+        </select>
+      </div>
+      <p class="hint info send-mode-note" id="sendModeNote" hidden></p>
+      <div class="send-sec" id="sendWildSec" hidden>
+        <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
+        <div class="wild-list" id="sendWildList"></div>
+        <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
+      </div>
+      <div class="send-sec" id="sendPlacedSec">
+        <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
+        <p class="hint" id="sendPlacedHint">Also changes copies of this actor already on scenes.</p>
+      </div>
+      <div class="send-sec" id="sendMarkerSec" hidden>
+        <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
+        <p class="hint">Saves the marker you picked, at its size and color, as this actor's turn marker, with the chosen animation.</p>
+      </div>
+      <p class="hint info send-status" id="sendStatus"></p>
+    </div>
+    <div class="send-foot">
+      <button class="btn" id="sendCancel">Cancel</button>
+      <button class="btn primary" id="sendGo">Send to Actor</button>
+    </div>
+  </div>
+</section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="help-pop" id="helpPop" hidden role="dialog" aria-labelledby="helpTitle">
+  <div class="help-head"><h2 id="helpTitle">Need Help?</h2><button class="icon-btn" id="helpClose" aria-label="Close">×</button></div>
+  <p>If something isn't working, or you have an idea, join my Discord server or send me a DM.</p>
+  <a class="help-link" href="https://discord.gg/HXHdzXR6mC" target="_blank" rel="noopener">
+    <img src="assets/discord-server.webp" alt="">
+    <span><b>Burn Bin Inn</b><small>Join the Discord server</small></span>
+  </a>
+  <button class="help-link" id="helpDm" title="Copy username">
+    <img src="assets/discord-user.webp" alt="">
+    <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
+  </button>
+  <p class="help-ver">Version __FF_VERSION__</p>
+</div>
+<div class="lib" id="tmSaveDlg" hidden role="dialog" aria-modal="true" aria-labelledby="tmSaveTitle">
+  <div class="lib-box send-box">
+    <div class="lib-head"><h2 id="tmSaveTitle">Save Turn Marker</h2></div>
+    <div class="send-body">
+      <label class="label" for="tmSaveName">Marker name</label>
+      <input type="text" id="tmSaveName" spellcheck="false">
+      <p class="hint">Saves the marker at its size and tint as a new turn marker for every world on this server, with its animation and color choice. Saving under the name of a saved marker replaces it.</p>
+      <p class="hint info send-status" id="tmSaveStatus"></p>
+    </div>
+    <div class="send-foot">
+      <button class="btn" id="tmSaveCancel">Cancel</button>
+      <button class="btn primary" id="tmSaveGo">Save</button>
+    </div>
+  </div>
+</div>
+<div class="lib" id="ringUpDlg" hidden role="dialog" aria-modal="true" aria-labelledby="ringUpTitle">
+  <div class="lib-box send-box">
+    <div class="lib-head"><h2 id="ringUpTitle">Create Dynamic Ring</h2></div>
+    <div class="send-body">
+      <label class="label" for="ringUpName">Ring name</label>
+      <input type="text" id="ringUpName" spellcheck="false">
+      <p class="hint">Shown in Foundry's Dynamic Token Rings setting. Uploading again under the same name replaces that ring.</p>
+      <p class="hint info send-status" id="ringUpStatus"></p>
+    </div>
+    <div class="send-foot">
+      <button class="btn" id="ringUpCancel">Cancel</button>
+      <button class="btn primary" id="ringUpGo">Upload</button>
     </div>
   </div>
 </div>
@@ -913,7 +941,7 @@ let inFoundry = false;
 try { inFoundry = !!window.frameElement?.closest(".ccs-wrap"); } catch (e) { /* standalone */ }
 const STANDALONE = !inFoundry && !BACKGROUND;
 if (STANDALONE) {
-  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "tmRow", "markerShowRow", "rbCreate"]) {
+  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "tmRow", "markerShowRow", "rbCreate", "tabDr", "tabTm", "tabSend"]) {
     const el = $(id);
     el.hidden = false; el.classList.add("foundry-only"); el.title = "Foundry Exclusive"; el.setAttribute("aria-disabled", "true");
     for (const c of el.children) c.inert = true; // can't be clicked or tabbed to
@@ -1304,6 +1332,25 @@ function closeModal(el) {
   const back = from?.isConnected && from.getClientRects().length ? from : null; // opener gone: use the window below
   (back ?? (modals.length ? tabStops(modals.at(-1).el)[0] : null))?.focus();
 }
+// Tabs: the Studio, or one of the panels that used to open as windows.
+const TAB_PANELS = { rb: "rb", dr: "dr", tm: "tm", send: "sendDlg" };
+let tab = "studio";
+function showTab(t) {
+  if (t === tab) return;
+  tab = t;
+  for (const [k, id] of Object.entries(TAB_PANELS)) $(id).hidden = k !== t;
+  document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
+  $("work").classList.toggle("behind", t !== "studio");
+  if (t === "rb") renderRB(); else if (t === "dr") renderDR(); else if (t === "tm") loadTM();
+  draw();
+}
+document.querySelectorAll("#tabs [data-tab]").forEach((b) => (b.onclick = () => {
+  const t = b.dataset.tab;
+  // A send in progress keeps its panel.
+  if (t === tab || (tab === "send" && $("sendGo").disabled)) return;
+  // Send runs its checks and fills the panel first.
+  if (t === "send") $("sendActor").click(); else showTab(t);
+}));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || !modals.length) return;
   const box = modals.at(-1).el, stops = tabStops(box);
@@ -2467,10 +2514,9 @@ $("backFile").onchange = (e) => {
 };
 $("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.target.value);
 $("rbBackReset").onclick = () => setBackScale(100);
-$("rbOpen").onclick = () => { openModal($("rb")); renderRB(); };
-$("rbClose").onclick = () => closeModal($("rb"));
-$("rb").addEventListener("click", (e) => { if (e.target === $("rb")) closeModal($("rb")); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && $("ringUpDlg").hidden) { closeModal($("rb")); e.stopImmediatePropagation(); } }, true);
+$("rbOpen").onclick = () => showTab("rb");
+$("rbClose").onclick = () => showTab("studio");
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && $("ringUpDlg").hidden) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
 // Dynamic Rings (GMs inside Foundry)
 let drPicked = null;          // the ring shown in the preview
@@ -2580,10 +2626,9 @@ function fitBox(rect) {
   const side = Math.min(1024, Math.max(x1 - x0, y1 - y0) * 1.08);
   return [(x0 + x1) / 2 - side / 2, (y0 + y1) / 2 - side / 2, side];
 }
-$("drOpen").onclick = () => { openModal($("dr")); renderDR(); };
-$("drClose").onclick = () => closeModal($("dr"));
-$("dr").addEventListener("click", (e) => { if (e.target === $("dr")) closeModal($("dr")); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden) { closeModal($("dr")); e.stopImmediatePropagation(); } }, true);
+$("drOpen").onclick = () => showTab("dr");
+$("drClose").onclick = () => showTab("studio");
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
 // Turn Markers (inside Foundry). prefs.markerId is the picked marker; none means the world default.
 let tmData = null; // { world, list, canUpload, canRemove }
@@ -2995,11 +3040,10 @@ $("tmSaveGo").onclick = async () => {
     st.textContent = "Couldn't save: " + (err?.message || err); st.className = "hint info send-status err";
   } finally { $("tmSaveGo").disabled = $("tmSaveCancel").disabled = false; }
 };
-$("tmOpen").onclick = () => { openModal($("tm")); loadTM(); };
+$("tmOpen").onclick = () => showTab("tm");
 // Redraw, so the main preview's marker animates again.
-function closeTM() { closeModal($("tm")); draw(); }
+function closeTM() { showTab("studio"); }
 $("tmClose").onclick = closeTM;
-$("tm").addEventListener("click", (e) => { if (e.target === $("tm")) closeTM(); });
 // Escape closes the Save dialog first, then Turn Markers.
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || $("tm").hidden) return;
@@ -3093,7 +3137,7 @@ view.addEventListener("wheel", (e) => {
 }, { passive: false });
 function setBrush(v) { brush = Math.round(Math.min(300, Math.max(1, v))); $("brush").value = brush; $("brushVal").textContent = brush; draw(); }
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input[type=text], select")) return;
+  if (tab !== "studio" || e.target.matches("input[type=text], select")) return;
   if (e.code === "Space") { if (!spaceDown) { spaceDown = true; view.classList.add("panning"); draw(); } e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { if (e.shiftKey) redo(); else undo(); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { redo(); e.preventDefault(); return; }
@@ -3469,6 +3513,7 @@ function attachHost(h, actorId) {
   host = h;
   $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
   $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
+  $("tabSend").hidden = false; $("tabDr").hidden = !host.dynamicRings; $("tabTm").hidden = !host.turnMarkers;
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
@@ -3483,7 +3528,7 @@ function attachHost(h, actorId) {
     if (a) setActor(a.id); else toast("Drag an actor from the Actors sidebar or a compendium.", true);
   });
 }
-function closeSend() { closeModal($("sendDlg")); }
+function closeSend() { showTab("studio"); }
 $("sendActor").onclick = () => {
   if (!host) return;
   const id = $("actorSel").value;
@@ -3512,7 +3557,7 @@ $("sendActor").onclick = () => {
   $("sendStatus").textContent = ""; $("sendStatus").className = "hint info send-status";
   $("sendMarker").checked = !!prefs.markerOn; // the page's own setting, not the host's
   syncApprovalNote();
-  syncSendPortrait(); openModal($("sendDlg"), $("sendGo"));
+  syncSendPortrait(); showTab("send"); $("sendGo").focus();
 };
 // Wildcard set: tokens with the same template can join.
 let wildInfo = null;
@@ -3591,7 +3636,6 @@ $("sendPortraitFile").onchange = (e) => {
 };
 $("sendPortraitClear").onclick = () => { sendPortraitFile = null; syncSendPortrait(); };
 $("sendCancel").onclick = closeSend;
-$("sendDlg").addEventListener("click", (e) => { if (e.target === $("sendDlg") && !$("sendGo").disabled) closeSend(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sendDlg").hidden && !$("sendGo").disabled) { closeSend(); e.stopImmediatePropagation(); } }, true);
 $("sendGo").onclick = async () => {
   const st = $("sendStatus");
