@@ -322,7 +322,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         <select id="actorSel" aria-label="Actor"><option value="">Choose an Actor...</option></select>
       </div>
     </div>
-    <button class="btn load-edits" id="batchOpen" hidden title="Make ring tokens for many actors at once, from their portraits or token art">Batch Tokens</button>
     <button class="btn load-edits" id="loadEdits" hidden title="Bring back the edits saved the last time you sent to this actor">Load Edits</button>
     <section class="pane list" aria-label="Tokens">
       <button class="list-tab" id="listShow" title="Show the token list"><b>›</b><span>Tokens</span></button>
@@ -3394,7 +3393,7 @@ async function foundryRing(id) {
 }
 function attachHost(h, actorId) {
   host = h;
-  $("actorPick").hidden = false; $("sendActor").hidden = false; $("batchOpen").hidden = !host.openBatch; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
+  $("actorPick").hidden = false; $("sendActor").hidden = false; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
   $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
   const sel = $("actorSel");
@@ -3660,7 +3659,6 @@ function syncLoadEdits() {
   $("loadEdits").hidden = !n;
   $("loadEdits").textContent = n > 1 ? `Load Edits (${n})` : "Load Edits";
 }
-$("batchOpen").onclick = () => host?.openBatch?.();
 $("loadEdits").onclick = async () => {
   const btn = $("loadEdits"); btn.disabled = true;
   try {
@@ -4010,28 +4008,6 @@ async function rebuildToken(text, ringSrc, cut) {
   await bgRing(ringSrc, cut);
   return encode(await importEdit(text));
 }
-// Batch mode: a new token from an actor's art, kept in the list until sent or dropped so exportEdit finds it.
-async function batchToken(blob, name, tpl, ringSrc) {
-  await bgRing(ringSrc);
-  const it = await makeItem(new File([blob], name, { type: blob.type }), tpl === "big" ? "big" : "standard");
-  items.push(it);
-  return { id: it.id, blob: await encode(it) };
-}
-function batchDrop(id) {
-  const it = items.find((i) => i.id === id);
-  if (!it) return;
-  items = items.filter((i) => i !== it);
-  URL.revokeObjectURL(it.img.src);
-}
-// Batch mode's Open in Editor: the token from its edit joins the list and opens.
-async function addEdit(text) {
-  await keptListReady;
-  const it = await importEdit(text);
-  const have = items.find((i) => i.id === it.id);
-  if (have) { select(have); return true; }
-  items.push(it); addRow(it); updateListState(); persistSoon(); select(it);
-  return true;
-}
 
 // Adds an image from another module (api.open({ image })) and selects it, after the kept list has loaded.
 async function addFromUrl(url, name) {
@@ -4049,6 +4025,6 @@ async function addFromUrl(url, name) {
   return !!it;
 }
 
-window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, batchToken, batchDrop, addEdit, redraw: draw, encodeMarker, addFromUrl, syncForms, allItems: () => [...items, ...faceItems.values()] };
+window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw, encodeMarker, addFromUrl, syncForms, allItems: () => [...items, ...faceItems.values()] };
 const keptListReady = BACKGROUND ? Promise.resolve() : loadKeptList().catch(() => {});
 </script>
