@@ -2438,6 +2438,7 @@ $("autofit").onclick = () => {
   if (!cur) return;
   const q = activePiece(cur), T = TPL[cur.tpl];
   recXform(cur, q);
+  q.flip = false; // Reset unflips too
   if (q === cur) autofit(cur); else placeLayer(cur, q, T.cx, T.cy);
   markEdited(cur); syncControls(); draw();
 };
@@ -2954,10 +2955,29 @@ function placeMarker(x, marker, m, time) {
     x.rotate(((time * 2 * Math.PI * a.spin) / 60000) % (2 * Math.PI));
     x.scale(pulse, pulse);
   }
-  x.beginPath(); x.rect(-s / 2, -s / 2, s, s); x.clip();
   x.imageSmoothingQuality = "high";
-  x.drawImage(marker, (-s * k) / 2, (-s * k) / 2, s * k, s * k);
+  const sized = sizeMarker(marker, k);
+  if (sized) x.drawImage(sized, -s / 2, -s / 2, s, s);
+  else {
+    x.beginPath(); x.rect(-s / 2, -s / 2, s, s); x.clip();
+    x.drawImage(marker, (-s * k) / 2, (-s * k) / 2, s * k, s * k);
+  }
   x.restore();
+}
+// Grown past its square, a marker fades out in a circle. A square cut would show its corners as it spins.
+let markerSized = null; // { art, k, canvas }
+function sizeMarker(art, k) {
+  if (k <= 1 || art instanceof HTMLVideoElement) return null;
+  if (markerSized?.art === art && markerSized.k === k) return markerSized.canvas;
+  const side = Math.min(1024, Math.max(art.naturalWidth || art.width, art.naturalHeight || art.height));
+  const c = document.createElement("canvas"); c.width = c.height = side;
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
+  x.drawImage(art, (side * (1 - k)) / 2, (side * (1 - k)) / 2, side * k, side * k);
+  const g = x.createRadialGradient(side / 2, side / 2, side * 0.46, side / 2, side / 2, side / 2);
+  g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)");
+  x.globalCompositeOperation = "destination-in"; x.fillStyle = g; x.fillRect(0, 0, side, side);
+  markerSized = { art, k, canvas: c };
+  return c;
 }
 // Foundry's turn marker animations.
 const MARKER_ANIM = {
@@ -3001,7 +3021,9 @@ async function encodeMarker() {
   try {
     const art = disposition || prefs.markerStrength <= 0 ? img : tintMarker(img, prefs.markerTint, prefs.markerStrength / 100);
     const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
-    x.drawImage(art, (side * (1 - k)) / 2, (side * (1 - k)) / 2, side * k, side * k);
+    const sized = sizeMarker(art, k);
+    if (sized) x.drawImage(sized, 0, 0, side, side);
+    else x.drawImage(art, (side * (1 - k)) / 2, (side * (1 - k)) / 2, side * k, side * k);
     blob = await new Promise((res) => c.toBlob(res, "image/webp", 0.9));
   } catch (e) {
     // Its server didn't allow reading its pixels.
