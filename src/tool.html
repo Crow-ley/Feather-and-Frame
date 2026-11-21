@@ -78,7 +78,7 @@ h1 { font: 400 1.6rem/1 var(--display); letter-spacing: .02em; margin: 0; color:
 .side .label { display: block; }
 .items { overflow-y: auto; flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .item { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 8px; align-items: center; padding: 5px 28px 5px 5px; border-radius: var(--r-sm); cursor: pointer; border: 1px solid transparent; width: 100%; }
-.item .x { position: absolute; top: 4px; right: 6px; width: 22px; height: 22px; border-radius: var(--r-sm); border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; opacity: .55; }
+.item .x { position: absolute; top: 4px; right: 6px; width: 22px; height: 22px; border-radius: var(--r-sm); border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; opacity: .55; display: grid; place-items: center; overflow: visible; }
 .item .x::after { content: ""; position: absolute; inset: -3px; } /* click area 28 px, look unchanged */
 .item:hover .x, .item[aria-current="true"] .x, .item .x:focus-visible { opacity: 1; }
 .item .x:hover { color: var(--fg); border-color: var(--blood); background: color-mix(in srgb, var(--blood) 25%, transparent); }
@@ -352,7 +352,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .actor-bar .load-edits { width: auto; margin: 0; }
 .work { grid-template-columns: 250px minmax(0, 1fr) 320px; }
 .work.list-hidden { grid-template-columns: 38px minmax(0, 1fr) 320px; }
-.list-hide { position: relative; flex: none; width: auto; height: auto; padding: 0 2px; border: 0; border-radius: 0; background: none; font-size: 1.2rem; line-height: 1; margin-left: auto; }
+.list-hide { position: relative; flex: none; width: auto; min-width: 20px; height: auto; padding: 0 2px; text-align: center; overflow: visible; border: 0; border-radius: 0; background: none; font-size: 1.2rem; line-height: 1; margin-left: auto; }
 .add-art { margin: 4px 6px; text-align: center; border-style: dashed; background: none; color: var(--muted); }
 .add-art:hover { color: var(--fg); }
 .list-foot { padding: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
@@ -816,6 +816,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
             </div>
           </div>
         </div>
+        <p class="hint info" id="rbFixedNote" hidden>Foundry's own ring can't be changed. Pick a saved ring to add a color ring, tint it or make it a dynamic ring.</p>
         <button class="btn line" id="rbCreate" hidden>Create Dynamic Ring</button>
       </div>
       <div class="rb-lists">
@@ -1142,6 +1143,7 @@ function loadRing(src, custom) {
     ringFrame = ringIsFoundry ? defaultRingOnly : makeFrame(ring);
     $("ringSizeRow").hidden = $("backGroup").hidden = !custom; bakeNote(); draw();
     $("rbCreate").disabled = !custom && !STANDALONE; // only a saved ring can become a dynamic ring
+    if (!STANDALONE) $("rbCreate").title = custom ? "" : "Pick a saved ring first.";
     applyRingSettings();
     $("rbRingScale").disabled = $("rbRingReset").disabled = !custom;
   };
@@ -1176,6 +1178,7 @@ function applyRingSettings() {
   // Greyed out with Foundry's ring. Tint start and end don't apply with Color ring only.
   const fixed = !ringCustom;
   for (const id of ["rbBand", "rbNoTint", "rbDynTint", "rbTintColor"]) $(id).disabled = fixed;
+  $("rbFixedNote").hidden = !fixed;
   $("rbMaskTint").disabled = fixed || !prefs.bandOn;
   for (const [k, id] of [["tintStart", "rbTintStart"], ["tintEnd", "rbTintEnd"]]) {
     $(id).value = prefs[k]; $(id + "Val").textContent = prefs[k] + "%"; $(id).disabled = fixed || !prefs.tintOn || maskTint();
@@ -3320,7 +3323,9 @@ view.addEventListener("pointerleave", () => { pointer = null; draw(); });
 view.addEventListener("dblclick", () => { if (lasso) { lasso.pts.pop(); finishLasso(); } });
 view.addEventListener("wheel", (e) => {
   if (!cur) return; e.preventDefault();
-  const p = toTok(e), f = Math.exp(-e.deltaY * 0.0015);
+  // Firefox scrolls in lines or pages, not pixels.
+  const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? view.clientHeight : 1);
+  const p = toTok(e), f = Math.exp(-px * 0.0015);
   if (mode === "move" && !e.ctrlKey && !e.metaKey) {
     // One undo step per burst of scrolling.
     const q = activePiece(cur);
@@ -3343,7 +3348,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") { invertSelection(); e.preventDefault(); }
   if (e.key === "PageDown") step(1);
   if (e.key === "PageUp") step(-1);
-  if (e.key === "[") setBrush(brush > 20 ? brush * 0.85 : brush - 1);
+  if (e.key === "[") setBrush(brush > 20 ? brush / 1.15 : brush - 1);
   if (e.key === "]") setBrush(brush >= 20 ? brush * 1.15 : brush + 1);
   if (e.key === "=" || e.key === "+") zoomAt(1.4, view.width / 2, view.height / 2);
   if (e.key === "-") zoomAt(1 / 1.4, view.width / 2, view.height / 2);
@@ -3616,6 +3621,20 @@ function setActor(id) {
   if (cur) fitView();
   syncLoadEdits(); syncForms();
   if (mapPrev) setMapPrev(!!a, true);
+}
+// Rebuilds the world actors after one is made, renamed or deleted.
+function refreshActors() {
+  if (!host) return;
+  const sel = $("actorSel"), picked = sel.value, packs = sel.querySelector("optgroup.packs");
+  const a = picked ? host.actor(picked) : null;
+  for (const o of [...sel.options]) if (o.value && o.parentElement === sel) o.remove();
+  for (const w of host.actors()) sel.add(new Option(w.name, w.id), packs);
+  if (picked && !a) return setActor("");
+  if (a && ![...sel.options].some((o) => o.value === a.id)) sel.add(new Option(a.name, a.id), packs);
+  sel.value = picked;
+  if (a) $("actorImg").src = a.img;
+  filterActors();
+  if (!$("actorHits").hidden) showHits();
 }
 // Hides actors that don't match the search. The first option and the picked actor stay.
 function filterActors() {
@@ -4404,6 +4423,6 @@ async function addFromUrl(url, name) {
   return !!it;
 }
 
-window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, exportEdit, rebuildToken, redraw: draw, encodeMarker, addFromUrl, syncForms, allItems: () => [...items, ...faceItems.values()] };
+window.CCS = { toggleHelp, current: () => cur, items: () => items, encode, markSaved, baked: bakedRing, overhang: innerOverhang, flush: persistNow, attachHost, setActor, refreshActors, exportEdit, rebuildToken, redraw: draw, encodeMarker, addFromUrl, syncForms, allItems: () => [...items, ...faceItems.values()] };
 const keptListReady = BACKGROUND ? Promise.resolve() : loadKeptList().catch(() => {});
 </script>

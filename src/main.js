@@ -478,8 +478,10 @@ async function setModuleSetting(key, value) {
   if (!s?.config || s.namespace !== ID || (s.scope === "world" && !game.user.isGM)) throw new Error("that setting can't be changed here");
   let v = s.type === Boolean ? !!value : s.type === Number ? Number(value) : String(value ?? "").trim();
   if (s.type === Number) {
-    if (!Number.isFinite(v)) throw new Error("that isn't a number");
+    if (String(value ?? "").trim() === "" || !Number.isFinite(v)) throw new Error("that isn't a number");
     if (s.range) v = Math.min(s.range.max, Math.max(s.range.min, v));
+    // The unranged numbers are scales, which must stay above zero.
+    else if (v <= 0) throw new Error("it has to be above 0");
   }
   await game.settings.set(ID, key, v);
   return v;
@@ -1771,8 +1773,19 @@ Hooks.on("refreshToken", (t) => app?.previewRefresh(t));
 Hooks.on("canvasTearDown", () => app?.previewTearDown());
 Hooks.on("controlToken", (t, controlled) => app?.previewControl(t, controlled));
 
+// The tool's actor list follows the sidebar. One rebuild per burst, as imports make many at once.
+let actorListTimer = null;
+function refreshActorList(actor) {
+  if (actor.pack || !app?.rendered) return;
+  clearTimeout(actorListTimer);
+  actorListTimer = setTimeout(() => app?.tool?.refreshActors?.(), 200);
+}
+Hooks.on("createActor", refreshActorList);
+Hooks.on("deleteActor", refreshActorList);
+
 // The grid box follows the prototype token, so the tool redraws when it changes.
 Hooks.on("updateActor", (actor, changes) => {
+  if (["name", "img", "ownership"].some((k) => k in changes)) refreshActorList(actor);
   if (!app?.rendered || keyOf(app.actor) !== keyOf(actor)) return;
   if (changes.prototypeToken) app.tool?.redraw?.();
   if (changes.flags?.[ID]) app.tool?.syncForms?.();
