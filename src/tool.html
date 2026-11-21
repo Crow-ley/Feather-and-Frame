@@ -70,7 +70,6 @@ header { display: flex; align-items: center; justify-content: center; gap: 14px;
 .help-link small { color: var(--muted); font-size: .78rem; }
 .help-pop .help-ver { margin: 10px 0 0; font-size: .75rem; text-align: right; }
 h1 { font: 400 1.6rem/1 var(--display); letter-spacing: .02em; margin: 0; color: var(--brass); text-wrap: balance; }
-header p { margin: 0; color: var(--muted); font-size: .9rem; min-width: 0; }
 .work { display: grid; grid-template-columns: 230px minmax(0, 1fr) 290px; gap: 12px; min-height: 0; }
 .pane { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); min-height: 0; min-width: 0; }
 .list { display: flex; flex-direction: column; overflow: hidden; }
@@ -167,7 +166,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .check.small { font-size: .8rem; color: var(--muted); }
 .list-hint { padding: 0 10px 8px; border-bottom: 1px solid var(--line); }
 input[type=range] { width: 100%; accent-color: var(--brass); }
-input[type=text], select { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; width: 100%; min-width: 0; }
+input[type=text], input[type=number], select { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; width: 100%; min-width: 0; }
 input[type=color] { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px; width: 100%; height: 32px; cursor: pointer; }
 .check { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
 .check input { accent-color: var(--brass); }
@@ -204,7 +203,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
 #flipH[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
-.rb-tint-color input { flex: 1; min-width: 60px; height: auto; }
+.rb-tint-color input { flex: 1; min-width: 60px; height: 30px; }
 .rb-lists { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .rb-sec h3 { flex: 1; margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
@@ -353,7 +352,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .actor-bar .load-edits { width: auto; margin: 0; }
 .work { grid-template-columns: 250px minmax(0, 1fr) 320px; }
 .work.list-hidden { grid-template-columns: 38px minmax(0, 1fr) 320px; }
-.list-hide { position: static; flex: none; width: auto; height: auto; padding: 2px 4px; border: 0; border-radius: 0; background: none; font-size: .8rem; }
+.list-hide { position: relative; flex: none; width: auto; height: auto; padding: 0 2px; border: 0; border-radius: 0; background: none; font-size: 1.2rem; line-height: 1; margin-left: auto; }
 .add-art { margin: 4px 6px; text-align: center; border-style: dashed; background: none; color: var(--muted); }
 .add-art:hover { color: var(--fg); }
 .list-foot { padding: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
@@ -387,7 +386,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 @media (max-width: 900px) { .toolstrip { flex-wrap: wrap; } .actor-bar { flex-wrap: wrap; } }
 :root[data-theme="modern"] .toolbtns span, :root[data-theme="modern"] .btn.line, :root[data-theme="modern"] .app-foot .btn.primary, :root[data-theme="modern"] .selbar .btn { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
 /* 3.0 library tabs and Send: cards, section heads, boxes, dialogs */
-.rb-lists .lib-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.rb-lists .lib-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
 .lib-card { padding: 0; gap: 0; overflow: hidden; background: var(--panel); text-align: left; }
 .lib-card[aria-current="true"] { box-shadow: 0 0 0 1px var(--brass); }
 .lib-card .pic { position: relative; width: 100%; border-radius: 0; border-bottom: 1px solid var(--line); padding: 8%; background-origin: content-box; }
@@ -404,13 +403,21 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-badge.on { color: var(--brass); border-color: var(--brass); }
 /* Section heads: title, a rule to the buttons, the scale slider underneath */
 .rb-sec { margin-bottom: 4px; }
-.rb-sec h3 { display: flex; align-items: center; gap: 10px; }
+.rb-sec h3 { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.rb-sec { align-content: flex-start; align-items: center; }
+.rb-side { scrollbar-gutter: stable; } /* same editor width on all three library tabs */
 .rb-sec h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 #dr .rb-sec h3 { flex: 1; }
 .rb-lists > .hint { margin: 0 0 6px; }
 #drPicked { padding-top: 8px; border-top: 1px solid var(--line); text-align: center; }
 #tmPicked { text-align: center; }
-#tm .rb-canvas canvas { width: 80%; margin: 0 auto; }
+/* The preview takes the spare height; every control keeps its place in both color modes. */
+#tm .rb-view { flex: 1 1 0; gap: 5px; }
+#tm .rb-tint { gap: 5px; }
+#tm .rb-canvas { min-height: 120px; container-type: size; justify-content: center; }
+#tm .rb-canvas canvas { width: min(100cqw, 100cqh); margin: 0; }
+#tm input:disabled { opacity: .45; cursor: default; }
+#tm div:has(> input:disabled) > .label { opacity: .45; }
 /* Send: one column of boxes */
 #sendDlg > .lib-box { background: none; border: 0; }
 #sendDlg .lib-head { align-self: center; width: min(620px, 100%); justify-content: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--brass); border-radius: var(--r); background: var(--panel); margin-top: 4px; }
@@ -469,16 +476,33 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 :root[data-theme="modern"] .tabs button { font: 600 .74rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; padding: 10px 18px 9px; }
 :root[data-theme="modern"] .tabs button[aria-selected="true"] { color: var(--fg); }
 :root[data-theme="modern"] .tab-tag { color: var(--brass); }
-.theme-pick select { width: auto; padding: 2px 6px; font-size: .8rem; }
+/* Settings tab: world settings on the left, this computer and help on the right */
+#setPanel > .lib-box { background: none; border: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.set-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 14px; align-items: start; padding: 4px 4px 10px 0; }
+.set-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.set-col > .sbox { align-items: stretch; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 9px 0; }
+.set-row + .set-row, .set-list:not(:empty) + .set-list:not(:empty) { border-top: 1px solid var(--line); }
+.set-list:empty { display: none; }
+.set-row > label { font-weight: 600; }
+.set-row > .hint { grid-column: 1; margin: 0; }
+.set-ctl { grid-column: 2; grid-row: 1; display: flex; gap: 6px; align-items: center; }
+.set-row:has(> .hint) > .set-ctl { grid-row: 1 / span 2; }
+.app[data-tab="set"] .actor-bar, .app[data-tab="set"] #saveOne, .app[data-tab="set"] #sendActor { display: none; }
+.set-ctl input[type=text] { width: 240px; }
+.set-ctl input[type=number] { width: 90px; text-align: right; }
+.set-ctl select { width: auto; }
+.set-ctl input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--brass); }
+.sbox .help-link { margin-top: 0; }
+.sbox .help-ver { margin: 2px 0 0; font-size: .75rem; color: var(--muted); text-align: right; }
+@media (max-width: 900px) { .set-body { grid-template-columns: 1fr; } .set-ctl input[type=text] { width: 160px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 <div class="app" data-tab="studio">
   <header>
     <h1>Feather &amp; Frame: Dynamic Token Studio</h1>
-    <p>Make Foundry ring tokens from your character art.</p>
     <label class="check small"><input type="checkbox" id="showHints" checked> Instruction text</label>
-    <label class="check small theme-pick">Theme <select id="themeSel"><option value="modern">Modern</option><option value="classic">Classic</option></select></label>
     <button class="help-btn" id="helpBtn" aria-label="Help" aria-expanded="false" aria-controls="helpPop" title="Help">?</button>
     <input id="files" type="file" accept="image/*" multiple hidden>
   </header>
@@ -489,6 +513,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     <button id="tabDr" role="tab" data-tab="dr" aria-selected="false" aria-controls="dr" hidden>Dynamic Rings <span class="tab-tag">GM</span></button>
     <button id="tabTm" role="tab" data-tab="tm" aria-selected="false" aria-controls="tm" hidden>Turn Markers</button>
     <button id="tabSend" role="tab" data-tab="send" aria-selected="false" aria-controls="sendDlg" hidden>Send</button>
+    <button id="tabSet" role="tab" data-tab="set" aria-selected="false" aria-controls="setPanel">Settings</button>
   </nav>
 
   <div class="actor-bar" id="actorBar">
@@ -513,7 +538,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
           <button class="tab-btn label" id="tabForms" role="tab" aria-selected="false" aria-controls="formsPanel" hidden title="The picked actor's faces">Faces <span id="formsCount"></span></button>
           <button class="tab-btn label" id="tabLayers" role="tab" aria-selected="false" aria-controls="layersPanel" title="The layers of the token or face you're editing">Layers <span id="layersCount"></span></button>
         </div>
-        <button class="list-hide" id="listHide" title="Hide the token list" aria-label="Hide the token list">‹ Hide</button>
+        <button class="list-hide" id="listHide" title="Hide the token list" aria-label="Hide the token list">‹</button>
       </div>
       <div class="forms-panel" id="layersPanel" role="tabpanel" aria-labelledby="tabLayers" hidden>
         <p class="hint list-hint">Drop art on the token or into this list to add a layer. Click a layer to pick it, then drag it with Move and scroll to resize it.</p>
@@ -935,6 +960,49 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     <div class="send-foot">
       <button class="btn" id="sendCancel">Cancel</button>
       <button class="btn primary" id="sendGo">Send to Actor</button>
+    </div>
+  </div>
+</section>
+<section class="tabpanel" id="setPanel" hidden role="tabpanel" aria-labelledby="tabSet">
+  <div class="lib-box set-box">
+    <div class="set-body">
+      <div class="set-col">
+        <div class="sbox" id="setWorld" hidden>
+          <span class="label sbox-head">World settings</span>
+          <p class="hint">The same settings as in Foundry's Configure Settings. Changes apply to everyone in this world as soon as you make them.</p>
+          <div class="set-list" id="setWorldList"></div>
+        </div>
+        <p class="hint info" id="setNoWorld" hidden></p>
+      </div>
+      <div class="set-col">
+        <div class="sbox">
+          <span class="label sbox-head">This computer</span>
+          <div class="set-list">
+            <div class="set-row"><label for="themeSel">Theme</label>
+              <div class="set-ctl"><select id="themeSel"><option value="modern">Modern</option><option value="classic">Classic</option></select></div>
+              <p class="hint">Modern is the new look. Classic is the look from 2.x.</p></div>
+          </div>
+          <div class="set-list" id="setClientList"></div>
+        </div>
+        <div class="sbox" id="setLocks" hidden>
+          <span class="label sbox-head">dnd5e size locks</span>
+          <p class="hint">Lists actors whose prototype token has dnd5e's size or scale lock on, so you can clear them.</p>
+          <button class="btn" id="setLocksBtn">Review Locks</button>
+        </div>
+        <div class="sbox">
+          <span class="label sbox-head">Need help?</span>
+          <p class="hint info">If something isn't working, or you have an idea, join my Discord server or send me a DM.</p>
+          <a class="help-link" href="https://discord.gg/HXHdzXR6mC" target="_blank" rel="noopener">
+            <img src="assets/discord-server.webp" alt="">
+            <span><b>Burn Bin Inn</b><small>Join the Discord server</small></span>
+          </a>
+          <button class="help-link" id="setHelpDm" title="Copy username">
+            <img src="assets/discord-user.webp" alt="">
+            <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
+          </button>
+          <p class="help-ver">Version __FF_VERSION__</p>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -1454,7 +1522,7 @@ function closeModal(el) {
   (back ?? (modals.length ? tabStops(modals.at(-1).el)[0] : null))?.focus();
 }
 // Tabs: the Studio, or one of the panels that used to open as windows.
-const TAB_PANELS = { rb: "rb", dr: "dr", tm: "tm", send: "sendDlg" };
+const TAB_PANELS = { rb: "rb", dr: "dr", tm: "tm", send: "sendDlg", set: "setPanel" };
 let tab = "studio";
 function showTab(t) {
   if (t === tab) return;
@@ -1462,7 +1530,7 @@ function showTab(t) {
   for (const [k, id] of Object.entries(TAB_PANELS)) $(id).hidden = k !== t;
   document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
   $("work").classList.toggle("behind", t !== "studio");
-  if (t === "rb") renderRB(); else if (t === "dr") renderDR(); else if (t === "tm") loadTM();
+  if (t === "rb") renderRB(); else if (t === "dr") renderDR(); else if (t === "tm") loadTM(); else if (t === "set") renderSettings();
   draw();
 }
 document.querySelectorAll("#tabs [data-tab]").forEach((b) => (b.onclick = () => {
@@ -2975,7 +3043,7 @@ function drawTM() {
   const c = $("tmView"), size = Math.min(1024, Math.round(c.clientWidth * DPR()));
   if (!size || !tmPick() || !ring.naturalWidth) return;
   if (c.width !== size) c.width = c.height = size;
-  const T = TPL[cur?.tpl ?? "standard"], m = markerRect(T, 1.1), [fx, fy, fs] = fitBox(ringRect(T));
+  const T = TPL[cur?.tpl ?? "standard"], m = markerRect(T, 1.12), [fx, fy, fs] = fitBox(ringRect(T));
   const x0 = Math.min(m[0], fx), y0 = Math.min(m[1], fy), x1 = Math.max(m[0] + m[2], fx + fs), y1 = Math.max(m[1] + m[3], fy + fs);
   const side = Math.max(x1 - x0, y1 - y0), k = size / side, ox = (x0 + x1) / 2 - side / 2, oy = (y0 + y1) / 2 - side / 2;
   tmFrame = { k, ox, oy };
@@ -3014,7 +3082,7 @@ function syncMarkerControls() {
   $("markerScale").value = prefs.markerScale; $("markerScaleVal").textContent = prefs.markerScale + "%";
   for (const [id, v] of [["markerAnim", prefs.markerAnim], ["markerColor", prefs.markerColor]])
     for (const b of $(id).children) b.setAttribute("aria-pressed", b.dataset.v === v);
-  $("markerTintRow").hidden = prefs.markerColor === "disposition";
+  $("markerTint").disabled = $("markerStrength").disabled = prefs.markerColor === "disposition";
   $("markerTint").value = prefs.markerTint;
   $("markerStrength").value = prefs.markerStrength; $("markerStrengthVal").textContent = prefs.markerStrength + "%";
 }
@@ -3843,6 +3911,51 @@ $("helpBtn").onclick = (e) => { e.stopPropagation(); toggleHelp(); };
 $("helpClose").onclick = () => toggleHelp(false);
 document.addEventListener("pointerdown", (e) => { if (!$("helpPop").hidden && !e.target.closest("#helpPop, #helpBtn")) toggleHelp(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("helpPop").hidden) toggleHelp(false); });
+// Settings tab: the module's settings from Foundry, saved as soon as they change.
+function renderSettings() {
+  const all = host?.settings?.() ?? [];
+  fillSettings($("setWorldList"), all.filter((x) => x.world));
+  fillSettings($("setClientList"), all.filter((x) => !x.world));
+  $("setWorld").hidden = !all.some((x) => x.world);
+  const note = $("setNoWorld");
+  note.textContent = !host ? "World settings are only available inside Foundry." : host.isGM ? "" : "World settings are changed by a GM.";
+  note.hidden = !note.textContent;
+  $("setLocks").hidden = !host?.sizeLocks;
+}
+function fillSettings(list, rows) {
+  list.replaceChildren();
+  for (const x of rows) {
+    const row = document.createElement("div"); row.className = "set-row";
+    const lbl = document.createElement("label"); lbl.htmlFor = "set-" + x.key; lbl.textContent = x.name;
+    const ctl = document.createElement("div"); ctl.className = "set-ctl";
+    const input = document.createElement("input"); input.id = "set-" + x.key;
+    if (x.type === "boolean") { input.type = "checkbox"; input.checked = !!x.value; }
+    else {
+      input.type = x.type === "number" ? "number" : "text"; input.value = x.value ?? ""; input.spellcheck = false;
+      if (x.range) Object.assign(input, { min: x.range.min, max: x.range.max, step: x.range.step ?? "any" });
+      else if (x.type === "number") input.step = "any";
+    }
+    input.onchange = async () => {
+      try {
+        const v = await host.setSetting(x.key, x.type === "boolean" ? input.checked : input.value);
+        if (x.type !== "boolean") input.value = v;
+        if (x.key === "bakeRings") bakeNote();
+        toast(`Saved: ${x.name}`);
+      } catch (e) { toast(`Couldn't save ${x.name}: ${e?.message ?? e}`, true); renderSettings(); }
+    };
+    ctl.append(input);
+    if (x.folder && host?.pickFolder) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Browse"; b.title = "Pick a folder";
+      b.onclick = async () => { const path = await host.pickFolder(input.value); if (path != null) { input.value = path; input.onchange(); } };
+      ctl.append(b);
+    }
+    row.append(lbl, ctl);
+    if (x.hint) { const h = document.createElement("p"); h.className = "hint"; h.textContent = x.hint; row.append(h); }
+    list.append(row);
+  }
+}
+$("setLocksBtn").onclick = () => host?.sizeLocks?.();
+$("setHelpDm").onclick = () => $("helpDm").click();
 $("helpDm").onclick = async () => {
   const name = ".mordecai";
   try { await navigator.clipboard.writeText(name); }

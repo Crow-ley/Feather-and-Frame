@@ -463,6 +463,33 @@ async function loadToolPage() {
   return (toolPage = html.replace("<head>", `<head>\n<base href="${folder}">`));
 }
 
+// Settings tab: this module's settings, as Foundry's settings window lists them.
+function moduleSettings() {
+  return [...game.settings.settings.values()]
+    .filter((s) => s.namespace === ID && s.config && (s.scope !== "world" || game.user.isGM))
+    .map((s) => ({
+      key: s.key, name: s.name, hint: s.hint ?? "", world: s.scope === "world",
+      type: s.type === Boolean ? "boolean" : s.type === Number ? "number" : "string",
+      range: s.range ?? null, folder: /Folder$/.test(s.key), value: game.settings.get(ID, s.key),
+    }));
+}
+async function setModuleSetting(key, value) {
+  const s = game.settings.settings.get(`${ID}.${key}`);
+  if (!s?.config || s.namespace !== ID || (s.scope === "world" && !game.user.isGM)) throw new Error("that setting can't be changed here");
+  let v = s.type === Boolean ? !!value : s.type === Number ? Number(value) : String(value ?? "").trim();
+  if (s.type === Number) {
+    if (!Number.isFinite(v)) throw new Error("that isn't a number");
+    if (s.range) v = Math.min(s.range.max, Math.max(s.range.min, v));
+  }
+  await game.settings.set(ID, key, v);
+  return v;
+}
+// Foundry's folder picker; resolves with the chosen path.
+function pickFolder(current) {
+  const FP = foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+  return new Promise((resolve) => new FP({ type: "folder", current: current || "", callback: (path) => resolve(path) }).render({ force: true }));
+}
+
 // Window
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -581,6 +608,12 @@ class FeatherFrameApp extends ApplicationV2 {
       previewUpdate: (src, opts) => this.previewUpdate(src, opts),
       previewStop: () => this.previewStop(),
       close: () => this.close(),
+      // The Settings tab: this module's settings the user may change.
+      settings: () => moduleSettings(),
+      setSetting: (key, value) => setModuleSetting(key, value),
+      pickFolder: game.user.isGM ? (current) => pickFolder(current) : null,
+      sizeLocks: game.user.isGM && game.system.id === "dnd5e" ? () => new SizeLockApp().render({ force: true }) : null,
+      isGM: game.user.isGM,
       ring: (id) => ringImage(getActor(id)),
       ringOnly: (id) => ringImage(getActor(id), "ring"),
       // Layers the tool needs to show ring effects in its own preview.

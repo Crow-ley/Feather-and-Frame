@@ -8,7 +8,8 @@ const b64 = (p) => read(p).toString("base64");
 
 const manifest = JSON.parse(read("module.json"));
 const v = manifest.version;
-const id = manifest.id;
+const TEST = process.argv.includes("--test");
+const id = TEST ? "feather-and-frame-test" : manifest.id;
 
 // 1. The tool page
 const ASSETS = {
@@ -30,14 +31,38 @@ for (const [a, type] of Object.entries(ASSETS)) standalone = standalone.split(`"
 
 // 2. The module folder. Script and style names carry the version, so Foundry never runs a cached copy.
 const out = join(root, "dist", id);
-rmSync(join(root, "dist"), { recursive: true, force: true });
+rmSync(TEST ? out : join(root, "dist"), { recursive: true, force: true });
 for (const d of ["scripts", "styles", "assets/fonts"]) mkdirSync(join(out, d), { recursive: true });
 
-writeFileSync(join(out, "scripts", `main-${v}.js`), read("src/main.js"));
+let mainJs = read("src/main.js").toString();
+if (TEST) {
+  // The test module swaps the id once; every flag, setting, socket and path comes from it.
+  const line = `const ID = "${manifest.id}";`;
+  if (!mainJs.includes(line)) throw new Error("src/main.js has no ID line to swap for the test build");
+  mainJs = mainJs.replace(line, `const ID = "${id}";`);
+  // Load Edits also reads 2.4's saved edits, read-only; everything else stays on the test flag.
+  const swap = (from, to) => {
+    if (!mainJs.includes(from)) throw new Error(`src/main.js has changed: ${from}`);
+    mainJs = mainJs.replace(from, to);
+  };
+  swap("savedEdits: (id) => savedEdits(getActor(id)).length,", "savedEdits: (id) => loadableEdits(getActor(id)).length,");
+  swap("for (const e of savedEdits(actor)) {", "for (const e of loadableEdits(actor)) {");
+  mainJs += `\nfunction loadableEdits(actor) {\n  const own = savedEdits(actor);\n  const old = actor?.flags?.["${manifest.id}"]?.edits;\n  return own.length || !Array.isArray(old) ? own : old.filter((e) => editPathOk(e?.path));\n}\n`;
+}
+writeFileSync(join(out, "scripts", `main-${v}.js`), TEST ? mainJs : read("src/main.js"));
 writeFileSync(join(out, "styles", `ccs-${v}.css`), read("src/ccs.css"));
 writeFileSync(join(out, "tool.html"), wrap(source));
 for (const a of [...Object.keys(ASSETS), ...EXTRA]) writeFileSync(join(out, a), read(a));
 
+if (TEST) {
+  // No manifest or download link, so Foundry never tries to update it.
+  const { url, manifest: m, download: d, changelog, bugs, readme, ...rest } = manifest;
+  const authors = manifest.authors.map(({ url: u, ...a }) => a);
+  const test = { ...rest, id, title: "Feather & Frame 3.0 (test)", authors, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
+  writeFileSync(join(out, "module.json"), JSON.stringify(test, null, 2) + "\n");
+  console.log(`Built ${test.title} ${v} in dist/${id}/`);
+  process.exit(0);
+}
 // The download link names this version's zip; the manifest link has no version.
 const download = manifest.download.replace(/feather-and-frame-[\d.]+\.zip$/, `feather-and-frame-${v}.zip`);
 const built = { ...manifest, download, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
