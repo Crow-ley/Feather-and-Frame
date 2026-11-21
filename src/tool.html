@@ -4378,13 +4378,12 @@ function renderLayers() {
     const tools = document.createElement("div"); tools.className = "form-tools";
     // Swapping past the token moves a layer above or below it.
     const move = (step) => changeLayers(() => { const s = [...shown]; [s[i], s[i + step]] = [s[i + step], s[i]]; setStack(it, s.reverse()); });
+    // Arrows first, so they sit in the same spot on every row.
+    tools.append(formBtn("▲", "Move Up", name, () => move(-1), i === 0), formBtn("▼", "Move Down", name, () => move(1), i === shown.length - 1));
     if (!base) {
       const eye = formBtn("", q.hidden ? "Show Layer" : "Hide Layer", name, () => changeLayers(() => { it.layers.find((l) => l.id === q.id).hidden = !q.hidden; }));
       eye.classList.add("eye"); eye.innerHTML = EYE + (q.hidden ? `<path d="M4 4l16 16"/>` : "") + "</svg>";
       tools.append(eye);
-    }
-    tools.append(formBtn("▲", "Move Up", name, () => move(-1), i === 0), formBtn("▼", "Move Down", name, () => move(1), i === shown.length - 1));
-    if (!base) {
       const del = formBtn("✕", "Remove Layer", name, null);
       twoClick(del, "✕", "✓", () => changeLayers(() => { it.layers = it.layers.filter((l) => l.id !== q.id); }));
       tools.append(del);
