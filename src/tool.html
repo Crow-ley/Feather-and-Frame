@@ -2027,8 +2027,11 @@ function sizeView() {
   const r = stage.getBoundingClientRect(), W = Math.round(r.width * DPR()), H = Math.round(r.height * DPR());
   if (W === view.width && H === view.height) return;
   const oldW = view.width, oldH = view.height;
+  // Still at the old fit (not zoomed or moved since): fit again, so the image follows the window's size.
+  const fitS = (Math.min(oldW, oldH) / 1024) * 0.92 * boxK;
+  const fitted = Math.abs(cam.s - fitS) <= fitS * 1e-6 && Math.abs(cam.x - (oldW - 1024 * fitS) / 2) < 0.5 && Math.abs(cam.y - (oldH - 1024 * fitS) / 2) < 0.5;
   view.width = comp.width = maskC.width = markerLayer.width = W; view.height = comp.height = maskC.height = markerLayer.height = H;
-  if (!oldW) fitView(); else { cam.x += (W - oldW) / 2; cam.y += (H - oldH) / 2; draw(); }
+  if (!oldW || fitted) fitView(); else { cam.x += (W - oldW) / 2; cam.y += (H - oldH) / 2; draw(); }
 }
 function zoomAt(f, sx, sy) {
   const ns = Math.min(Math.max(cam.s * f, 0.05), 60); f = ns / cam.s;
@@ -2830,10 +2833,12 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr")
 let tmData = null; // { world, list, canUpload, canRemove }
 const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?|$)/i.test(src || "");
 const tmPick = () => tmData?.list.find((m) => m.id === prefs.markerId) ?? tmData?.world ?? null;
+// A video marker goes out as it is, so its size and own tint don't apply.
+const markerIsVideo = () => isVideo(tmPick()?.url);
 async function loadTM() {
   try { tmData = await host.turnMarkers(); }
   catch (err) { tmData = null; toast("Couldn't read the turn markers: " + (err?.message || err), true); }
-  renderTM(); draw();
+  syncMarkerControls(); renderTM(); draw();
 }
 // Picks a marker and takes on its saved animation and color choice.
 function useMarker(id) {
@@ -2905,7 +2910,7 @@ function shownMarker() {
   const img = pickedMarkerImg();
   if (!img) return null;
   const disp = prefs.markerColor === "disposition";
-  const color = disp ? dispositionColor() : prefs.markerTint, strength = disp ? 1 : prefs.markerStrength / 100;
+  const color = disp ? dispositionColor() : prefs.markerTint, strength = disp ? 1 : markerIsVideo() ? 0 : prefs.markerStrength / 100;
   if (!color || strength <= 0) return img;
   const key = [tmImg.url, color, strength].join("|");
   if (markerTinted?.key !== key) {
@@ -2945,7 +2950,7 @@ function drawMarkerLayer(time = performance.now()) {
 }
 // Draws a marker into its square m, sized, turned and pulsed for the time.
 function placeMarker(x, marker, m, time) {
-  const [mx, my, s] = m, k = prefs.markerScale / 100;
+  const [mx, my, s] = m, k = markerIsVideo() ? 1 : prefs.markerScale / 100;
   x.save();
   x.translate(mx + s / 2, my + s / 2);
   // Foundry's formulas: spin in turns a minute, pulse in beats a minute.
@@ -3107,7 +3112,13 @@ function syncMarkerControls() {
   $("markerScale").value = prefs.markerScale; $("markerScaleVal").textContent = prefs.markerScale + "%";
   for (const [id, v] of [["markerAnim", prefs.markerAnim], ["markerColor", prefs.markerColor]])
     for (const b of $(id).children) b.setAttribute("aria-pressed", b.dataset.v === v);
-  $("markerTint").disabled = $("markerStrength").disabled = prefs.markerColor === "disposition";
+  const video = markerIsVideo();
+  $("markerScale").disabled = video;
+  $("markerTint").disabled = $("markerStrength").disabled = video || prefs.markerColor === "disposition";
+  for (const id of ["markerScale", "markerTint", "markerStrength"]) {
+    const el = $(id); el.dataset.tip ??= el.title;
+    el.title = video ? "Video markers keep their own size and colors." : el.dataset.tip;
+  }
   $("markerTint").value = prefs.markerTint;
   $("markerStrength").value = prefs.markerStrength; $("markerStrengthVal").textContent = prefs.markerStrength + "%";
 }
