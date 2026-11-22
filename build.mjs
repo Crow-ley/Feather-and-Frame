@@ -13,7 +13,7 @@ const id = TEST ? "feather-and-frame-test" : manifest.id;
 
 // 1. The tool page
 const ASSETS = {
-  "assets/favicon.png": "image/png", "assets/discord-server.webp": "image/webp", "assets/discord-user.webp": "image/webp",
+  "assets/discord-server.webp": "image/webp", "assets/discord-user.webp": "image/webp",
   "assets/fonts/im-fell-english-sc.woff": "font/woff", "assets/fonts/alegreya-sans-400.woff": "font/woff",
   "assets/fonts/alegreya-sans-500.woff": "font/woff", "assets/fonts/alegreya-sans-700.woff": "font/woff",
 };

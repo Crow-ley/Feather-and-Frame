@@ -1,5 +1,4 @@
 <title>Feather &amp; Frame: Dynamic Token Studio</title>
-<link rel="icon" type="image/png" href="assets/favicon.png">
 <style>
 /* Fonts ship with the module, so the page makes no outside requests. */
 @font-face { font-family: "IM Fell English SC"; font-weight: 400; font-display: swap; src: url("assets/fonts/im-fell-english-sc.woff") format("woff"); }
@@ -144,6 +143,9 @@ body.no-hints .tip { display: none; }
 .pills button:hover:not(:disabled) { border-color: var(--muted); }
 .pills button[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: var(--brass-ink); }
 .pills button:disabled { opacity: .45; cursor: default; }
+#fxList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#fxList button { padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fxList button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .btn { border: 1px solid var(--line); background: var(--raise); padding: 7px 12px; border-radius: var(--r-sm); cursor: pointer; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
@@ -397,8 +399,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-card .lib-acts .btn { flex: 1 1 auto; padding: 4px 8px; font-size: .8rem; white-space: nowrap; }
 .lib-card[aria-current="true"] .lib-acts .use { border-color: var(--brass); background: var(--accent-soft); }
 .btn[data-armed="1"] { border-color: var(--brass); color: var(--brass); }
-.lib-badge { position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 1px 6px; font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; color: var(--fg); background: rgba(0,0,0,.72); border: 1px solid var(--line); border-radius: var(--r-xs); }
-.lib-badge.on { color: var(--brass); border-color: var(--brass); }
+.lib-badge { position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 1px 6px; font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; color: var(--badge-fg, var(--fg)); background: rgba(0,0,0,.72); border: 1px solid var(--line); border-radius: var(--r-xs); }
+.lib-badge.on { color: var(--badge-accent, var(--brass)); border-color: var(--badge-accent, var(--brass)); }
 /* Section heads: title, a rule to the buttons, the scale slider underneath */
 .rb-sec { margin-bottom: 4px; }
 .rb-sec h3 { display: flex; align-items: center; gap: 10px; min-height: 38px; }
@@ -465,7 +467,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 :root[data-theme="modern"] .rb-view { border: 1px solid var(--line); }
 :root[data-theme="modern"] .zoombar, :root[data-theme="modern"] .selbar { z-index: 2; }
 /* Corner brackets on the stage */
-:root[data-theme="modern"] .stage::after { content: ""; position: absolute; inset: 14px; z-index: 1; pointer-events: none; --b: rgba(207,202,194,.85);
+:root[data-theme="modern"] .stage::after { content: ""; position: absolute; inset: 14px; z-index: 1; pointer-events: none; --b: var(--stage-mark, rgba(207,202,194,.85));
   background: linear-gradient(var(--b), var(--b)) left top / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) left top / 2px 24px no-repeat,
     linear-gradient(var(--b), var(--b)) right top / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 24px no-repeat,
     linear-gradient(var(--b), var(--b)) left bottom / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) left bottom / 2px 24px no-repeat,
@@ -489,12 +491,73 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .set-ctl input[type=text] { width: 240px; }
 .set-ctl input[type=number] { width: 90px; text-align: right; }
 .set-ctl select { width: auto; }
+.set-ctl input[type=color] { width: 44px; }
 .set-ctl input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--brass); }
 .sbox .help-link { margin-top: 0; }
 .sbox .help-ver { margin: 2px 0 0; font-size: .75rem; color: var(--muted); text-align: right; }
 @media (max-width: 900px) { .set-body { grid-template-columns: 1fr; } .set-ctl input[type=text] { width: 160px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<script>
+// Sets the theme and custom menu colors before the first paint.
+const MENU_VARS = ["--bg", "--panel", "--raise", "--line", "--fg", "--muted", "--well", "--canvas", "--checker", "--scrim", "--dlg-head", "--badge-fg", "--stage-mark", "--ok", "--blood", "--brass", "--brass-ink", "--accent-soft", "--badge-accent", "color-scheme"];
+const menuHex = (c) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : "");
+function applyMenuColors(p) {
+  const root = document.documentElement, st = root.style;
+  root.dataset.theme = p.theme === "classic" ? "classic" : "modern";
+  for (const v of MENU_VARS) st.removeProperty(v);
+  const cs = getComputedStyle(root), themeColors = { bg: cs.getPropertyValue("--bg").trim(), accent: cs.getPropertyValue("--brass").trim() };
+  const bgPick = menuHex(p.menuBg), acPick = menuHex(p.menuAccent);
+  if (!bgPick && !acPick) return themeColors;
+  const rgb = (h) => { h = h.trim().replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); const n = parseInt(h, 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const hex = (c) => "#" + c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  const lum = (c) => { const l = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // Moves c toward the pole until it reaches the contrast target on every surface.
+  const lift = (c, pole, target, surf) => { for (let i = 0; i < 25 && Math.min(...surf.map((s) => con(c, s))) < target; i++) c = mix(c, pole, 0.08); return c; };
+  const get = (v) => rgb(cs.getPropertyValue(v));
+  const W = [255, 255, 255], K = [0, 0, 0];
+  let bg = bgPick ? rgb(bgPick) : get("--bg");
+  const light = con(bg, K) > con(bg, W), pole = light ? K : W;
+  // Mid tones can't hold readable text on every surface, so push them away from the text color.
+  if (bgPick) bg = lift(bg, light ? W : K, 9, [pole]);
+  let surf = [bg, get("--panel"), get("--raise")], fg = get("--fg");
+  const set = (v, c) => st.setProperty(v, typeof c === "string" ? c : hex(c));
+  if (bgPick) {
+    const panel = mix(bg, pole, 0.04), raise = mix(bg, pole, 0.08), canvas = mix(bg, K, light ? 0.06 : 0.25);
+    surf = [bg, panel, raise];
+    fg = lift(mix(pole, bg, 0.1), pole, 7, surf);
+    let t = 0.45, muted;
+    do { muted = mix(fg, bg, t); t -= 0.05; } while (t > 0 && Math.min(...surf.map((s) => con(muted, s))) < 4.5);
+    set("--bg", bg); set("--panel", panel); set("--raise", raise); set("--line", mix(bg, pole, light ? 0.2 : 0.16));
+    set("--fg", fg); set("--muted", muted);
+    set("--canvas", canvas); set("--checker", mix(canvas, light ? K : W, 0.05)); set("--well", mix(bg, K, light ? 0.1 : 0.35));
+    set("--scrim", light ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.7)");
+    if (root.dataset.theme === "modern") set("--dlg-head", mix(bg, K, light ? 0.06 : 0.6));
+    set("--badge-fg", "#f2f0ec"); set("--stage-mark", `rgba(${fg.map(Math.round).join(",")},.8)`);
+    set("--ok", lift(get("--ok"), pole, 3, surf)); set("--blood", lift(get("--blood"), pole, 3, surf));
+    set("color-scheme", light ? "light" : "dark");
+  }
+  const ac0 = acPick ? rgb(acPick) : get("--brass");
+  let ac = lift(ac0, pole, 4.5, surf), ink;
+  for (let i = 0; i < 25; i++) {
+    const k = mix(ac, K, 0.9), w = mix(ac, W, 0.92);
+    ink = con(ac, k) >= con(ac, w) ? k : w;
+    if (con(ac, ink) >= 4.5) break;
+    ac = mix(ac, pole, 0.08);
+  }
+  set("--brass", ac); set("--brass-ink", ink);
+  // Soft tint for pressed buttons, same mix as each theme but thinned until text on it stays readable.
+  const classic = root.dataset.theme === "classic";
+  let a = classic ? 0.35 : 0.14;
+  while (a > 0.04 && Math.min(...surf.map((s) => con(fg, mix(classic ? surf[2] : s, ac, a)))) < 4.5) a -= 0.03;
+  set("--accent-soft", classic ? mix(surf[2], ac, a) : `rgba(${ac.map(Math.round).join(",")},${a.toFixed(2)})`);
+  set("--badge-accent", lift(ac0, W, 4.5, [[18, 18, 18], [71, 71, 71]]));
+  return themeColors;
+}
+try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyMenuColors(p && typeof p === "object" ? p : {}); } catch (e) { applyMenuColors({}); }
+</script>
 
 <div class="app" data-tab="studio">
   <header>
@@ -756,6 +819,15 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
         <label class="check"><input type="checkbox" id="showBox" checked> Show grid box</label>
         <p class="hint">Outlines the token's grid square.</p>
         <p class="hint info" id="boxInfo"></p>
+        <span class="label">Backdrop</span>
+        <div class="seg" id="checkView">
+          <button data-v="off" aria-pressed="true">Checkerboard</button>
+          <button data-v="alpha" aria-pressed="false" title="Shows the image on black.">Black</button>
+          <button data-v="overlay" aria-pressed="false" title="Shows the image on a solid color.">Color</button>
+        </div>
+        <label class="label" for="checkColor">Backdrop color</label>
+        <input type="color" id="checkColor" value="#ff00ff">
+        <p class="hint">Faint pixels you missed show brightly on Black and Color. Only the view changes, not the saved token. <kbd>C</kbd> switches between the checkerboard and your last backdrop.</p>
       </div>
 
       <div class="group" data-sec="save">
@@ -773,7 +845,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       <div class="group" data-sec="keys">
         <span class="label">Tools and Shortcuts</span>
         <p class="hint">Move: drag to place, scroll to resize. Restore paints the image back. Erase removes it. Lasso and Fuzzy select areas. The brush size sets Restore and Erase.</p>
-        <p class="hint info"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, <kbd>[</kbd> <kbd>]</kbd> size the brush.</p>
+        <p class="hint info"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, <kbd>[</kbd> <kbd>]</kbd> size the brush, <kbd>C</kbd> switches the backdrop.</p>
       </div>
     </aside>
   </div>
@@ -924,6 +996,9 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
             <div class="set-row"><label for="themeSel">Theme</label>
               <div class="set-ctl"><select id="themeSel"><option value="modern">Modern</option><option value="classic">Classic</option></select></div>
               <p class="hint">Modern is the new look. Classic is the look from 2.x.</p></div>
+            <div class="set-row"><label for="menuBg">Menu colors</label>
+              <div class="set-ctl"><input type="color" id="menuBg" title="Background color" aria-label="Background color"><input type="color" id="menuAccent" title="Accent color" aria-label="Accent color"><button class="btn" id="menuColorReset" type="button">Reset</button></div>
+              <p class="hint">Text colors adjust to stay readable. Reset goes back to the theme's colors.</p></div>
           </div>
           <div class="set-list" id="setClientList"></div>
         </div>
@@ -1108,7 +1183,7 @@ const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff", 
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
 // Turn marker controls. markerColor is "tint" or "disposition".
 const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
-let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, collapsed: ["background", "view", "save"], ...TINT, ...BAND, ...MARKER };
+let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", menuBg: "", menuAccent: "", ...TINT, ...BAND, ...MARKER };
 let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null, ringIsFoundry = false;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
@@ -1531,9 +1606,7 @@ function showTab(t) {
   if (t === "rb") renderRB(); else if (t === "dr") renderDR(); else if (t === "tm") loadTM(); else if (t === "set") renderSettings();
   draw();
 }
-document.querySelectorAll("#tabs [data-tab]").forEach((b) => (b.onclick = () => {
-  if (b.dataset.tab !== tab) showTab(b.dataset.tab);
-}));
+document.querySelectorAll("#tabs [data-tab]").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || !modals.length) return;
   const box = modals.at(-1).el, stops = tabStops(box);
@@ -2044,15 +2117,17 @@ function drawNow() {
   const fitS = (Math.min(view.width, view.height) / 1024) * 0.92 * boxK;
   $("zoomPct").textContent = Math.round((S / fitS) * 100) + "%";
   const toCam = (x) => x.setTransform(S, 0, 0, S, cam.x, cam.y);
+  const chk = prefs.check !== "off" ? prefs.check : null;
+  if (chk) { vctx.fillStyle = chk === "alpha" ? "#000" : prefs.checkColor; vctx.fillRect(0, 0, view.width, view.height); }
   toCam(vctx);
   vctx.imageSmoothingQuality = "high";
   vctx.imageSmoothingEnabled = S * cur.s < 3;
-  drawCompare(T);
-  if (prefs.ghost) { vctx.globalAlpha = 0.18; drawArt(vctx, cur); vctx.globalAlpha = 1; }
-  const ringOn = prefs.ring && ring.complete && ring.naturalWidth;
+  if (chk) cmpHits = []; else drawCompare(T);
+  if (prefs.ghost && !chk) { vctx.globalAlpha = 0.18; drawArt(vctx, cur); vctx.globalAlpha = 1; }
+  const ringOn = prefs.ring && ring.complete && ring.naturalWidth && !chk;
   const shown = ringOn ? shownRing() : null;
   const fx = ringOn && fxShown() ? fxFrame(performance.now()) : null;
-  drawBack(vctx, T);
+  if (!chk) drawBack(vctx, T);
   if (ringOn) vctx.drawImage(fx ? fx.ring : shown.ring, ...ringRect(T));
   // Token layer
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.clearRect(0, 0, comp.width, comp.height);
@@ -2062,11 +2137,15 @@ function drawNow() {
   toCam(mctx); drawMaskShapes(mctx, cur, false, viewMask);
   cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalCompositeOperation = "destination-in"; cctx.drawImage(maskC, 0, 0); cctx.globalCompositeOperation = "source-over";
   vctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (fx && fxOn("INVISIBILITY")) vctx.filter = "url(#fxSpectral)";
-  vctx.drawImage(comp, 0, 0); vctx.filter = "none"; toCam(vctx);
+  if (chk) drawCheck(chk);
+  else {
+    if (fx && fxOn("INVISIBILITY")) vctx.filter = "url(#fxSpectral)";
+    vctx.drawImage(comp, 0, 0); vctx.filter = "none";
+  }
+  toCam(vctx);
   if (ringOn && innerOverhang()) drawRingOver(vctx, cur, fx ? fx.frame : shown.frame || shown.ring, true, false, undefined, overMask);
   if (fx?.over) vctx.drawImage(fx.over, ...ringRect(T));
-  if (!prefs.ring) { vctx.strokeStyle = accent(.7); vctx.lineWidth = 2 / S * DPR(); vctx.beginPath(); vctx.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); vctx.stroke(); }
+  if (!prefs.ring && !chk) { vctx.strokeStyle = accent(.7); vctx.lineWidth = 2 / S * DPR(); vctx.beginPath(); vctx.arc(T.cx, T.cy, T.r, 0, Math.PI * 2); vctx.stroke(); }
   if (prefs.box) drawBox(T);
   drawLayerOutline();
   drawCompareUi(T);
@@ -2079,6 +2158,24 @@ function drawNow() {
   if (fxTicking) return;
   scheduleSide();
   schedulePreview();
+}
+const chkA = document.createElement("canvas"), chkB = document.createElement("canvas");
+// Copies the token layer's alpha into c, doubled n times so faint pixels reach full strength.
+function boostAlpha(c, n, color) {
+  if (c.width !== comp.width || c.height !== comp.height) { c.width = comp.width; c.height = comp.height; }
+  const x = c.getContext("2d");
+  x.globalCompositeOperation = "copy"; x.drawImage(comp, 0, 0);
+  x.globalCompositeOperation = "lighter"; for (let i = 0; i < n; i++) x.drawImage(c, 0, 0);
+  if (color) { x.globalCompositeOperation = "source-in"; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); }
+  x.globalCompositeOperation = "source-over";
+  return c;
+}
+function drawCheck(chk) {
+  // Pixels under about a quarter alpha get the background's opposite color beneath them.
+  const n = parseInt((chk === "alpha" ? "#000000" : prefs.checkColor).slice(1), 16) ^ 0xffffff;
+  const a = boostAlpha(chkA, 8, "#" + n.toString(16).padStart(6, "0")), ax = a.getContext("2d");
+  ax.globalCompositeOperation = "destination-out"; ax.drawImage(boostAlpha(chkB, 2), 0, 0); ax.globalCompositeOperation = "source-over";
+  vctx.drawImage(a, 0, 0); vctx.drawImage(comp, 0, 0);
 }
 function drawLayerOutline() {
   const q = activePiece(cur); if (!q || q === cur) return;
@@ -2326,10 +2423,20 @@ $("showHints").onchange = (e) => { prefs.hints = e.target.checked; savePrefs(); 
 applyHints();
 // Modern is the Dice Clutch look; Classic is the 2.x look.
 const applyTheme = () => {
-  const t = prefs.theme === "classic" ? "classic" : "modern";
-  document.documentElement.dataset.theme = t; $("themeSel").value = t; ACCENT = null;
+  prefs.menuBg = menuHex(prefs.menuBg); prefs.menuAccent = menuHex(prefs.menuAccent);
+  const own = applyMenuColors(prefs);
+  $("themeSel").value = document.documentElement.dataset.theme; ACCENT = null;
+  // Unset pickers show the theme's own color.
+  $("menuBg").value = prefs.menuBg || menuHex(own.bg) || "#000000";
+  $("menuAccent").value = prefs.menuAccent || menuHex(own.accent) || "#000000";
+  $("menuColorReset").disabled = !prefs.menuBg && !prefs.menuAccent;
 };
 $("themeSel").onchange = (e) => { prefs.theme = e.target.value; savePrefs(); applyTheme(); draw(); };
+for (const id of ["menuBg", "menuAccent"]) {
+  $(id).oninput = (e) => { prefs[id] = e.target.value; applyTheme(); draw(); };
+  $(id).onchange = () => savePrefs();
+}
+$("menuColorReset").onclick = () => { prefs.menuBg = ""; prefs.menuAccent = ""; savePrefs(); applyTheme(); draw(); };
 applyTheme();
 // A collapse button per named section, remembered in prefs.collapsed.
 const sections = [...document.querySelectorAll(".side > .group[data-sec]")];
@@ -2703,7 +2810,7 @@ $("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.targe
 $("rbBackReset").onclick = () => setBackScale(100);
 $("rbOpen").onclick = () => showTab("rb");
 $("rbClose").onclick = () => showTab("studio");
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && $("ringUpDlg").hidden) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
 // Dynamic Rings (GMs inside Foundry)
 let drPicked = null;          // the ring shown in the preview
@@ -2818,7 +2925,7 @@ function fitBox(rect) {
 }
 $("drOpen").onclick = () => showTab("dr");
 $("drClose").onclick = () => showTab("studio");
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
 // Turn Markers (inside Foundry). prefs.markerId is the picked marker; none means the world default.
 let tmData = null; // { world, list, canUpload, canRemove }
@@ -3268,13 +3375,25 @@ function closeTM() { showTab("studio"); }
 $("tmClose").onclick = closeTM;
 // Escape closes the Save dialog first, then Turn Markers.
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("tm").hidden) return;
+  if (e.key !== "Escape" || $("tm").hidden || !$("sendDlg").hidden) return;
   if (!$("tmSaveDlg").hidden) closeTMSave(); else closeTM();
   e.stopImmediatePropagation();
 }, true);
 $("showGhost").onchange = (e) => { prefs.ghost = e.target.checked; savePrefs(); draw(); };
 $("size").onchange = (e) => { if (!cur) return; cur.size = e.target.value; markEdited(cur); };
 $("showBox").onchange = (e) => { prefs.box = e.target.checked; savePrefs(); draw(); };
+// Backdrop changes the view only, never the saved token.
+const CHECK_MODES = ["off", "alpha", "overlay"];
+if (!CHECK_MODES.includes(prefs.check)) prefs.check = "off";
+if (!["alpha", "overlay"].includes(prefs.checkLast)) prefs.checkLast = "alpha";
+prefs.checkColor = menuHex(prefs.checkColor) || "#ff00ff";
+function setCheck(v) {
+  prefs.check = v; if (v !== "off") prefs.checkLast = v;
+  setSeg("checkView", v); savePrefs(); draw();
+}
+setSeg("checkView", prefs.check); $("checkColor").value = prefs.checkColor;
+$("checkView").onclick = (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setCheck(v); };
+$("checkColor").oninput = (e) => { prefs.checkColor = e.target.value; if (prefs.check !== "overlay") setCheck("overlay"); else { savePrefs(); draw(); } };
 $("quality").onchange = (e) => { prefs.quality = e.target.value; savePrefs(); };
 $("outName").oninput = (e) => {
   if (!cur) return; cur.outName = e.target.value.trim() || cleanName(cur.name);
@@ -3361,7 +3480,7 @@ view.addEventListener("wheel", (e) => {
 }, { passive: false });
 function setBrush(v) { brush = Math.round(Math.min(300, Math.max(1, v))); $("brush").value = brush; $("brushVal").textContent = brush; draw(); }
 document.addEventListener("keydown", (e) => {
-  if (tab !== "studio" || e.target.matches("input[type=text], select")) return;
+  if (tab !== "studio" || modals.length || e.target.matches("input[type=text], select")) return;
   if (e.code === "Space") { if (!spaceDown) { spaceDown = true; view.classList.add("panning"); draw(); } e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { if (e.shiftKey) redo(); else undo(); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { redo(); e.preventDefault(); return; }
@@ -3377,6 +3496,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "=" || e.key === "+") zoomAt(1.4, view.width / 2, view.height / 2);
   if (e.key === "-") zoomAt(1 / 1.4, view.width / 2, view.height / 2);
   if (e.key === "0") fitView();
+  if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) setCheck(prefs.check === "off" ? prefs.checkLast : "off");
 });
 document.addEventListener("keyup", (e) => { if (e.code === "Space") { spaceDown = false; view.classList.remove("panning"); draw(); } });
 

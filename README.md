@@ -16,6 +16,13 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 
 ## Features
 
+<!-- DRAFT 3.0.0 README text by Claude. Rewrite in your own words, then delete these draft comments. -->
+
+### Layout and themes (DRAFT)
+
+- **One window with tabs:** Studio, Rings & Backgrounds, Dynamic Rings, Turn Markers and Settings. These used to be separate pop-up windows.
+- **Modern and Classic themes:** Modern is the default. Classic keeps the 2.x look. Switch in the Settings tab.
+
 ### Making the token
 
 - **Auto-fit** places the art in the ring. Standard tokens are 1024 px; Oversized tokens are 2048 px for art that spills well past the grid square.
@@ -24,24 +31,24 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 - **One-click removal** for plain backgrounds.
 - <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes brush strokes, moves, scaling, background removal and template switches.
 - **Drag tokens** from the list next to the one you're editing to compare them.
-- **Collapse** the side panel's sections you don't use. The tool remembers which ones you closed.
+- **Collapse** the side panel's sections you don't use. The tool remembers which ones you closed. View, File and Background start collapsed.
 
 ### Rings and backgrounds
 
 - **Uses the ring picked in Foundry's Dynamic Token Ring setting**, colored the way the actor's token will look.
 - **Ring Effects:** switch Foundry's ring animations on or off for the actor: Ring Pulse, Ring Gradient, Background Wave, Spectral Pulse and Color Over Subject. On the world's ring, the token in the tool plays the ones you pick. Effects need a dynamic ring, so they're unavailable while the ring is baked into the image.
-- **Rings & Backgrounds menu:** pick, upload, size and remove your saved rings and backgrounds in one window, with a large preview of your token.
+- **Rings & Backgrounds tab:** pick, upload, size and remove your saved rings and backgrounds in one place, with a large preview of your token.
 - **Color ring:** add a plain ring inside a saved ring. It takes Foundry's ring color, damage flashes and pulses while the ring art keeps its own colors.
 - **Ring tint** for saved rings: tint the band between two edges, or only the color ring. Tokens with the ring baked in keep the tint.
 - **Combine custom rings and backgrounds into dynamic rings**, built into Foundry.
-- **Dynamic Rings menu (GM):** see every ring in Foundry's list on your token, set one as the world's ring, and remove your custom ones. Preview dynamic tint shows them in the actor's own ring colors.
+- **Dynamic Rings tab (GM):** see every ring in Foundry's list on your token, set one as the world's ring, and remove your custom ones. Preview dynamic tint shows them in the actor's own ring colors.
 - **Inner ring overhang** for dynamic rings.
 - **Tokens keep up with ring changes.** Switch the world's ring and the next time the world loads, tokens are rebuilt from their saved edits to fit the new ring. Hand changed tokens are left alone.
 - **Bake the ring** into the image for VTTs without dynamic rings.
 
 ### Turn markers
 
-- **Turn Markers menu:** pick the marker Foundry shows behind a token on its turn, from the world's default or the ones saved on your server, or upload your own.
+- **Turn Markers tab:** pick the marker Foundry shows behind a token on its turn, from the world's default or the ones saved on your server, or upload your own.
 - **Edit a marker:** change its size, tint it, pick its animation (Spin, Pulse or both), and save the result as a new marker.
 - **Combat disposition colors:** let Foundry color the marker friendly, neutral, hostile or secret, and set the actor's disposition from the tool.
 - **Show turn marker** previews it behind your token, moving the way it will in combat.
@@ -60,7 +67,7 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 ### dnd5e
 
 - The grid box shows Tiny and Small creatures at the size they have on the map.
-- A GM settings button lists actors with dnd5e's size or scale lock on, and clears the ones you pick.
+- A GM button in the Settings tab lists actors with dnd5e's size or scale lock on, and clears the ones you pick.
 
 ## Usage
 
