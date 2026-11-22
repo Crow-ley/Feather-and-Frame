@@ -160,7 +160,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .quad button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); border-color: var(--brass); }
 .quad::after { content: ""; position: absolute; inset: 26%; border-radius: 50%; border: 2px solid var(--brass); background: var(--panel); pointer-events: none; }
 .quad-wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.quad-wrap .hint { flex: 1 1 140px; }
+.seg.vert { grid-auto-flow: row; flex: 1 1 100px; max-width: 160px; }
+.seg.vert button { padding: 10px 8px; }
+.seg.vert button + button { border-left: 0; border-top: 1px solid var(--line); }
 .hint { font-size: .82rem; color: var(--muted); margin: 0; }
 .no-hints .hint:not(.info) { display: none !important; }
 .check.small { font-size: .8rem; color: var(--muted); }
@@ -200,7 +202,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-half { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rb-half > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; }
 .rb-tint-color { display: flex; flex-wrap: wrap; gap: 6px; }
-.rb-tint-color .btn { padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
+.rb-tint-color .btn { flex: 1 1 auto; padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
 .rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
 #flipH[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
 .rb-tint-color input { flex: 1; min-width: 60px; height: 30px; }
@@ -328,6 +330,7 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; border-bottom: 2px solid transparent; background: none; margin-bottom: -1px; padding: 5px 16px 6px; cursor: pointer; color: var(--muted); font: 400 1.1rem/1.2 var(--display); white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
 .tabs button:hover { color: var(--fg); }
+#tabSet { margin-left: auto; }
 .tabs button[aria-selected="true"] { color: var(--brass); border-bottom-color: var(--brass); }
 .tab-tag { font: 700 .6rem/1 var(--body); letter-spacing: .08em; padding: 2px 4px; border: 1px solid currentColor; border-radius: var(--r-xs); opacity: .85; }
 .area { position: relative; display: grid; min-height: 0; }
@@ -335,10 +338,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .tabpanel { position: absolute; inset: 0; display: flex; min-height: 0; }
 .tabpanel > .lib-box { flex: 1; width: auto; height: auto; max-width: none; max-height: none; border-color: var(--line); }
 #rb .lib-head, #dr .lib-head, #tm .lib-head { display: none; }
-#sendDlg > .lib-box { align-items: center; }
-#sendDlg .lib-head { align-self: stretch; }
-#sendDlg .send-body { flex: 1; width: min(560px, 100%); }
-#sendDlg .send-foot { width: min(560px, 100%); }
 /* 3.0 Studio: actor bar, list, stage with tool strip, settings as boxes, footer */
 .app { display: flex; flex-direction: column; }
 .area { flex: 1; }
@@ -382,7 +381,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .tab-links { display: none !important; }
 .app-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .app-foot .btn { min-width: 120px; }
-.app[data-tab="send"] #sendActor { display: none; }
 @media (max-width: 900px) { .toolstrip { flex-wrap: wrap; } .actor-bar { flex-wrap: wrap; } }
 :root[data-theme="modern"] .toolbtns span, :root[data-theme="modern"] .btn.line, :root[data-theme="modern"] .app-foot .btn.primary, :root[data-theme="modern"] .selbar .btn { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
 /* 3.0 library tabs and Send: cards, section heads, boxes, dialogs */
@@ -418,11 +416,12 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 #tm .rb-canvas canvas { width: min(100cqw, 100cqh); margin: 0; }
 #tm input:disabled { opacity: .45; cursor: default; }
 #tm div:has(> input:disabled) > .label { opacity: .45; }
-/* Send: one column of boxes */
-#sendDlg > .lib-box { background: none; border: 0; }
-#sendDlg .lib-head { align-self: center; width: min(620px, 100%); justify-content: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--brass); border-radius: var(--r); background: var(--panel); margin-top: 4px; }
+/* Send: a pop-up with one column of boxes */
+#sendDlg > .send-box { width: min(480px, 100%); }
 #sendDlg .lib-head h2 { text-align: left; }
-#sendDlg .send-body { width: min(620px, 100%); padding: 10px 0; gap: 10px; align-items: stretch; }
+#sendDlg .send-body { gap: 10px; }
+#sendDlg .sbox .hint { margin: -2px 0 4px 26px; }
+#sendDlg .sbox > .send-mode-note { margin: 0; }
 .sbox { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
 .sbox:not(:has(> :not([hidden]))) { display: none; }
 .sbox-head { margin-bottom: 2px; }
@@ -435,8 +434,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .send-body .sbox .wild-list { margin-left: 0; width: 100%; max-width: none; border: 0; padding: 0; }
 .wild-row { padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raise); }
 .wild-row span { max-width: none; flex: 1; }
-#sendDlg .send-body { flex: 0 1 auto; }
-#sendDlg .send-foot { width: min(620px, 100%); justify-content: flex-end; border-top: 0; padding: 4px 0 10px; }
 /* Status lines in Send and the dialogs */
 .send-status:not(:empty) { align-self: stretch; padding: 8px 10px; border-left: 3px solid var(--line); background: var(--raise); color: var(--fg); }
 .send-status.ok { border-left-color: var(--ok); color: var(--fg); }
@@ -512,7 +509,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     <button id="tabRb" role="tab" data-tab="rb" aria-selected="false" aria-controls="rb">Rings &amp; Backgrounds</button>
     <button id="tabDr" role="tab" data-tab="dr" aria-selected="false" aria-controls="dr" hidden>Dynamic Rings <span class="tab-tag">GM</span></button>
     <button id="tabTm" role="tab" data-tab="tm" aria-selected="false" aria-controls="tm" hidden>Turn Markers</button>
-    <button id="tabSend" role="tab" data-tab="send" aria-selected="false" aria-controls="sendDlg" hidden>Send</button>
     <button id="tabSet" role="tab" data-tab="set" aria-selected="false" aria-controls="setPanel">Settings</button>
   </nav>
 
@@ -654,23 +650,22 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
       </div>
 
       <div class="group" data-sec="template">
-        <span class="label">Template</span>
-        <div class="seg" id="tpl">
-          <button data-v="standard" aria-pressed="true">Standard</button>
-          <button data-v="big" aria-pressed="false">Oversized</button>
-        </div>
-        <p class="hint"><strong>Standard</strong>: standard tokens with little overhang.</p>
-        <p class="hint"><strong>Oversized</strong>: overhang exceeds the grid square.</p>
-        <span class="label">Overhang Regions</span>
+        <span class="label">Template and Overhang</span>
         <div class="quad-wrap">
-          <div class="quad" id="quad">
+          <div class="quad" id="quad" title="Overhang regions">
             <button data-q="tl" aria-pressed="true" aria-label="Top left">TL</button>
             <button data-q="tr" aria-pressed="true" aria-label="Top right">TR</button>
             <button data-q="bl" aria-pressed="false" aria-label="Bottom left">BL</button>
             <button data-q="br" aria-pressed="false" aria-label="Bottom right">BR</button>
           </div>
-          <p class="hint">Lit corners let the image spill past the ring and sit on top of it.</p>
+          <div class="seg vert" id="tpl" aria-label="Template">
+            <button data-v="standard" aria-pressed="true" title="Standard tokens with little overhang.">Standard</button>
+            <button data-v="big" aria-pressed="false" title="Overhang exceeds the grid square.">Oversized</button>
+          </div>
         </div>
+        <p class="hint">Lit corners let the image spill past the ring and sit on top of it.</p>
+        <p class="hint"><strong>Standard</strong>: standard tokens with little overhang.</p>
+        <p class="hint"><strong>Oversized</strong>: overhang exceeds the grid square.</p>
       </div>
 
       <div class="group" data-sec="image">
@@ -911,59 +906,6 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     </div>
   </div>
 </section>
-<section class="tabpanel" id="sendDlg" hidden role="tabpanel" aria-labelledby="tabSend">
-  <div class="lib-box send-box">
-    <div class="lib-head"><h2 id="sendTitle">Send to Actor</h2></div>
-    <div class="send-body">
-      <div class="sbox">
-        <span class="label sbox-head">Portrait</span>
-        <label class="check"><input type="checkbox" id="sendPortrait"> Original image as portrait</label>
-        <p class="hint">Saves the originally uploaded image as the character sheet portrait.</p>
-        <div class="row portrait-from" id="sendPortraitFromRow" hidden>
-          <label for="sendPortraitFrom">Portrait from</label>
-          <select id="sendPortraitFrom" title="Which token's original image becomes the portrait"></select>
-        </div>
-        <div class="row">
-          <button class="btn" id="sendPickPortrait">Alternative Portrait</button>
-          <input type="file" id="sendPortraitFile" accept="image/*" hidden>
-        </div>
-        <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
-        <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
-      </div>
-      <div class="sbox">
-        <div class="row send-mode" id="sendModeRow">
-          <label class="label sbox-head" for="sendMode">Send as</label>
-          <div class="seg" id="sendModeSeg"><button type="button" data-v="single" aria-pressed="true">Single Token</button><button type="button" data-v="wild" aria-pressed="false">Wildcard Set</button></div>
-          <select id="sendMode" title="How this token goes to the actor" hidden>
-            <option value="single">Single Token</option>
-            <option value="wild">Wildcard Set</option>
-          </select>
-        </div>
-        <p class="hint info send-mode-note" id="sendModeNote" hidden></p>
-        <div class="send-sec" id="sendWildSec" hidden>
-          <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
-          <div class="wild-list" id="sendWildList"></div>
-          <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
-        </div>
-      </div>
-      <div class="sbox">
-        <div class="send-sec" id="sendPlacedSec">
-          <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
-          <p class="hint" id="sendPlacedHint">Also changes copies of this actor already on scenes.</p>
-        </div>
-        <div class="send-sec" id="sendMarkerSec" hidden>
-          <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
-          <p class="hint">Saves the marker you picked, at its size and color, as this actor's turn marker, with the chosen animation.</p>
-        </div>
-      </div>
-      <p class="hint info send-status" id="sendStatus"></p>
-    </div>
-    <div class="send-foot">
-      <button class="btn" id="sendCancel">Cancel</button>
-      <button class="btn primary" id="sendGo">Send to Actor</button>
-    </div>
-  </div>
-</section>
 <section class="tabpanel" id="setPanel" hidden role="tabpanel" aria-labelledby="tabSet">
   <div class="lib-box set-box">
     <div class="set-body">
@@ -1027,6 +969,59 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
     <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
   </button>
   <p class="help-ver">Version __FF_VERSION__</p>
+</div>
+<div class="lib" id="sendDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sendTitle">
+  <div class="lib-box send-box">
+    <div class="lib-head"><h2 id="sendTitle">Send to Actor</h2></div>
+    <div class="send-body">
+      <div class="sbox">
+        <span class="label sbox-head">Portrait</span>
+        <label class="check"><input type="checkbox" id="sendPortrait"> Original image as portrait</label>
+        <p class="hint">Saves the originally uploaded image as the character sheet portrait.</p>
+        <div class="row portrait-from" id="sendPortraitFromRow" hidden>
+          <label for="sendPortraitFrom">Portrait from</label>
+          <select id="sendPortraitFrom" title="Which token's original image becomes the portrait"></select>
+        </div>
+        <div class="row">
+          <button class="btn" id="sendPickPortrait">Alternative Portrait</button>
+          <input type="file" id="sendPortraitFile" accept="image/*" hidden>
+        </div>
+        <p class="hint info" id="sendPortraitName" hidden><span id="sendPortraitLabel"></span> <button class="btn mini" id="sendPortraitClear" title="Stop using this portrait">Clear</button></p>
+        <p class="hint">Pick another image for the portrait, like the mist version. It's used instead of the original image.</p>
+      </div>
+      <div class="sbox">
+        <div class="row send-mode" id="sendModeRow">
+          <label class="label sbox-head" for="sendMode">Send as</label>
+          <div class="seg" id="sendModeSeg"><button type="button" data-v="single" aria-pressed="true">Single Token</button><button type="button" data-v="wild" aria-pressed="false">Wildcard Set</button></div>
+          <select id="sendMode" title="How this token goes to the actor" hidden>
+            <option value="single">Single Token</option>
+            <option value="wild">Wildcard Set</option>
+          </select>
+        </div>
+        <p class="hint info send-mode-note" id="sendModeNote" hidden></p>
+        <div class="send-sec" id="sendWildSec" hidden>
+          <p class="hint">Uploads the ticked tokens into one folder and turns on Foundry's random wildcard images, so each token you place gets one of them at random.</p>
+          <div class="wild-list" id="sendWildList"></div>
+          <label class="check" id="sendWildAddRow" hidden><input type="checkbox" id="sendWildAdd"> <span id="sendWildAddLabel"></span></label>
+        </div>
+      </div>
+      <div class="sbox">
+        <div class="send-sec" id="sendPlacedSec">
+          <label class="check"><input type="checkbox" id="sendPlaced"> Update placed tokens</label>
+          <p class="hint" id="sendPlacedHint">Also changes copies of this actor already on scenes.</p>
+        </div>
+        <div class="send-sec" id="sendMarkerSec" hidden>
+          <label class="check"><input type="checkbox" id="sendMarker"> Send turn marker</label>
+          <p class="hint">Saves the marker you picked, at its size and color, as this actor's turn marker, with the chosen animation.</p>
+        </div>
+      </div>
+      <p class="hint info send-status" id="sendStatus"></p>
+    </div>
+    <div class="send-foot">
+      <button class="btn" id="sendCancel">Cancel</button>
+      <button class="btn primary" id="sendGo">Send to Actor</button>
+    </div>
+  </div>
 </div>
 <div class="lib" id="tmSaveDlg" hidden role="dialog" aria-modal="true" aria-labelledby="tmSaveTitle">
   <div class="lib-box send-box">
@@ -1125,7 +1120,7 @@ let inFoundry = false;
 try { inFoundry = !!window.frameElement?.closest(".ccs-wrap"); } catch (e) { /* standalone */ }
 const STANDALONE = !inFoundry && !BACKGROUND;
 if (STANDALONE) {
-  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "tmRow", "markerShowRow", "rbCreate", "tabDr", "tabTm", "tabSend"]) {
+  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "tmRow", "markerShowRow", "rbCreate", "tabDr", "tabTm"]) {
     const el = $(id);
     el.hidden = false; el.classList.add("foundry-only"); el.title = "Foundry Exclusive"; el.setAttribute("aria-disabled", "true");
     for (const c of el.children) c.inert = true; // can't be clicked or tabbed to
@@ -1525,7 +1520,7 @@ function closeModal(el) {
   (back ?? (modals.length ? tabStops(modals.at(-1).el)[0] : null))?.focus();
 }
 // Tabs: the Studio, or one of the panels that used to open as windows.
-const TAB_PANELS = { rb: "rb", dr: "dr", tm: "tm", send: "sendDlg", set: "setPanel" };
+const TAB_PANELS = { rb: "rb", dr: "dr", tm: "tm", set: "setPanel" };
 let tab = "studio";
 function showTab(t) {
   if (t === tab) return;
@@ -1537,11 +1532,7 @@ function showTab(t) {
   draw();
 }
 document.querySelectorAll("#tabs [data-tab]").forEach((b) => (b.onclick = () => {
-  const t = b.dataset.tab;
-  // A send in progress keeps its panel.
-  if (t === tab || (tab === "send" && $("sendGo").disabled)) return;
-  // Send runs its checks and fills the panel first.
-  if (t === "send") $("sendActor").click(); else showTab(t);
+  if (b.dataset.tab !== tab) showTab(b.dataset.tab);
 }));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || !modals.length) return;
@@ -3760,7 +3751,7 @@ function attachHost(h, actorId) {
   host = h;
   $("actorPick").hidden = false; $("sendActor").hidden = false; $("closeTool").hidden = !host.close; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
   $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
-  $("tabSend").hidden = false; $("tabDr").hidden = !host.dynamicRings; $("tabTm").hidden = !host.turnMarkers;
+  $("tabDr").hidden = !host.dynamicRings; $("tabTm").hidden = !host.turnMarkers;
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
@@ -3775,7 +3766,7 @@ function attachHost(h, actorId) {
     if (a) setActor(a.id); else toast("Drag an actor from the Actors sidebar or a compendium.", true);
   });
 }
-function closeSend() { showTab("studio"); }
+function closeSend() { closeModal($("sendDlg")); }
 $("closeTool").onclick = () => host?.close?.();
 $("sendActor").onclick = () => {
   if (!host) return;
@@ -3805,7 +3796,7 @@ $("sendActor").onclick = () => {
   $("sendStatus").textContent = ""; $("sendStatus").className = "hint info send-status";
   $("sendMarker").checked = !!prefs.markerOn; // the page's own setting, not the host's
   syncApprovalNote();
-  syncSendPortrait(); showTab("send"); $("sendGo").focus();
+  syncSendPortrait(); openModal($("sendDlg"), $("sendGo"));
 };
 // Wildcard set: tokens with the same template can join.
 let wildInfo = null;
