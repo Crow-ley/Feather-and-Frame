@@ -48,10 +48,20 @@ Hooks.once("ready", async () => {
   foundry.utils.debouncedReload();
 });
 
+// Rings and turn markers that ship with the module. They never go on the shared lists.
+const BUILTIN = [["gilded", "Gilded"], ["silver", "Silver"], ["oak", "Oak"], ["obsidian", "Obsidian"], ["bone", "Bone"], ["verdigris", "Verdigris"], ["crimson", "Crimson"]];
+const BUILTIN_RINGS = BUILTIN
+  .map(([k, label]) => ({ id: `ff-${k}`, label, spritesheet: `modules/${ID}/assets/rings/ff-${k}.json` }));
+const BUILTIN_MARKERS = BUILTIN
+  .map(([k, label]) => ({ id: `ffm-${k}`, label, src: `modules/${ID}/assets/turn-markers/ffm-${k}.webp` }));
+// An uploaded ring or marker with the same id takes the place of the built-in one.
+const builtinRings = () => BUILTIN_RINGS.filter((b) => !validRings(game.settings.get(ID, "rings")).some((r) => r.id === b.id));
+const builtinMarkers = (list) => BUILTIN_MARKERS.filter((b) => !list.some((m) => m.id === b.id));
+
 // Foundry only takes new rings during this hook.
 Hooks.once("initializeDynamicTokenRingConfig", (ringConfig) => {
   const RingData = foundry.canvas.placeables.tokens.DynamicRingData;
-  for (const r of validRings(game.settings.get(ID, "rings"))) {
+  for (const r of [...builtinRings(), ...validRings(game.settings.get(ID, "rings"))]) {
     try { ringConfig.addConfig(r.id, new RingData({ id: r.id, label: r.label, spritesheet: r.spritesheet })); }
     catch (e) { console.warn(`${TITLE} | Couldn't add ring "${r.label}"`, e); }
   }
@@ -130,7 +140,8 @@ async function removeRing(id) {
 function dynamicRings() {
   const rc = CONFIG.Token.ring, world = game.settings.get("core", "dynamicTokenRing");
   const mine = validRings(game.settings.get(ID, "rings"));
-  const list = Object.entries(rc.configLabels).map(([id, label]) => ({ id, label: game.i18n.localize(label), mine: mine.some((r) => r.id === id), world: id === world }));
+  const own = builtinRings().map((r) => r.id);
+  const list = Object.entries(rc.configLabels).map(([id, label]) => ({ id, label: game.i18n.localize(label), mine: mine.some((r) => r.id === id), builtin: own.includes(id), world: id === world }));
   for (const r of mine) if (!rc.configIDs.includes(r.id)) list.push({ id: r.id, label: r.label, mine: true, world: false, waiting: true });
   return list;
 }
@@ -216,13 +227,14 @@ async function knownMarker(src) {
   if (!path) return false;
   if (path === stripV(worldMarker().src)) return true;
   const list = (canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null) ?? validMarkers(game.settings.get(ID, "turnMarkers"));
-  return list.some((m) => stripV(m.src) === path);
+  return [...builtinMarkers(list), ...list].some((m) => stripV(m.src) === path);
 }
 // The world default and the saved markers, for the tool page.
 async function turnMarkers() {
   const shared = canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null;
   const list = shared ?? validMarkers(game.settings.get(ID, "turnMarkers"));
-  return { world: worldMarker(), list: list.map((m) => ({ ...m, url: fullUrl(m.src) })), canUpload: canUploadMarkers(), canRemove: game.user.isGM };
+  const builtin = builtinMarkers(list).map((m) => ({ ...m, url: fullUrl(m.src) }));
+  return { world: worldMarker(), builtin, list: list.map((m) => ({ ...m, url: fullUrl(m.src) })), canUpload: canUploadMarkers(), canRemove: game.user.isGM };
 }
 async function uploadMarker({ name, image, type, animation, disposition }) {
   if (!canUploadMarkers()) throw new Error("uploading turn markers needs Foundry's Upload New Files and Use File Browser permissions");

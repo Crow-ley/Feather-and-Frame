@@ -1,0 +1,168 @@
+{
+ "frames": {
+  "ff-bone-1024-bkg": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 1024,
+    "h": 1024
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1024,
+    "h": 1024
+   },
+   "sourceSize": {
+    "w": 1024,
+    "h": 1024
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5
+   }
+  },
+  "ff-bone-1024": {
+   "frame": {
+    "x": 1024,
+    "y": 0,
+    "w": 1024,
+    "h": 1024
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1024,
+    "h": 1024
+   },
+   "sourceSize": {
+    "w": 1024,
+    "h": 1024
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "gridTarget": 2
+  },
+  "ff-bone-512-bkg": {
+   "frame": {
+    "x": 0,
+    "y": 1024,
+    "w": 512,
+    "h": 512
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 512,
+    "h": 512
+   },
+   "sourceSize": {
+    "w": 512,
+    "h": 512
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5
+   }
+  },
+  "ff-bone-512": {
+   "frame": {
+    "x": 512,
+    "y": 1024,
+    "w": 512,
+    "h": 512
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 512,
+    "h": 512
+   },
+   "sourceSize": {
+    "w": 512,
+    "h": 512
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "gridTarget": 1
+  },
+  "ff-bone-256-bkg": {
+   "frame": {
+    "x": 1024,
+    "y": 1024,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5
+   }
+  },
+  "ff-bone-256": {
+   "frame": {
+    "x": 1280,
+    "y": 1024,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "gridTarget": 0.5
+  }
+ },
+ "config": {
+  "defaultColorBand": {
+   "startRadius": 0.6002,
+   "endRadius": 0.6195
+  },
+  "defaultRingColor": "#ffffff"
+ },
+ "meta": {
+  "app": "Feather & Frame",
+  "image": "ff-bone.webp",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2048,
+   "h": 1536
+  },
+  "scale": "1"
+ }
+}

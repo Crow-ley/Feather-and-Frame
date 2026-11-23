@@ -2837,7 +2837,7 @@ function renderDR() {
     else if (r.waiting) pic.append(libBadge("After Reload"));
     const nm = document.createElement("div"); nm.className = "lib-name"; nm.textContent = r.label;
     const tags = document.createElement("div"); tags.className = "hint info lib-tags";
-    tags.textContent = [r.world && "World ring", r.mine ? "Custom" : "Foundry", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
+    tags.textContent = [r.world && "World ring", r.mine ? "Custom" : r.builtin ? "Included" : "Foundry", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
     const row = document.createElement("div"); row.className = "lib-acts";
     const use = document.createElement("button"); use.className = "btn use";
     if (r.world) { use.textContent = "World Ring"; use.disabled = true; }
@@ -2928,9 +2928,10 @@ $("drClose").onclick = () => showTab("studio");
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
 // Turn Markers (inside Foundry). prefs.markerId is the picked marker; none means the world default.
-let tmData = null; // { world, list, canUpload, canRemove }
+let tmData = null; // { world, builtin, list, canUpload, canRemove }
 const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?|$)/i.test(src || "");
-const tmPick = () => tmData?.list.find((m) => m.id === prefs.markerId) ?? tmData?.world ?? null;
+const tmAll = () => [...tmData.builtin, ...tmData.list];
+const tmPick = () => (tmData ? tmAll().find((m) => m.id === prefs.markerId) ?? tmData.world : null);
 // A video marker goes out as it is, so its size and own tint don't apply.
 const markerIsVideo = () => isVideo(tmPick()?.url);
 async function loadTM() {
@@ -2949,10 +2950,10 @@ function useMarker(id) {
 function renderTM() {
   if ($("tm").hidden || !tmData) return;
   // A marker removed in another world goes back to the world default.
-  if (prefs.markerId && !tmData.list.some((m) => m.id === prefs.markerId)) { prefs.markerId = null; savePrefs(); }
+  if (prefs.markerId && !tmAll().some((m) => m.id === prefs.markerId)) { prefs.markerId = null; savePrefs(); }
   $("tmUpload").hidden = $("tmSave").hidden = !tmData.canUpload;
   const grid = $("tmList"); grid.replaceChildren();
-  const card = (m, saved) => {
+  const card = (m, saved, removable = saved) => {
     const current = saved ? m.id === prefs.markerId : !prefs.markerId;
     const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", current);
     const pic = document.createElement("button"); pic.className = "pic";
@@ -2966,7 +2967,7 @@ function renderTM() {
     const row = document.createElement("div"); row.className = "lib-acts";
     const use = document.createElement("button"); use.className = "btn use"; use.textContent = current ? "In Use" : "Use"; use.onclick = pic.onclick;
     row.append(use);
-    if (saved && tmData.canRemove) {
+    if (removable && tmData.canRemove) {
       const del = document.createElement("button"); del.className = "btn";
       twoClick(del, "Remove", "Confirm Removal", async () => {
         try { await host.removeMarker(m.id); toast("Removed " + m.label); }
@@ -2979,6 +2980,7 @@ function renderTM() {
     c.append(pic, meta); grid.append(c);
   };
   card(tmData.world, false);
+  for (const m of tmData.builtin) card(m, true, false);
   for (const m of tmData.list) card(m, true);
   $("tmPicked").textContent = tmPick()?.label ?? "";
   drawTM(); tmCardPics();
