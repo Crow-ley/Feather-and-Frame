@@ -494,6 +494,58 @@ function ringImageFor(id, actor, size, ownColors = true) {
   return draw;
 }
 
+// Dynamic Rings map: this scene's tokens, or a few world actors, for the GM's preview.
+const MAP_MAX = 60;
+const isVideoPath = (p) => /\.(webm|mp4|m4v|ogv)(\?|$)/i.test(p || "");
+const cssOf = (c) => {
+  if (c == null || c === "") return null;
+  const x = foundry.utils.Color.from(c);
+  return x.valid ? x.css : null;
+};
+// Art, size and ring colours of a placed or prototype token. Wildcard and video art fall back to the actor's picture.
+function mapToken(t, actor) {
+  const ring = t.ring ?? {};
+  let art = (ring.enabled && ring.subject?.texture) || t.texture?.src || "";
+  if (!art || art.includes("*") || isVideoPath(art)) art = actor?.img && !isVideoPath(actor.img) ? actor.img : "";
+  return {
+    name: t.name || actor?.name || "", art: art ? fullUrl(art) : null,
+    w: Number(t.width) || 1, h: Number(t.height) || 1, ring: !!ring.enabled,
+    colors: { ring: cssOf(ring.colors?.ring), background: cssOf(ring.colors?.background) },
+    // Roughly how Foundry sizes the art: texture scale, times the subject scale on ring tokens.
+    scale: Math.abs(Number(t.texture?.scaleX) || 1) * (ring.enabled ? Number(ring.subject?.scale) || 1 : 1),
+  };
+}
+function mapScene() {
+  const scene = canvas?.ready ? canvas.scene : null;
+  if (!scene) return null;
+  const d = scene.dimensions, size = d.size;
+  // v14 keeps the background and tokens per level.
+  const lvl = scene.levels ? (canvas.level ?? scene.initialLevel ?? null) : null;
+  const bg = lvl ? lvl.background : scene.background;
+  const turn = game.combat?.scene?.id === scene.id ? game.combat.combatant?.tokenId : null;
+  let tokens = [];
+  for (const t of scene.tokens) {
+    if (lvl && t._source.level && t._source.level !== lvl.id) continue;
+    tokens.push({ ...mapToken(t, t.actor), id: t.id, x: (t.x - d.sceneX) / size, y: (t.y - d.sceneY) / size, turn: t.id === turn });
+  }
+  if (tokens.length > MAP_MAX) tokens = [...tokens.filter((t) => t.turn), ...tokens.filter((t) => !t.turn)].slice(0, MAP_MAX);
+  return {
+    name: scene.name, bg: bg?.src ? fullUrl(bg.src) : null, color: cssOf(lvl ? lvl.background?.color : scene.backgroundColor),
+    w: d.sceneWidth / size, h: d.sceneHeight / size, squares: !!scene.grid.isSquare, tokens,
+  };
+}
+// A random handful of world actors' prototype tokens, ones with art first.
+function mapActors(n = 6) {
+  const all = game.actors.contents.map((a) => ({ ...mapToken(a.prototypeToken, a), id: a.id })).filter((t) => t.art);
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  return all.slice(0, Math.max(1, Math.min(12, n)));
+}
+// One ring for the map: a frame for this grid size, in these colours (none means the sheet's own).
+function mapRing(id, colors, grid, size) {
+  const g = Number(grid) || 1;
+  return ringImageFor(id, { prototypeToken: { width: g, height: g, ring: { colors: colors ?? {} } } }, size, !!colors);
+}
+
 // Tool page: tool.html, read once and given a <base> for its image paths.
 let toolPage = null;
 async function loadToolPage() {
@@ -680,6 +732,10 @@ class FeatherFrameApp extends ApplicationV2 {
       applyRing: game.user.isGM ? (id) => applyRing(id) : null,
       dynamicRings: game.user.isGM ? () => dynamicRings() : null,
       ringImageFor: game.user.isGM ? (id, actorId, size, ownColors) => ringImageFor(id, getActor(actorId), size, ownColors !== false) : null,
+      // The Dynamic Rings map.
+      mapScene: game.user.isGM ? () => mapScene() : null,
+      mapActors: game.user.isGM ? (n) => mapActors(n) : null,
+      mapRing: game.user.isGM ? (id, colors, grid, size) => mapRing(id, colors, grid, size) : null,
       removeRing: (id) => removeRing(id),
       turnMarkers: () => turnMarkers(),
       // A pack's loose rings and backgrounds for Rings & Backgrounds, or where to get one.

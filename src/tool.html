@@ -1,53 +1,38 @@
 <title>Feather &amp; Frame: Dynamic Token Studio</title>
 <style>
 /* Fonts ship with the module, so the page makes no outside requests. */
-@font-face { font-family: "IM Fell English SC"; font-weight: 400; font-display: swap; src: url("assets/fonts/im-fell-english-sc.woff") format("woff"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 400; font-display: swap; src: url("assets/fonts/alegreya-sans-400.woff") format("woff"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 500; font-display: swap; src: url("assets/fonts/alegreya-sans-500.woff") format("woff"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 700; font-display: swap; src: url("assets/fonts/alegreya-sans-700.woff") format("woff"); }
+@font-face { font-family: "Signika"; font-weight: 300 700; font-display: swap; src: url("assets/fonts/Signika-latin.woff2") format("woff2"); }
+@font-face { font-family: "Cascadia Mono"; font-display: swap; src: url("assets/fonts/CascadiaMono.ttf") format("truetype"); }
 /* Layout: token list | stage | settings. Single column on narrow screens. */
 :root {
-  --bg: #141117;
-  --panel: #1d1922;
-  --raise: #272130;
-  --line: #3a3143;
-  --fg: #ebe5dd;
-  --muted: #a3988f;
-  --brass: #c9a46a;
-  --brass-ink: #1a1408;
-  --blood: #b5473f;
-  --ok: #7fae7a;
-  --display: "IM Fell English SC", Georgia, "Times New Roman", serif;
-  --body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
-  --well: #0d0b0f;
-  --canvas: #0f0d12;
-  --checker: #17141b;
-  --scrim: rgba(8,6,10,.72);
-  --accent-soft: color-mix(in srgb, var(--brass) 35%, var(--raise));
-  --r-lg: 10px; --r: 8px; --r-sm: 6px; --r-xs: 4px; --r-pill: 999px;
-  --dlg-head: transparent;
-  color-scheme: dark;
-}
-/* Modern theme: the Dice Clutch look. Themes only change these values and a few type styles, never layout. */
-:root[data-theme="modern"] {
-  --bg: #0b0b0d;
-  --panel: #111114;
-  --raise: #18181c;
-  --line: #2e2e33;
-  --fg: #ecebe8;
-  --muted: #8e8b86;
-  --brass: #ff6400;
-  --brass-ink: #140a02;
-  --blood: #e0614a;
-  --ok: #4fbf6a;
+  --bg: #0b0b0c; --panel: #151517; --raise: #1f1f22; --well: #070708;
+  --line: #35353a; --field-line: #707078;
+  --fg: #efefef; --fg-2: #c9c9cc; --muted: #929298;
+  --brass: #edb373; --cta: #edb373; --brass-ink: #1a0f05;
+  --blood: #e0614a; --ok: #4fbf6a;
+  --canvas: #0e0e10; --checker: #18181b;
   --display: "Cascadia Mono", Consolas, ui-monospace, monospace;
   --body: "Signika", "Segoe UI", system-ui, sans-serif;
-  --well: #08080a;
-  --checker: #16131b;
   --scrim: rgba(0,0,0,.7);
   --accent-soft: color-mix(in srgb, var(--brass) 14%, transparent);
   --r-lg: 0; --r: 0; --r-sm: 0; --r-xs: 0; --r-pill: 0;
   --dlg-head: #000;
+  color-scheme: dark;
+}
+/* Palettes only swap these values, never layout. Graphite is the :root default above. */
+:root[data-palette="ember"] {
+  --bg: #0f0c0a; --panel: #17130f; --raise: #211b16; --well: #0a0807;
+  --line: #3a3029; --field-line: #776a5e;
+  --fg: #f3ece4; --fg-2: #d2c6b9; --muted: #9a8c7e;
+  --brass: #edb373; --cta: #f06048; --brass-ink: #1a0f05;
+  --canvas: #120f0c; --checker: #1b1612;
+}
+:root[data-palette="dusk"] {
+  --bg: #110e17; --panel: #1a1522; --raise: #241d2f; --well: #0b0910;
+  --line: #3b3249; --field-line: #7a6e8c;
+  --fg: #eeecf5; --fg-2: #cdc7da; --muted: #9a91aa;
+  --brass: #edb373; --cta: #f44a78; --brass-ink: #1a0f05;
+  --canvas: #140f1a; --checker: #1e1726;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -55,10 +40,22 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); }
 button, input, select { font: inherit; color: inherit; }
 .app { display: grid; grid-template-rows: auto auto 1fr; height: 100%; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px 14px; gap: 10px; }
-header { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; position: relative; padding-right: 40px; text-align: center; }
-.help-btn { position: absolute; top: 50%; right: 0; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--brass); font-weight: 700; cursor: pointer; padding: 0; }
-.help-btn:hover, .help-btn[aria-expanded="true"] { border-color: var(--brass); }
-.help-pop { position: fixed; top: 8px; right: 12px; z-index: 60; width: 290px; max-width: calc(100vw - 24px); background: var(--panel); border: 1px solid var(--brass); border-radius: var(--r-lg); padding: 12px 14px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+/* Top bar: logo, tabs, then Settings and Help at the far right. */
+.top { display: flex; align-items: stretch; gap: 24px; height: 48px; flex: none; background: var(--well); border-bottom: 1px solid var(--line); position: relative; z-index: 20; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { width: 24px; height: 24px; object-fit: contain; }
+.wordmark { font: 600 .8rem/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--brass); white-space: nowrap; }
+.top-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ghost-icon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--fg-2); cursor: pointer; }
+.ghost-icon:hover { border-color: var(--fg-2); color: var(--fg); }
+.ghost-icon[aria-pressed="true"], .ghost-icon[aria-expanded="true"] { border-color: var(--brass); color: var(--fg); background: var(--accent-soft); }
+.help-pop { position: fixed; top: 52px; right: max(16px, env(safe-area-inset-right, 0px)); z-index: 60; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - 64px); overflow-y: auto; background: var(--raise); border: 1px solid var(--field-line); border-radius: var(--r-lg); padding: 12px 14px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+.help-sub { margin: 14px 0 2px; font: 600 .72rem/1.3 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin: 4px 0 0; font-size: .85rem; color: var(--fg-2); }
+.keys dt { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.keys dd { margin: 0; }
+kbd { font: 500 .75rem/1 var(--display); padding: 3px 6px; border: 1px solid var(--field-line); border-bottom-width: 2px; border-radius: var(--r-sm); background: var(--panel); color: var(--fg); white-space: nowrap; }
 .help-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .help-head h2 { margin: 0; font: 400 1.1rem/1.2 var(--display); color: var(--brass); }
 .help-pop p { margin: 0 0 10px; font-size: .85rem; color: var(--muted); line-height: 1.4; }
@@ -68,7 +65,6 @@ header { display: flex; align-items: center; justify-content: center; gap: 14px;
 .help-link span { display: flex; flex-direction: column; min-width: 0; }
 .help-link small { color: var(--muted); font-size: .78rem; }
 .help-pop .help-ver { margin: 10px 0 0; font-size: .75rem; text-align: right; }
-h1 { font: 400 1.6rem/1 var(--display); letter-spacing: .02em; margin: 0; color: var(--brass); text-wrap: balance; }
 .work { display: grid; grid-template-columns: 230px minmax(0, 1fr) 290px; gap: 12px; min-height: 0; }
 .pane { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); min-height: 0; min-width: 0; }
 .list { display: flex; flex-direction: column; overflow: hidden; }
@@ -89,16 +85,8 @@ h1 { font: 400 1.6rem/1 var(--display); letter-spacing: .02em; margin: 0; color:
 .item:hover .face, .item[aria-current="true"] .face, .item .face:focus-visible { opacity: 1; }
 .item .face:hover { color: var(--fg); border-color: var(--brass); }
 .item .face[aria-pressed="true"] { opacity: 1; color: var(--brass-ink); background: var(--brass); border-color: var(--brass); }
-.list-opts { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.list-opts select { flex: 1; min-width: 0; padding: 4px 6px; font-size: .85rem; }
 .icon-btn { border: 1px solid var(--line); background: var(--raise); border-radius: var(--r-sm); padding: 2px 8px; cursor: pointer; font-size: .8rem; color: var(--muted); }
 .icon-btn:hover { color: var(--fg); border-color: var(--muted); }
-.work.list-hidden { grid-template-columns: 38px minmax(0, 1fr) 290px; }
-.work.list-hidden .list > :not(.list-tab) { display: none !important; }
-.list-tab { display: none; }
-.work.list-hidden .list-tab { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0; height: 100%; border: 0; background: none; cursor: pointer; color: var(--muted); }
-.work.list-hidden .list-tab span { writing-mode: vertical-rl; letter-spacing: .12em; text-transform: uppercase; font-size: .72rem; }
-.work.list-hidden .list-tab:hover { color: var(--fg); }
 .item:hover { background: var(--raise); }
 .item[aria-current="true"] { border-color: var(--brass); background: var(--raise); }
 .item canvas { width: 48px; height: 48px; border-radius: var(--r-xs); background: var(--well); }
@@ -143,12 +131,9 @@ body.no-hints .tip { display: none; }
 .pills button:hover:not(:disabled) { border-color: var(--muted); }
 .pills button[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: var(--brass-ink); }
 .pills button:disabled { opacity: .45; cursor: default; }
-#fxList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#fxList button { padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#fxList button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .btn { border: 1px solid var(--line); background: var(--raise); padding: 7px 12px; border-radius: var(--r-sm); cursor: pointer; }
 .btn:hover { border-color: var(--muted); }
-.btn.primary { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
+.btn.primary { background: var(--cta); color: var(--cta-ink, var(--brass-ink)); border-color: var(--cta); font-weight: 700; }
 .btn:disabled { opacity: .45; cursor: default; }
 .foundry-only { opacity: .45; cursor: not-allowed; }
 .tip-wrap:has(> .foundry-only) .tip { display: none; }
@@ -168,7 +153,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .hint { font-size: .82rem; color: var(--muted); margin: 0; }
 .no-hints .hint:not(.info) { display: none !important; }
 .check.small { font-size: .8rem; color: var(--muted); }
-.list-hint { padding: 0 10px 8px; border-bottom: 1px solid var(--line); }
 input[type=range] { width: 100%; accent-color: var(--brass); }
 input[type=text], input[type=number], select { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; width: 100%; min-width: 0; }
 input[type=color] { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px; width: 100%; height: 32px; cursor: pointer; }
@@ -274,15 +258,12 @@ a.btn { color: inherit; text-decoration: none; }
 .tab-btn { border: 0; border-bottom: 2px solid transparent; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); white-space: nowrap; letter-spacing: .06em; }
 .tab-btn[aria-selected="true"] { color: var(--brass); border-bottom-color: var(--brass); }
 #tabForms { position: relative; }
-#tabForms.pending::after { content: ""; position: absolute; top: 0; right: -7px; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); }
-.list.show-forms > .list-tok, .list.show-layers > .list-tok { display: none !important; }
 .list.over { outline: 2px solid var(--brass); outline-offset: -2px; }
 /* Hide button on the corner of the actor box */
 .col.left { position: relative; }
 .list-hide { position: absolute; top: -8px; right: -8px; z-index: 5; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--muted); cursor: pointer; display: grid; place-items: center; font-size: .95rem; line-height: 1; }
 .list-hide::after { content: ""; position: absolute; inset: -4px; }
 .list-hide:hover { color: var(--fg); border-color: var(--brass); }
-.work.list-hidden .list-hide { display: none; }
 /* Layers tab */
 .layer-row { cursor: pointer; }
 .layer-row.hidden-layer .form-pic { opacity: .4; }
@@ -319,11 +300,6 @@ a.btn { color: inherit; text-decoration: none; }
 
 /* Section collapse buttons */
 .side > .group[data-sec] { position: relative; }
-.side > .group[data-sec] > :first-child { padding-right: 26px; } /* clears the arrow */
-.side > .group.collapsed > :not(:first-child):not(.sec-btn) { display: none !important; }
-.sec-btn { position: absolute; top: -7px; right: -3px; border: 0; background: none; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; line-height: 1; /* 28 px click area, arrow stays put */ cursor: pointer; color: var(--muted); font-size: .9rem; transition: transform .15s; }
-.sec-btn:hover { color: var(--fg); }
-.collapsed > .sec-btn { transform: rotate(-90deg); }
 @media (max-width: 900px) {
   html, body { height: auto; }
   .work { grid-template-columns: 1fr; }
@@ -331,30 +307,34 @@ a.btn { color: inherit; text-decoration: none; }
   .stage { height: 70vh; }
 }
 /* Tabs: the Studio, and the panels that used to open as windows */
-.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
-.tabs button { border: 0; border-bottom: 2px solid transparent; background: none; margin-bottom: -1px; padding: 5px 16px 6px; cursor: pointer; color: var(--muted); font: 400 1.1rem/1.2 var(--display); white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; background: none; padding: 0 12px; cursor: pointer; color: var(--muted); font: 400 1.1rem/1.2 var(--display); white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
 .tabs button:hover { color: var(--fg); }
-#tabSet { margin-left: auto; }
 .tabs button[aria-selected="true"] { color: var(--brass); border-bottom-color: var(--brass); }
 .tab-tag { font: 700 .6rem/1 var(--body); letter-spacing: .08em; padding: 2px 4px; border: 1px solid currentColor; border-radius: var(--r-xs); opacity: .85; }
 .area { position: relative; display: grid; min-height: 0; }
 .work.behind { visibility: hidden; }
 .tabpanel { position: absolute; inset: 0; display: flex; min-height: 0; }
 .tabpanel > .lib-box { flex: 1; width: auto; height: auto; max-width: none; max-height: none; border-color: var(--line); }
-#rb .lib-head, #dr .lib-head, #tm .lib-head { display: none; }
+#dr .lib-head { display: none; }
 /* 3.0 Studio: actor bar, list, stage with tool strip, settings as boxes, footer */
-.app { display: flex; flex-direction: column; }
-.area { flex: 1; }
-.actor-bar { display: flex; align-items: center; gap: 10px; }
+.app { display: flex; flex-direction: column; --pad: max(16px, env(safe-area-inset-left, 0px)); padding-block: 0; gap: 0; }
+.area { flex: 1; margin-block: 10px; }
+/* The bars run edge to edge; the work area keeps the page padding. */
+.top, .actor-bar, .app-foot { margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); }
+.actor-bar { display: flex; align-items: center; gap: 12px; padding-block: 8px; min-height: 52px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .actor-bar:not(:has(> :not([hidden]))) { display: none; }
-.actor-bar .actor-pick { flex: 0 1 680px; padding: 6px 10px; }
-.actor-bar .actor-pick > img { width: 40px; height: 40px; align-self: center; }
-.actor-bar .actor-fields { flex-direction: row; align-items: center; gap: 8px; }
-.actor-bar .actor-fields > input, .actor-bar .actor-fields > select { flex: 1; height: 34px; }
-.actor-bar .actor-hits { top: 40px; right: auto; width: min(320px, 100%); }
-.actor-bar .load-edits { width: auto; margin: 0; }
+.actor-bar .actor-pick { flex: 1; min-width: 0; padding: 0; border: 1px solid transparent; background: none; gap: 12px; }
+.actor-bar .actor-pick.over { border-color: var(--brass); background: var(--raise); }
+.actor-bar .actor-pick > img { width: 32px; height: 32px; align-self: center; border-radius: 50%; object-fit: cover; object-position: top; }
+.ab-name { flex: none; width: 180px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asearch { position: relative; flex: 0 1 280px; display: flex; align-items: center; }
+.asearch svg.i { position: absolute; left: 10px; color: var(--muted); pointer-events: none; }
+.asearch input { width: 100%; height: 32px; padding-left: 34px; font-size: .9rem; }
+.actor-bar .actor-hits { top: 36px; left: 0; right: auto; width: 100%; min-width: 260px; }
+.ab-note { flex: 1; min-width: 0; color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actor-bar .load-edits { width: auto; margin: 0; flex: none; min-width: 120px; padding-block: 5px; }
 .work { grid-template-columns: 250px minmax(0, 1fr) 320px; }
-.work.list-hidden { grid-template-columns: 38px minmax(0, 1fr) 320px; }
 .list-hide { position: relative; flex: none; width: auto; min-width: 20px; height: auto; padding: 0 2px; text-align: center; overflow: visible; border: 0; border-radius: 0; background: none; font-size: 1.2rem; line-height: 1; margin-left: auto; }
 .add-art { margin: 4px 6px; text-align: center; border-style: dashed; background: none; color: var(--muted); }
 .add-art:hover { color: var(--fg); }
@@ -381,12 +361,16 @@ a.btn { color: inherit; text-decoration: none; }
 .side.pane { background: none; border: 0; border-radius: 0; padding: 0 2px 0 0; gap: 10px; }
 .side > .group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; }
 .side > .group.sel-box { border-color: var(--brass); }
-.sec-btn { top: 6px; right: 6px; }
-.tab-links { display: none !important; }
-.app-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.app-foot { display: flex; align-items: center; gap: 10px; height: 56px; flex: none; background: var(--well); border-top: 1px solid var(--line); position: relative; z-index: 20; }
+.foot-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.status { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: .9rem; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--brass); }
+.status.saved i { background: var(--ok); }
 .app-foot .btn { min-width: 120px; }
+.app-foot .send-btn { width: 240px; min-width: 0; }
+.send-btn span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .toolstrip { flex-wrap: wrap; } .actor-bar { flex-wrap: wrap; } }
-:root[data-theme="modern"] .toolbtns span, :root[data-theme="modern"] .btn.line, :root[data-theme="modern"] .app-foot .btn.primary, :root[data-theme="modern"] .selbar .btn { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
+.toolbtns span, .btn.line, .app-foot .btn.primary, .selbar .btn { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
 /* 3.0 library tabs and Send: cards, section heads, boxes, dialogs */
 .rb-lists .lib-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
 .lib-card { padding: 0; gap: 0; overflow: hidden; background: var(--panel); text-align: left; }
@@ -411,7 +395,6 @@ a.btn { color: inherit; text-decoration: none; }
 .rb-sec h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 #dr .rb-sec h3 { flex: 1; }
 .rb-lists > .hint { margin: 0 0 6px; }
-#drPicked { padding-top: 8px; border-top: 1px solid var(--line); text-align: center; }
 #tmPicked { text-align: center; }
 /* The preview takes the spare height; every control keeps its place in both color modes. */
 #tm .rb-view { flex: 1 1 0; gap: 5px; }
@@ -422,6 +405,14 @@ a.btn { color: inherit; text-decoration: none; }
 #tm div:has(> input:disabled) > .label { opacity: .45; }
 /* Send: a pop-up with one column of boxes */
 #sendDlg > .send-box { width: min(480px, 100%); }
+#ccDlg { background: rgba(0,0,0,.2); }
+#ccDlg > .send-box { width: min(440px, 100%); max-width: none; }
+#ccDlg .send-body { gap: 8px; }
+.cc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); background: var(--raise); }
+.cc-row b { display: block; font-weight: 600; }
+.cc-row small { display: block; color: var(--muted); font-size: .78rem; }
+.cc-row input[type=color] { width: 44px; height: 28px; padding: 0; border: 1px solid var(--field-line); background: none; cursor: pointer; }
+.cc-warn { color: var(--blood); }
 #sendDlg .lib-head h2 { text-align: left; }
 #sendDlg .send-body { gap: 10px; }
 #sendDlg .sbox .hint { margin: -2px 0 4px 26px; }
@@ -448,199 +439,500 @@ a.btn { color: inherit; text-decoration: none; }
 .lib > .send-box .send-body { align-items: stretch; gap: 8px; padding: 16px; }
 .lib > .send-box .send-body .hint { margin: 0; }
 .lib > .send-box .send-foot { justify-content: flex-end; background: var(--bg); }
-:root[data-theme="modern"] .lib-card .lib-acts .btn, :root[data-theme="modern"] .lib-badge, :root[data-theme="modern"] .sbox-head { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; }
-:root[data-theme="modern"] .rb-sec h3::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--brass); }
-:root[data-theme="modern"] .sbox-head { display: flex; align-items: center; gap: 8px; }
-:root[data-theme="modern"] .sbox-head::before { content: ""; width: 7px; height: 7px; background: var(--brass); }
-:root[data-theme="modern"] #sendDlg .lib-head h2 { text-transform: none; letter-spacing: 0; font: 600 1.2rem/1.2 var(--body); }
+.lib-card .lib-acts .btn, .lib-badge, .sbox-head { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; }
+.rb-sec h3::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--brass); }
+.sbox-head { display: flex; align-items: center; gap: 8px; }
+.sbox-head::before { content: ""; width: 7px; height: 7px; background: var(--brass); }
+#sendDlg .lib-head h2 { text-transform: none; letter-spacing: 0; font: 600 1.2rem/1.2 var(--body); }
 /* Modern theme type styles */
-:root[data-theme="modern"] h1 { font: 600 1rem/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); }
-:root[data-theme="modern"] .lib-head h2, :root[data-theme="modern"] .help-head h2, :root[data-theme="modern"] .rb-sec h3 { font: 600 .85rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); }
-:root[data-theme="modern"] .label { font: 600 .72rem/1.3 var(--display); letter-spacing: .1em; color: var(--muted); }
-:root[data-theme="modern"] .side > .group[data-sec] > .label:first-child { display: flex; align-items: center; gap: 8px; }
-:root[data-theme="modern"] .side > .group[data-sec] > .label:first-child::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--brass); }
-:root[data-theme="modern"] .seg button, :root[data-theme="modern"] .pills button, :root[data-theme="modern"] .tab-btn, :root[data-theme="modern"] .zoombar button, :root[data-theme="modern"] .btn.primary, :root[data-theme="modern"] .form-tag, :root[data-theme="modern"] .item .st { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
-:root[data-theme="modern"] .seg button[aria-pressed="true"], :root[data-theme="modern"] .pills button[aria-pressed="true"], :root[data-theme="modern"] .zoombar button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); box-shadow: inset 0 0 0 1px var(--brass); }
-:root[data-theme="modern"] .pills button[aria-pressed="true"] { border-color: var(--brass); }
-:root[data-theme="modern"] .item[aria-current="true"], :root[data-theme="modern"] .form-row.editing { background: var(--accent-soft); }
-:root[data-theme="modern"] .drop strong { font: 700 1.4rem var(--body); }
-:root[data-theme="modern"] .help-btn, :root[data-theme="modern"] .list-hide { border-radius: 0; }
-:root[data-theme="modern"] .lib-box, :root[data-theme="modern"] .help-pop { border-color: var(--line); }
-:root[data-theme="modern"] .rb-view { border: 1px solid var(--line); }
-:root[data-theme="modern"] .zoombar, :root[data-theme="modern"] .selbar { z-index: 2; }
+.lib-head h2, .help-head h2, .rb-sec h3 { font: 600 .85rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); }
+.label { font: 600 .72rem/1.3 var(--display); letter-spacing: .1em; color: var(--muted); }
+.side > .group[data-sec] > .label:first-child { display: flex; align-items: center; gap: 8px; }
+.side > .group[data-sec] > .label:first-child::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--brass); }
+.pills button, .tab-btn, .zoombar button, .btn.primary, .form-tag, .item .st { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
+.seg button[aria-pressed="true"], .pills button[aria-pressed="true"], .zoombar button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); box-shadow: inset 0 0 0 1px var(--brass); }
+.pills button[aria-pressed="true"] { border-color: var(--brass); }
+.item[aria-current="true"], .form-row.editing { background: var(--accent-soft); }
+.drop strong { font: 700 1.4rem var(--body); }
+.list-hide { border-radius: 0; }
+.lib-box, .help-pop { border-color: var(--line); }
+.rb-view { border: 1px solid var(--line); }
+.zoombar, .selbar { z-index: 2; }
 /* Corner brackets on the stage */
-:root[data-theme="modern"] .stage::after { content: ""; position: absolute; inset: 14px; z-index: 1; pointer-events: none; --b: var(--stage-mark, rgba(207,202,194,.85));
+.stage::after { content: ""; position: absolute; inset: 14px; z-index: 1; pointer-events: none; --b: var(--stage-mark, rgba(207,202,194,.85));
   background: linear-gradient(var(--b), var(--b)) left top / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) left top / 2px 24px no-repeat,
     linear-gradient(var(--b), var(--b)) right top / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 24px no-repeat,
     linear-gradient(var(--b), var(--b)) left bottom / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) left bottom / 2px 24px no-repeat,
     linear-gradient(var(--b), var(--b)) right bottom / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) right bottom / 2px 24px no-repeat; }
-:root[data-theme="modern"] .tabs button { font: 600 .74rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; padding: 10px 18px 9px; }
-:root[data-theme="modern"] .tabs button[aria-selected="true"] { color: var(--fg); }
-:root[data-theme="modern"] .tab-tag { color: var(--brass); }
-/* Settings tab: world settings on the left, this computer and help on the right */
+.tabs button { font: 600 .74rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; padding: 0 14px; }
+.tabs button[aria-selected="true"] { color: var(--fg); }
+.tab-tag { color: var(--brass); }
+/* Settings tab: three cards */
 #setPanel > .lib-box { background: none; border: 0; overflow-y: auto; scrollbar-gutter: stable; }
-.set-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 14px; align-items: start; padding: 4px 4px 10px 0; }
-.set-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.set-col > .sbox { align-items: stretch; }
-.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 9px 0; }
-.set-row + .set-row, .set-list:not(:empty) + .set-list:not(:empty) { border-top: 1px solid var(--line); }
-.set-list:empty { display: none; }
-.set-row > label { font-weight: 600; }
-.set-row > .hint { grid-column: 1; margin: 0; }
-.set-ctl { grid-column: 2; grid-row: 1; display: flex; gap: 6px; align-items: center; }
-.set-row:has(> .hint) > .set-ctl { grid-row: 1 / span 2; }
-.app[data-tab="set"] .actor-bar, .app[data-tab="set"] #saveOne, .app[data-tab="set"] #sendActor { display: none; }
-.set-ctl input[type=text] { width: 240px; }
-.set-ctl input[type=number] { width: 90px; text-align: right; }
-.set-ctl select { width: auto; }
-.set-ctl input[type=color] { width: 44px; }
-.set-ctl input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--brass); }
-.sbox .help-link { margin-top: 0; }
-.sbox .help-ver { margin: 2px 0 0; font-size: .75rem; color: var(--muted); text-align: right; }
-@media (max-width: 900px) { .set-body { grid-template-columns: 1fr; } .set-ctl input[type=text] { width: 160px; } }
+.set-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 340px); gap: 20px; align-items: start; max-width: 1280px; margin: 0 auto; padding: 4px 4px 14px; }
+.card-box { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); min-width: 0; }
+.card-box > header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
+.card-box > header .note { margin-left: auto; }
+.card-box > header .tipbtn + .tab-tag { margin-left: 0; }
+.set-pad { padding: 12px 16px; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 12px 16px; }
+.set-row, .set-pad { border-top: 1px solid var(--line); }
+.set-row .name { color: var(--fg); font-weight: 600; }
+.set-row .note { grid-column: 1; }
+.set-row .ctl-r { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; align-items: center; }
+.set-row.stack { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.set-row.stack .ctl-r, .set-row.stack > .seg { grid-column: 1; grid-row: auto; }
+.set-row .ctl-r input[type=number] { width: 90px; text-align: right; }
+.set-row .ctl-r input[type=text] { width: 100%; }
+.set-row .ctl-r select { width: auto; }
+.set-row .switch { gap: 0; }
+.set-row.stack .ctl-r { width: 100%; }
+.set-row.stack .ctl-r input { flex: 1; min-width: 0; }
+.pal-seg { width: 100%; }
+#setPanel .pal-seg button { font-family: var(--body); text-transform: none; letter-spacing: 0; font-size: 13px; padding: 8px 4px; }
+.help-box { display: grid; gap: 8px; padding: 16px; }
+.help-box .help-link { margin-top: 0; }
+.help-box .btn.quiet { justify-self: start; }
+.wr-thumb { width: 34px; height: 34px; flex: none; border-radius: 50%; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.wr-name { font-weight: 600; color: var(--fg); margin-right: 4px; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wrDlg > .wr-box { width: min(940px, 100%); max-height: min(86vh, 760px); }
+.wr-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 0; flex: 1; }
+.wr-prev { display: grid; align-content: start; justify-items: center; gap: 10px; padding: 16px; border-right: 1px solid var(--line); text-align: center; }
+.wr-prev .switch { width: 100%; }
+.wr-big { width: 200px; height: 200px; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.wr-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; }
+.wr-foot { justify-content: flex-start; align-items: center; }
+/* Studio list: tabs in thirds, a fixed sub-strip, 60px rows, and a round toggle on the divider. */
+.work { grid-template-columns: 272px minmax(0, 1fr) 300px; }
+.work.list-hidden { grid-template-columns: 76px minmax(0, 1fr) 300px; }
+.list { position: relative; overflow: visible; }
+.list-head { position: relative; height: 44px; padding: 0 14px 0 0; gap: 0; }
+.list-tabs { gap: 0; justify-content: stretch; height: 100%; }
+.list-tabs .tab-btn { flex: 1 1 0; min-width: 0; height: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 2px; border-bottom: 2px solid transparent; color: var(--muted); font: 600 13.5px/1 var(--body); text-transform: none; letter-spacing: .01em; }
+.list-tabs .tab-btn[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--brass); }
+.list-tabs .tab-btn:hover { color: var(--fg); }
+.list-tabs .tab-btn svg.i { display: none; width: 16px; height: 16px; }
+.list-tabs .count { color: var(--muted); font-size: 12px; font-weight: 400; }
+.list-tabs .count:empty { display: none; }
+.tab-btn.pending .lbl::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--brass); vertical-align: middle; }
+.list-toggle { position: absolute; top: 22px; right: -13px; z-index: 6; transform: translateY(-50%); display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--field-line); border-radius: 50%; background: var(--raise); color: var(--fg-2); cursor: pointer; }
+.list-toggle:hover { color: var(--fg); border-color: var(--brass); }
+.list-toggle svg.i { width: 14px; height: 14px; }
+.work.list-hidden .list-toggle svg { transform: rotate(180deg); }
+.list-sub { flex: none; height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.sub-name { color: var(--fg-2); font-size: 13px; white-space: nowrap; }
+.list-sub select { flex: 1; min-width: 0; padding: 4px 8px; font-size: 13px; }
+.sub-note { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sub-forms, .sub-layers { display: none; }
+.list.show-forms .list-tok, .list.show-layers .list-tok { display: none !important; }
+.list.show-forms .sub-forms, .list.show-layers .sub-layers { display: -webkit-box; }
+.list-tip { margin-left: auto; }
+.rows { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.rows .items { flex: none; overflow: visible; padding: 0; gap: 6px; }
+.item, .form-row { height: 60px; flex: none; gap: 10px; padding: 6px; border: 1px solid transparent; border-radius: var(--r); }
+.item { grid-template-columns: 46px minmax(0, 1fr); padding-right: 70px; }
+.item canvas { width: 46px; height: 46px; }
+.item > span { display: grid; grid-template-rows: 20px 24px; row-gap: 2px; align-items: center; }
+.item .nm { line-height: 20px; font-size: 15px; font-weight: 500; }
+.item .st { font: 600 11px/1 var(--body); text-transform: none; letter-spacing: .04em; color: var(--muted); }
+.item .st.adjusted { color: var(--fg-2); }
+.item .st.adjusted::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--brass); vertical-align: middle; }
+.item .x, .item .face { top: 50%; bottom: auto; transform: translateY(-50%); width: 28px; height: 28px; display: grid; place-items: center; background: var(--panel); }
+.item .x { right: 6px; }
+.item .face { right: 36px; }
+.form-row { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; font-size: 14px; }
+.form-row.default { border-color: transparent; }
+.form-row.editing { border-color: var(--brass); background: var(--raise); box-shadow: none; }
+.form-pic { width: 46px; height: 46px; padding: 0; }
+.form-pic img, .form-pic canvas { width: 44px; height: 44px; }
+.form-main { display: grid; grid-template-rows: 20px 24px; row-gap: 2px; gap: 2px; }
+.form-top { height: 20px; }
+.form-tools { height: 24px; gap: 2px; }
+.form-row .icon-btn { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-color: var(--line); background: var(--raise); }
+.form-row select { flex: 0 1 auto; height: 24px; padding: 2px 4px; font-size: 12px; margin-right: 2px; }
+.form-row .star { width: 22px; height: 20px; border: 0; background: none; color: var(--muted); }
+.form-tag { font: 600 11px/1 var(--body); text-transform: none; letter-spacing: .04em; }
+.forms-body { padding: 6px; gap: 6px; }
+.forms-body > div { display: flex; flex-direction: column; gap: 6px; }
+.add-art { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 12px; border: 1px dashed var(--field-line); background: none; color: var(--fg-2); }
+.add-art:hover { color: var(--fg); border-color: var(--brass); }
+.list-foot { padding: 8px; gap: 6px; }
+.lf-row { display: flex; gap: 6px; }
+.lf-row .btn { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-foot .btn, .forms-foot .btn { font: 600 13px/1.2 var(--body); text-transform: none; letter-spacing: 0; padding-inline: 4px; }
+.forms-foot .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Pictures only: tabs stack as icons, rows show just the picture. */
+.work.list-hidden .list-head { flex-direction: column; height: auto; padding: 4px 0; }
+.work.list-hidden .list-tabs { flex-direction: column; width: 100%; }
+.work.list-hidden .list-tabs .tab-btn { flex: none; width: 100%; height: 34px; border-bottom: 0; border-left: 2px solid transparent; }
+.work.list-hidden .list-tabs .tab-btn[aria-selected="true"] { border-left-color: var(--brass); background: var(--accent-soft); }
+.work.list-hidden .list-tabs .tab-btn svg.i { display: block; }
+.work.list-hidden .list-tabs .lbl, .work.list-hidden .list-tabs .count, .work.list-hidden .list-sub, .work.list-hidden .item > span, .work.list-hidden .item .x, .work.list-hidden .item .face,
+.work.list-hidden .form-main, .work.list-hidden .add-art span, .work.list-hidden .lf-row + .lf-row, .work.list-hidden .lf-row .btn span, .work.list-hidden .forms-foot .hint { display: none !important; }
+.work.list-hidden .item, .work.list-hidden .form-row { grid-template-columns: 46px; justify-content: center; padding: 6px 0; }
+.work.list-hidden .lf-row { flex-direction: column; }
+.work.list-hidden .forms-foot .btn { font-size: 0; }
+.work.list-hidden .list-toggle { top: 22px; }
+
+/* Tool strip under the stage, with undo and redo. */
+.toolstrip { align-items: stretch; gap: 6px; padding: 8px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.toolbtns { flex: 0 1 auto; display: flex; gap: 6px; min-width: 0; }
+.toolbtns button, .tool { display: grid; place-items: center; align-content: center; gap: 3px; flex: 1 1 0; min-width: 0; width: 64px; max-width: 130px; padding: 8px 4px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raise); color: var(--muted); cursor: pointer; }
+.toolbtns button:hover, .tool:hover { color: var(--fg); }
+.toolbtns button[aria-pressed="true"] { color: var(--fg); border-color: var(--brass); background: var(--accent-soft); }
+.toolbtns span { font: 600 12.5px/1 var(--body); text-transform: none; letter-spacing: .01em; }
+.toolbtns svg { width: 20px; height: 20px; }
+.brush-ctl { flex: 2 1 0; min-width: 150px; gap: 10px; padding: 0 12px; background: var(--raise); }
+.ts-undo { display: flex; gap: 6px; align-items: center; }
+.tool.small { flex: none; width: 40px; padding: 8px 0; align-self: stretch; }
+
+@media (max-width: 1360px) { .work { grid-template-columns: 252px minmax(0, 1fr) 296px; } .work.list-hidden { grid-template-columns: 76px minmax(0, 1fr) 296px; } }
+@media (max-width: 900px) { .work, .work.list-hidden { grid-template-columns: 1fr; } .list-toggle { display: none; } }
+/* Ring and background bar, only while dynamic rings are off. Tiles that don't fit wrap out of sight. */
+.lookbar { display: flex; align-items: center; gap: 14px; padding: 8px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.lb-group { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.lb-lbl { flex: none; font-size: 13px; color: var(--fg-2); }
+.lb-tiles { flex: 1; min-width: 0; height: 42px; display: flex; flex-wrap: wrap; gap: 6px; overflow: hidden; }
+.lb-tile { flex: none; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--canvas) center / contain no-repeat; cursor: pointer; }
+.lb-tile:hover { border-color: var(--fg-2); }
+.lb-tile[aria-pressed="true"] { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass); }
+#lbBack .lb-tile:first-child { background-image: linear-gradient(135deg, transparent 47%, var(--muted) 48%, var(--muted) 52%, transparent 53%); }
+/* Inspector: one pane, sections split by lines, each heading collapses its section. */
+.side.pane { background: var(--panel); border: 1px solid var(--line); padding: 0; gap: 0; }
+.side > .group { gap: 14px; padding: 0 16px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.side > .group.sel-box { padding-top: 0; border-color: var(--line); box-shadow: inset 3px 0 0 var(--brass); }
+.side > .group.collapsed { padding-bottom: 0; }
+.side > .group.collapsed > :not(.sec-head) { display: none !important; }
+.sec-head { display: flex; align-items: center; gap: 6px; min-height: 48px; margin: 0 -16px; padding: 0 16px; }
+.sec-toggle { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--fg); cursor: pointer; }
+.sec-toggle svg.chev { width: 16px; height: 16px; color: var(--muted); transition: transform .12s ease-out; }
+.collapsed .sec-toggle svg.chev { transform: rotate(-90deg); }
+.sec-toggle { flex: none; }
+.sec-title { font: 600 11.5px/1.3 var(--display); text-transform: uppercase; letter-spacing: .12em; color: var(--fg); white-space: nowrap; }
+.sec-head .sum { margin-left: auto; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side > .group:not(.collapsed) .sec-head .sum { display: none; }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; }
+.ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+.ctl label, .ctl .name { color: var(--fg-2); font-size: 14px; }
+.ctl output { font: 12px/1 var(--display); color: var(--fg-2); }
+.ctl input[type=range], .ctl .seg, .ctl input[type=text], .ctl select { grid-column: 1 / -1; width: 100%; }
+.ctl input[type=range] { margin: 0; }
+.ctl input[type=color] { justify-self: end; width: 44px; height: 26px; padding: 0; border: 1px solid var(--field-line); background: none; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.two > .group { display: contents; }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--fg-2); font-size: 14px; cursor: pointer; }
+.switch input { appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border: 1px solid var(--field-line); border-radius: var(--r-pill); background: var(--well); position: relative; cursor: pointer; transition: background-color .12s ease-out, border-color .12s ease-out; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: var(--r-pill); background: var(--muted); transition: transform .12s ease-out, background-color .12s ease-out; }
+.switch input:checked { background: var(--accent-soft); border-color: var(--brass); }
+.switch input:checked::after { transform: translateX(16px); background: var(--brass); }
+.switch input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.fit { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: center; }
+.fit .quad { width: 104px; height: 104px; }
+.fit-side { display: grid; gap: 8px; }
+.fit-side .seg.vert { max-width: none; }
+.icon-row, .row-btns { display: flex; gap: 6px; }
+.icon-row .btn { display: grid; place-items: center; padding: 8px 10px; }
+.icon-row .btn.grow, .row-btns .btn.grow { flex: 1; }
+.btn.quiet { justify-self: start; align-self: start; border-color: transparent; background: none; color: var(--fg-2); }
+.btn.quiet:hover { border-color: var(--line); color: var(--fg); }
+.side .group#markerShowRow { gap: 10px; }
+
+/* Rings & Markers: editor on the left, the three shelves on the right. */
+#rb.rm { display: grid; grid-template-columns: 360px minmax(0, 1fr); }
+.rm-editor { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-right: 1px solid var(--line); background: var(--panel); }
+.rm-editor > :not(.rm-prev) { flex: none; }
+.mode-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mode-btns .btn { padding: 7px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-btns .btn[aria-pressed="true"] { border-color: var(--brass); background: var(--accent-soft); color: var(--fg); }
+.rm-group { display: grid; gap: 8px; }
+.rm-group .two { gap: 10px; }
+.rm-group .ctl { gap: 3px 10px; }
+.rm-group .ctl label, .rm-group .ctl .name { font-size: 13px; }
+.rm-group .seg button { padding: 5px 5px; }
+/* Both option sets share one cell; the hidden one keeps its space so nothing moves. */
+.rm-stack { display: grid; }
+.rm-stack > * { grid-area: 1 / 1; }
+.rm-stack > .rm-group[hidden] { display: grid !important; visibility: hidden; }
+.rm-foot > .btn[hidden] { display: inline-flex !important; visibility: hidden; }
+#rb[data-mode="ring"] .rm-foot > [data-for="marker"], #rb[data-mode="marker"] .rm-foot > [data-for="ring"] { visibility: hidden; pointer-events: none; }
+#rbBand { justify-self: stretch; padding: 6px 12px; }
+.rm-prev { flex: 1 1 0; min-height: 170px; display: grid; place-items: center; container-type: size; overflow: hidden; }
+.rm-prev canvas { grid-area: 1 / 1; width: min(100cqw, 100cqh); aspect-ratio: 1; }
+#rb[data-mode="ring"] #tmView, #rb[data-mode="marker"] #rbView { display: none; }
+.rm-cap { margin: 0; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-cap b { color: var(--fg); font-weight: 600; }
+/* Segmented buttons read in the body font, as in the preview. */
+.seg button { font-family: var(--body); text-transform: none; letter-spacing: 0; font-size: 13px; }
+input[type=color].tint-bar { width: 100%; height: 24px; padding: 0; border: 1px solid var(--field-line); background: none; cursor: pointer; }
+.ctl input[type=color].tint-bar { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
+#rb input:disabled, #rb .ctl:has(> input[type=range]:disabled) > label { opacity: .45; }
+#rb input[type=color]:disabled { cursor: default; }
+/* Ring effects: one strip of tiles. */
+.fx-ctl .note { justify-self: end; font-size: 12px; }
+.fx-row { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--field-line); border-radius: var(--r-sm); overflow: hidden; }
+.fx-tile { display: grid; justify-items: center; align-content: center; gap: 5px; padding: 7px 1px 5px; min-width: 0; border: 0; background: none; color: var(--fg-2); cursor: pointer; }
+.fx-tile + .fx-tile { border-left: 1px solid var(--field-line); }
+.fx-tile[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--brass); color: var(--fg); }
+.fx-tile:disabled { opacity: .45; cursor: default; }
+.fx-name { font-size: 10.5px; line-height: 1; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fxm { position: relative; width: 24px; height: 24px; border-radius: 50%; }
+.fx-tile[aria-pressed="false"] .fxm { opacity: .55; }
+.fxm.pulse { border: 3px solid #b9bec4; }
+.fxm.gradient { background: conic-gradient(#f0605a, #f5c451, #5fc8f0, #b07af0, #f0605a); -webkit-mask: radial-gradient(circle closest-side, transparent 72%, #000 74%); mask: radial-gradient(circle closest-side, transparent 72%, #000 74%); }
+.fxm.wave { border: 2px solid #b9bec4; background: linear-gradient(135deg, #24407a, #5d2f7a, #24407a); background-size: 200% 200%; }
+.fxm.spectral { border: 3px solid #e4e6ea; box-shadow: 0 0 6px 1px rgba(140, 190, 255, .9), 0 0 10px 2px rgba(255, 130, 220, .55); }
+.fxm.color { display: grid; place-items: center; background: #2a2a30; border: 2px solid #b9bec4; overflow: hidden; }
+.fxm.color svg.i { width: 14px; height: 14px; color: #d8d4cc; }
+.fxm.color::after { content: ""; position: absolute; inset: 0; background: #6a8fc8; mix-blend-mode: color; opacity: .85; }
+.fxm.other { border: 2px dashed #b9bec4; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-tile[aria-pressed="true"] .fxm.pulse { animation: ff-minipulse 2.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .fx-tile[aria-pressed="true"] .fxm.gradient { animation: ff-spin 6s linear infinite; }
+  .fx-tile[aria-pressed="true"] .fxm.wave { animation: ff-miniwave 3s cubic-bezier(.45, 0, .55, 1) infinite; }
+}
+@keyframes ff-spin { to { rotate: 360deg; } }
+@keyframes ff-minipulse { 50% { box-shadow: 0 0 8px 2px color-mix(in srgb, var(--brass) 70%, transparent); } }
+@keyframes ff-miniwave { 50% { background-position: 100% 100%; } }
+/* Shelf: three sections that share one header grid and fill the height. */
+.rm-shelf { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; padding: 0 20px 12px; }
+.rm-shelf .rb-pack { margin: 12px 0 0; }
+.shelf-sec { flex: 1 0 auto; display: flex; flex-direction: column; max-width: 1240px; }
+.shelf-sec + .shelf-sec { margin-top: 8px; }
+.shelf-head { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 170px minmax(0, 240px) minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px 0 12px; background: var(--bg); }
+.sh-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sh-name { font: 600 11.5px/1.3 var(--display); text-transform: uppercase; letter-spacing: .12em; color: var(--fg); white-space: nowrap; }
+.sh-title .count { font: 12px/1 var(--display); color: var(--muted); }
+.shelf-search { width: 100%; margin: 0; }
+.sh-tools { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.sh-tools .sz { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: 13px; white-space: nowrap; }
+.sh-tools .sz output { font: 12px/1 var(--display); min-width: 3.5em; text-align: right; }
+.sh-tools .sz input { width: 120px; }
+.sh-tools .btn.small { display: inline-flex; align-items: center; gap: 6px; }
+.sh-tools .btn.small svg.i { width: 15px; height: 15px; }
+.rm-shelf .lib-grid { flex: 1 0 auto; padding: 2px 1px; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+.rm-shelf .lib-card { display: flex; flex-direction: column; }
+.rm-shelf .lib-card .pic { flex: 1 0 auto; }
+.rm-shelf .lib-card.filtered { display: none; }
+/* Dynamic Rings: the map beside the ring cards. */
+#dr.dyn { display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
+.dmap-wrap { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; border-right: 1px solid var(--line); }
+.dmap-bar { display: flex; align-items: center; flex-wrap: nowrap; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel); color: var(--fg-2); font-size: 13px; overflow: hidden; }
+.dmap-bar > * { flex: none; }
+.dmap-bar .seg button { padding: 4px 10px; font-size: 13px; }
+.dmap-bar .btn.small { display: inline-flex; align-items: center; gap: 6px; }
+.dmap-bar .btn.small svg.i { width: 15px; height: 15px; }
+.dmap-txt { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmap-txt b { color: var(--fg); font-weight: 600; }
+.dmap-tools { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.dmap-tools .switch { font-size: 13px; white-space: nowrap; }
+.dmap { --sq: 80px; position: relative; overflow: auto; display: grid; place-items: center; min-height: 0; padding: 16px; background: #1c1d20; }
+.board { position: relative; flex: none; background-color: #2a2c30; background-repeat: no-repeat; outline: 1px solid rgba(255,255,255,.12); }
+.board::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.13) 1px, transparent 1px); background-size: var(--sq) var(--sq); }
+.board.gridless::before { display: none; }
+.mtok { position: absolute; }
+.mtok > img, .mtok > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.mtok > .mt-art { inset: auto; left: 50%; top: 50%; width: calc(100% * var(--k, 1)); height: calc(100% * var(--k, 1)); transform: translate(-50%, -50%); }
+.mtok > .mt-marker { inset: -45%; width: 190%; height: 190%; }
+.mtok .plate { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px); max-width: calc(var(--sq) * 2.4); padding: 1px 6px; border-radius: 3px; background: rgba(0,0,0,.72); color: #eee; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmap-cap { position: absolute; left: 12px; top: 10px; z-index: 2; max-width: calc(100% - 24px); padding: 3px 8px; border-radius: 4px; background: rgba(0,0,0,.6); color: #ddd; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmap-empty { position: absolute; inset: auto 24px; text-align: center; }
+@media (prefers-reduced-motion: no-preference) { .mt-marker { animation: mt-spin 12s linear infinite; } }
+@keyframes mt-spin { to { transform: rotate(360deg); } }
+.dyn-shelf .shelf-head { grid-template-columns: minmax(0, 1fr) auto; }
+.dyn-shelf .sh-tools { grid-column: 2; }
+.dyn-note { margin: -4px 0 10px; }
+.dyn-shelf .lib-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.dyn-shelf .lib-acts .btn { min-width: 0; padding: 4px; letter-spacing: .04em; white-space: normal; line-height: 1.2; }
+@media (max-width: 1360px) { #dr.dyn { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+@media (max-width: 1360px) {
+  #rb.rm { grid-template-columns: 340px minmax(0, 1fr); }
+  .shelf-head { grid-template-columns: 150px minmax(0, 200px) minmax(0, 1fr); }
+  .sh-tools .sz input { width: 90px; }
+}
+@media (max-width: 900px) {
+  #rb.rm { grid-template-columns: 1fr; overflow-y: auto; }
+  .rm-editor { border-right: 0; overflow: visible; }
+  .rm-shelf { overflow: visible; }
+  .shelf-head { grid-template-columns: 1fr; }
+  .sh-tools { grid-column: 1; justify-self: start; }
+}
+/* Card badges: top left, filled when in use. */
+.lib-badge { top: 6px; bottom: auto; padding: 2px 6px; font: 600 11px/1.2 var(--body); letter-spacing: .02em; text-transform: none; }
+.lib-badge.on { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); }
+
+/* Help tips: an (i) beside a heading; the text shows on hover or focus. */
+.tipbtn { position: relative; display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; color: var(--muted); cursor: help; }
+.tipbtn svg.i { width: 15px; height: 15px; }
+.tipbtn:hover, .tipbtn:focus-visible { color: var(--fg); }
+.htip { position: fixed; z-index: 60; width: 260px; padding: 9px 11px; background: var(--raise); border: 1px solid var(--field-line); color: var(--fg-2); font: 400 13px/1.4 var(--body); text-transform: none; letter-spacing: 0; text-align: left; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s ease-out, visibility .12s; }
+.tipbtn:focus-visible .htip { opacity: 1; visibility: visible; }
+@media (hover: hover) { .tipbtn:hover .htip { opacity: 1; visibility: visible; transition-delay: .25s; } }
+.no-hints .tipbtn { display: none; }
+@media (max-width: 1100px) { .set-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 760px) { .set-grid { grid-template-columns: 1fr; } .wr-body { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 <script>
-// Sets the theme and custom menu colors before the first paint.
-const MENU_VARS = ["--bg", "--panel", "--raise", "--line", "--fg", "--muted", "--well", "--canvas", "--checker", "--scrim", "--dlg-head", "--badge-fg", "--stage-mark", "--ok", "--blood", "--brass", "--brass-ink", "--accent-soft", "--badge-accent", "color-scheme"];
-const menuHex = (c) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : "");
-function applyMenuColors(p) {
+// Sets the palette and custom colors before the first paint.
+const PALETTES = ["graphite", "ember", "dusk", "custom"];
+const PAL_VARS = ["--bg", "--panel", "--raise", "--line", "--field-line", "--fg", "--fg-2", "--muted", "--well", "--canvas", "--checker", "--scrim", "--dlg-head", "--badge-fg", "--stage-mark", "--ok", "--blood", "--brass", "--brass-ink", "--cta", "--cta-ink", "--accent-soft", "--badge-accent", "color-scheme"];
+const CUSTOM_KEYS = ["bg", "panel", "fg", "accent", "cta"];
+const palHex = (c) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : "");
+function applyPalette(p) {
   const root = document.documentElement, st = root.style;
-  root.dataset.theme = p.theme === "classic" ? "classic" : "modern";
-  for (const v of MENU_VARS) st.removeProperty(v);
-  const cs = getComputedStyle(root), themeColors = { bg: cs.getPropertyValue("--bg").trim(), accent: cs.getPropertyValue("--brass").trim() };
-  const bgPick = menuHex(p.menuBg), acPick = menuHex(p.menuAccent);
-  if (!bgPick && !acPick) return themeColors;
-  const rgb = (h) => { h = h.trim().replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); const n = parseInt(h, 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const pal = PALETTES.includes(p.palette) ? p.palette : "graphite";
+  root.dataset.palette = pal;
+  for (const v of PAL_VARS) st.removeProperty(v);
+  const cs = getComputedStyle(root), read = (v) => cs.getPropertyValue(v).trim();
+  // The colors of the palette in use, as hex, for the Custom colors window to start from.
+  const toHex = (c) => { const m = c.match(/\d+/g); return c.startsWith("#") ? (c.length === 4 ? "#" + [...c.slice(1)].map((h) => h + h).join("") : c) : m ? "#" + m.slice(0, 3).map((n) => (+n).toString(16).padStart(2, "0")).join("") : "#000000"; };
+  const own = { bg: toHex(read("--bg")), panel: toHex(read("--panel")), fg: toHex(read("--fg")), accent: toHex(read("--brass")), cta: toHex(read("--cta")) };
+  if (pal !== "custom") return { own, custom: false, weak: false };
+  const pick = {};
+  for (const k of CUSTOM_KEYS) pick[k] = palHex(p.custom?.[k]) || own[k];
+  const rgb = (h) => { const n = parseInt(h.replace("#", ""), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const hex = (c) => "#" + c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
   const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   const lum = (c) => { const l = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
   const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   // Moves c toward the pole until it reaches the contrast target on every surface.
   const lift = (c, pole, target, surf) => { for (let i = 0; i < 25 && Math.min(...surf.map((s) => con(c, s))) < target; i++) c = mix(c, pole, 0.08); return c; };
-  const get = (v) => rgb(cs.getPropertyValue(v));
   const W = [255, 255, 255], K = [0, 0, 0];
-  let bg = bgPick ? rgb(bgPick) : get("--bg");
+  const bg = rgb(pick.bg), panel = rgb(pick.panel), fg = rgb(pick.fg), ac0 = rgb(pick.accent), cta = rgb(pick.cta);
   const light = con(bg, K) > con(bg, W), pole = light ? K : W;
-  // Mid tones can't hold readable text on every surface, so push them away from the text color.
-  if (bgPick) bg = lift(bg, light ? W : K, 9, [pole]);
-  let surf = [bg, get("--panel"), get("--raise")], fg = get("--fg");
+  const raise = mix(panel, fg, 0.07), surf = [bg, panel, raise], canvas = mix(bg, fg, 0.03);
   const set = (v, c) => st.setProperty(v, typeof c === "string" ? c : hex(c));
-  if (bgPick) {
-    const panel = mix(bg, pole, 0.04), raise = mix(bg, pole, 0.08), canvas = mix(bg, K, light ? 0.06 : 0.25);
-    surf = [bg, panel, raise];
-    fg = lift(mix(pole, bg, 0.1), pole, 7, surf);
-    let t = 0.45, muted;
-    do { muted = mix(fg, bg, t); t -= 0.05; } while (t > 0 && Math.min(...surf.map((s) => con(muted, s))) < 4.5);
-    set("--bg", bg); set("--panel", panel); set("--raise", raise); set("--line", mix(bg, pole, light ? 0.2 : 0.16));
-    set("--fg", fg); set("--muted", muted);
-    set("--canvas", canvas); set("--checker", mix(canvas, light ? K : W, 0.05)); set("--well", mix(bg, K, light ? 0.1 : 0.35));
-    set("--scrim", light ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.7)");
-    if (root.dataset.theme === "modern") set("--dlg-head", mix(bg, K, light ? 0.06 : 0.6));
-    set("--badge-fg", "#f2f0ec"); set("--stage-mark", `rgba(${fg.map(Math.round).join(",")},.8)`);
-    set("--ok", lift(get("--ok"), pole, 3, surf)); set("--blood", lift(get("--blood"), pole, 3, surf));
-    set("color-scheme", light ? "light" : "dark");
-  }
-  const ac0 = acPick ? rgb(acPick) : get("--brass");
+  // Lines, field borders and secondary text come from the text and panel picks.
+  set("--bg", bg); set("--panel", panel); set("--raise", raise); set("--fg", fg);
+  set("--fg-2", lift(mix(fg, panel, 0.18), pole, 4.5, surf)); set("--muted", lift(mix(fg, panel, 0.4), pole, 4.5, surf));
+  set("--line", mix(panel, fg, 0.18)); set("--field-line", lift(mix(panel, fg, 0.45), pole, 3, surf));
+  set("--well", mix(bg, K, 0.3)); set("--canvas", canvas); set("--checker", mix(canvas, fg, 0.05));
+  set("--scrim", light ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.7)");
+  set("--dlg-head", mix(bg, K, light ? 0.06 : 0.6));
+  set("--badge-fg", "#f2f0ec"); set("--stage-mark", `rgba(${fg.map(Math.round).join(",")},.8)`);
+  set("--ok", lift(rgb(toHex(read("--ok"))), pole, 3, surf)); set("--blood", lift(rgb(toHex(read("--blood"))), pole, 3, surf));
+  set("color-scheme", light ? "light" : "dark");
+  // The accent must read as text on every surface; its ink is dark or light, whichever is stronger.
+  const inkFor = (c) => { const k = mix(c, K, 0.9), w = mix(c, W, 0.92); return con(c, k) >= con(c, w) ? k : w; };
   let ac = lift(ac0, pole, 4.5, surf), ink;
-  for (let i = 0; i < 25; i++) {
-    const k = mix(ac, K, 0.9), w = mix(ac, W, 0.92);
-    ink = con(ac, k) >= con(ac, w) ? k : w;
-    if (con(ac, ink) >= 4.5) break;
-    ac = mix(ac, pole, 0.08);
-  }
-  set("--brass", ac); set("--brass-ink", ink);
-  // Soft tint for pressed buttons, same mix as each theme but thinned until text on it stays readable.
-  const classic = root.dataset.theme === "classic";
-  let a = classic ? 0.35 : 0.14;
-  while (a > 0.04 && Math.min(...surf.map((s) => con(fg, mix(classic ? surf[2] : s, ac, a)))) < 4.5) a -= 0.03;
-  set("--accent-soft", classic ? mix(surf[2], ac, a) : `rgba(${ac.map(Math.round).join(",")},${a.toFixed(2)})`);
+  for (let i = 0; i < 25; i++) { ink = inkFor(ac); if (con(ac, ink) >= 4.5) break; ac = mix(ac, pole, 0.08); }
+  set("--brass", ac); set("--brass-ink", ink); set("--cta", cta); set("--cta-ink", inkFor(cta));
+  // Soft tint for pressed buttons, thinned until text on it stays readable.
+  let a = 0.14;
+  while (a > 0.04 && Math.min(...surf.map((s) => con(fg, mix(s, ac, a)))) < 4.5) a -= 0.03;
+  set("--accent-soft", `rgba(${ac.map(Math.round).join(",")},${a.toFixed(2)})`);
   set("--badge-accent", lift(ac0, W, 4.5, [[18, 18, 18], [71, 71, 71]]));
-  return themeColors;
+  return { own, custom: true, weak: Math.min(con(fg, panel), con(fg, bg)) < 4.5 };
 }
-try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyMenuColors(p && typeof p === "object" ? p : {}); } catch (e) { applyMenuColors({}); }
+try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyPalette(p && typeof p === "object" ? p : {}); } catch (e) { applyPalette({}); }
 </script>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+  <symbol id="i-token" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.2-2.2 3.2-3.5 5.5-3.5s4.3 1.3 5.5 3.5"/></symbol>
+  <symbol id="i-face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5c1.8 2 5.2 2 7 0"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c2 0 3.2 1 4.4 2.8l2.2 3.4c1.2 1.8 2.4 2.8 4.4 2.8H21"/><path d="M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H21"/><path d="M18 4l3 3-3 3M18 13l3 3-3 3"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></symbol>
+  <symbol id="i-rotl" viewBox="0 0 24 24"><path d="M4 4v5h5"/><path d="M5 13a7 7 0 1 0 2-6L4 9"/></symbol>
+  <symbol id="i-rotr" viewBox="0 0 24 24"><path d="M20 4v5h-5"/><path d="M19 13a7 7 0 1 1-2-6l3 2"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 7L3 17h5zM16 7l5 10h-5z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
 <div class="app" data-tab="studio">
-  <header>
-    <h1>Feather &amp; Frame: Dynamic Token Studio</h1>
-    <label class="check small"><input type="checkbox" id="showHints" checked> Instruction text</label>
-    <button class="help-btn" id="helpBtn" aria-label="Help" aria-expanded="false" aria-controls="helpPop" title="Help">?</button>
+  <header class="top">
+    <div class="brand"><img src="assets/burnbininn-logo.png" alt="" width="24" height="24"><span class="wordmark">Feather &amp; Frame</span></div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+      <button id="tabStudio" role="tab" data-tab="studio" aria-selected="true" aria-controls="work">Studio</button>
+      <button id="tabRb" role="tab" data-tab="rb" aria-selected="false" aria-controls="rb">Rings &amp; Markers</button>
+      <button id="tabDr" role="tab" data-tab="dr" aria-selected="false" aria-controls="dr" hidden>Dynamic Rings <span class="tab-tag">GM</span></button>
+    </nav>
+    <div class="top-end">
+      <button class="ghost-icon" id="tabSet" data-tab="set" aria-pressed="false" aria-controls="setPanel" aria-label="Settings" title="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+      <button class="ghost-icon" id="helpBtn" aria-label="Help and shortcuts" aria-expanded="false" aria-controls="helpPop" title="Help and shortcuts"><svg class="i"><use href="#i-help"/></svg></button>
+    </div>
     <input id="files" type="file" accept="image/*" multiple hidden>
   </header>
 
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-    <button id="tabStudio" role="tab" data-tab="studio" aria-selected="true" aria-controls="work">Studio</button>
-    <button id="tabRb" role="tab" data-tab="rb" aria-selected="false" aria-controls="rb">Rings &amp; Backgrounds</button>
-    <button id="tabDr" role="tab" data-tab="dr" aria-selected="false" aria-controls="dr" hidden>Dynamic Rings <span class="tab-tag">GM</span></button>
-    <button id="tabTm" role="tab" data-tab="tm" aria-selected="false" aria-controls="tm" hidden>Turn Markers</button>
-    <button id="tabSet" role="tab" data-tab="set" aria-selected="false" aria-controls="setPanel">Settings</button>
-  </nav>
-
   <div class="actor-bar" id="actorBar">
     <div class="actor-pick" id="actorPick" hidden title="Drag an actor from the Actors sidebar here, or choose one">
-      <img id="actorImg" alt="">
-      <div class="actor-fields">
-        <input id="actorFind" type="text" placeholder="Search actors..." aria-label="Search actors" autocomplete="off" spellcheck="false">
+      <img id="actorImg" alt="" width="32" height="32">
+      <span class="ab-name" id="actorName">Choose an actor</span>
+      <div class="asearch">
+        <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="actorFind" type="text" placeholder="Search actors…" aria-label="Search actors" autocomplete="off" spellcheck="false">
         <div class="actor-hits" id="actorHits" hidden></div>
-        <select id="actorSel" aria-label="Actor"><option value="">Choose an Actor...</option></select>
       </div>
+      <select id="actorSel" aria-label="Actor" hidden><option value="">Choose an Actor...</option></select>
+      <span class="ab-note">Or drag an actor here from the sidebar.</span>
     </div>
-    <button class="btn load-edits" id="loadEdits" hidden title="Bring back the edits saved the last time you sent to this actor">Load Edits</button>
+    <button class="btn load-edits" id="loadEdits" hidden disabled title="Bring back the edits saved the last time you sent to this actor">Load edits</button>
   </div>
 
   <div class="area">
   <div class="work" id="work">
     <section class="pane list" aria-label="Tokens">
-      <button class="list-tab" id="listShow" title="Show the token list"><b>›</b><span>Tokens</span></button>
       <div class="list-head">
         <div class="list-tabs" role="tablist" aria-label="Token list">
-          <button class="tab-btn label" id="tabTokens" role="tab" aria-selected="true">Tokens <span id="count">0</span></button>
-          <button class="tab-btn label" id="tabForms" role="tab" aria-selected="false" aria-controls="formsPanel" hidden title="The picked actor's faces">Faces <span id="formsCount"></span></button>
-          <button class="tab-btn label" id="tabLayers" role="tab" aria-selected="false" aria-controls="layersPanel" title="The layers of the token or face you're editing">Layers <span id="layersCount"></span></button>
+          <button class="tab-btn" id="tabTokens" role="tab" aria-selected="true" title="Tokens"><svg class="i"><use href="#i-token"/></svg><span class="lbl">Tokens</span><span class="count" id="count">0</span></button>
+          <button class="tab-btn" id="tabForms" role="tab" aria-selected="false" aria-controls="formsPanel" hidden title="The picked actor's faces"><svg class="i"><use href="#i-face"/></svg><span class="lbl">Faces</span><span class="count" id="formsCount"></span></button>
+          <button class="tab-btn" id="tabLayers" role="tab" aria-selected="false" aria-controls="layersPanel" title="The layers of the token or face you're editing"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span><span class="count" id="layersCount"></span></button>
         </div>
-        <button class="list-hide" id="listHide" title="Hide the token list" aria-label="Hide the token list">‹</button>
+        <button class="list-toggle" id="listHide" title="Pictures only" aria-label="Pictures only"><svg class="i"><use href="#i-prev"/></svg></button>
+      </div>
+      <div class="list-sub">
+        <label class="sub-name list-tok" for="listMode">Keep list</label>
+        <select class="list-tok" id="listMode" title="How long to keep this list">
+          <option value="clear">Clear on close</option>
+          <option value="session">For this session</option>
+          <option value="keep">Until removed</option>
+        </select>
+        <p class="sub-note sub-forms">Click a face's picture to edit it.</p>
+        <p class="sub-note sub-layers">Drop art on the token to add a layer.</p>
+        <span class="tipbtn list-tip" tabindex="0" role="button" aria-label="About this list"><svg class="i"><use href="#i-info"/></svg><span class="htip" id="listTip"></span></span>
       </div>
       <div class="forms-panel" id="layersPanel" role="tabpanel" aria-labelledby="tabLayers" hidden>
-        <p class="hint list-hint">Drop art on the token or into this list to add a layer. Click a layer to pick it, then drag it with Move and scroll to resize it.</p>
         <div class="forms-body">
           <div id="layersList"></div>
           <p class="hint info" id="layersEmpty" hidden></p>
         </div>
         <div class="forms-foot">
-          <label class="btn" for="layerFiles" id="layerAdd">Add Layer</label>
+          <label class="btn" for="layerFiles" id="layerAdd"><svg class="i"><use href="#i-plus"/></svg>Add layer</label>
           <input id="layerFiles" type="file" accept="image/*" multiple hidden>
         </div>
       </div>
       <div class="forms-panel" id="formsPanel" role="tabpanel" aria-labelledby="tabForms" hidden>
-        <p class="hint list-hint">Click the face button on a token in the Tokens tab to add it here. Click a face's picture to move or edit it on the canvas. Nothing changes on the actor until you Send to Actor.</p>
         <div class="forms-body">
           <div id="formsList"></div>
           <p class="hint info" id="formsEmpty" hidden></p>
         </div>
         <div class="forms-foot">
           <p class="hint info" id="formsNote"></p>
-          <button class="btn" id="formsReset" title="Drop the form changes you haven't sent" disabled>Undo Changes</button>
+          <button class="btn" id="formsReset" title="Drop the form changes you haven't sent" disabled>Undo changes</button>
         </div>
       </div>
-      <div class="list-opts list-tok">
-        <select id="listMode" aria-label="How long to keep this list" title="How long to keep this list">
-          <option value="clear">Clear on Close</option>
-          <option value="session">Keep This Session</option>
-          <option value="keep">Keep Until Removed</option>
-        </select>
+      <div class="rows list-tok">
+        <div class="items" id="items"></div>
+        <label class="btn add-art" for="files"><svg class="i"><use href="#i-plus"/></svg><span>Add token art</span></label>
       </div>
-      <p class="hint list-hint list-tok">Clear on Close empties the list. Keep This Session survives closing the window. Keep Until Removed survives restarts.</p>
-      <p class="hint list-hint list-tok">Drop art here to add it to the list. Drag a token from this list onto the work area to compare it with the one you're editing.</p>
-      <div class="items list-tok" id="items"></div>
-      <label class="btn add-art list-tok" for="files">+ Upload Token Art</label>
       <div class="list-foot list-tok">
-        <div class="nav">
-          <button class="btn" id="prev">‹ Previous</button>
-          <button class="btn" id="next">Next ›</button>
+        <div class="lf-row">
+          <button class="btn" id="prev" aria-label="Previous token"><svg class="i"><use href="#i-prev"/></svg><span>Previous</span></button>
+          <button class="btn" id="next" aria-label="Next token"><span>Next</span><svg class="i"><use href="#i-next"/></svg></button>
         </div>
-        <button class="btn line" id="saveAll" disabled>Save All (.zip)</button>
-        <button class="btn" id="pickDir" hidden>Save All to Folder...</button>
+        <div class="lf-row">
+          <button class="btn" id="saveAll" disabled>Save all (.zip)</button>
+          <button class="btn" id="pickDir" hidden>Save all to folder…</button>
+        </div>
       </div>
     </section>
 
@@ -692,356 +984,300 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyM
           <label class="label" for="brush">Brush <span id="brushVal">60</span></label>
           <input type="range" id="brush" min="1" max="300" value="60">
         </div>
+        <div class="ts-undo">
+          <button class="tool small" id="undoBtn" aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="i"><use href="#i-undo"/></svg></button>
+          <button class="tool small" id="redoBtn" aria-label="Redo" title="Redo (Ctrl+Y)"><svg class="i"><use href="#i-redo"/></svg></button>
+          <span class="tipbtn" tabindex="0" role="button" aria-label="About tools"><svg class="i"><use href="#i-info"/></svg><span class="htip">Move: drag to place, scroll to resize. Restore and Erase paint at the brush size.</span></span>
+        </div>
+      </div>
+      <div class="lookbar" id="lookbar" hidden>
+        <div class="lb-group"><span class="lb-lbl">Ring</span><div class="lb-tiles" id="lbRing"></div></div>
+        <div class="lb-group"><span class="lb-lbl">Background</span><div class="lb-tiles" id="lbBack"></div></div>
+        <button class="btn" id="lbMore" title="All rings and backgrounds">More…</button>
       </div>
     </div>
 
     <aside class="pane side" aria-label="Token settings">
       <div class="group sel-box" id="selOpts" hidden>
-        <span class="label">Selection</span>
+        <div class="sec-head"><span class="sec-title">Selection</span><span class="tipbtn" tabindex="0" role="button" aria-label="About selection"><svg class="i"><use href="#i-info"/></svg><span class="htip">Hold Shift to add, Alt to subtract.</span></span></div>
         <div class="seg" id="selOp">
           <button data-v="new" aria-pressed="true">New</button>
           <button data-v="add" aria-pressed="false">Add</button>
           <button data-v="sub" aria-pressed="false">Subtract</button>
         </div>
-        <p class="hint">New replaces the selection. Add and Subtract change it. <kbd>Shift</kbd> and <kbd>Alt</kbd> do the same.</p>
-        <div class="group" id="wandOpts" hidden>
-          <label class="label" for="wandTol">Fuzzy tolerance <span id="wandTolVal">60</span></label>
-          <input type="range" id="wandTol" min="0" max="160" value="60">
-          <p class="hint">Higher grabs a wider range of similar colors.</p>
-        </div>
-        <p class="hint" id="lassoHint">Drag around an area, or click points and click the first one to close.</p>
-        <p class="hint" id="wandHint" hidden>Click a color to select the connected area around it.</p>
-        <p class="hint">Restore and Erase respect the selection.</p>
+        <div class="ctl" id="wandOpts" hidden><label for="wandTol">Fuzzy tolerance</label><output id="wandTolVal">60</output><input type="range" id="wandTol" min="0" max="160" value="60"></div>
+        <p class="note" id="lassoHint">Drag around an area, or click points and click the first one to close.</p>
+        <p class="note" id="wandHint" hidden>Click a color to select the connected area around it.</p>
       </div>
 
       <div class="group" data-sec="template">
-        <span class="label">Template and Overhang</span>
-        <div class="quad-wrap">
+        <div class="sec-head"><button type="button" class="sec-toggle" aria-expanded="true"><svg class="i chev"><use href="#i-chev"/></svg><span class="sec-title">Template</span></button><span class="tipbtn" tabindex="0" role="button" aria-label="About Template"><svg class="i"><use href="#i-info"/></svg><span class="htip">Lit corners let the art sit over the ring. Oversized lets it overhang the grid square.</span></span></div>
+        <div class="fit">
           <div class="quad" id="quad" title="Overhang regions">
             <button data-q="tl" aria-pressed="true" aria-label="Top left">TL</button>
             <button data-q="tr" aria-pressed="true" aria-label="Top right">TR</button>
             <button data-q="bl" aria-pressed="false" aria-label="Bottom left">BL</button>
             <button data-q="br" aria-pressed="false" aria-label="Bottom right">BR</button>
           </div>
-          <div class="seg vert" id="tpl" aria-label="Template">
-            <button data-v="standard" aria-pressed="true" title="Standard tokens with little overhang.">Standard</button>
-            <button data-v="big" aria-pressed="false" title="Overhang exceeds the grid square.">Oversized</button>
+          <div class="fit-side">
+            <div class="seg vert" id="tpl" aria-label="Template">
+              <button data-v="standard" aria-pressed="true" title="Standard tokens with little overhang.">Standard</button>
+              <button data-v="big" aria-pressed="false" title="Overhang exceeds the grid square.">Oversized</button>
+            </div>
+            <span class="note" id="quadNote"></span>
           </div>
         </div>
-        <p class="hint">Lit corners let the image spill past the ring and sit on top of it.</p>
-        <p class="hint"><strong>Standard</strong>: standard tokens with little overhang.</p>
-        <p class="hint"><strong>Oversized</strong>: overhang exceeds the grid square.</p>
-      </div>
-
-      <div class="group" data-sec="image">
-        <span class="label">Image</span>
-        <label class="label" for="zoom">Image Scale</label>
-        <input type="range" id="zoom" min="-3" max="3" step="0.005" value="0">
-        <p class="hint">Makes the image bigger or smaller inside the ring.</p>
-        <label class="label" for="rot">Rotation <span id="rotVal">0°</span></label>
-        <input type="range" id="rot" min="-180" max="180" step="0.5" value="0">
-        <div class="row">
-          <button class="btn" id="rotLeft" title="Rotate 90° counterclockwise">Rotate Left</button>
-          <button class="btn" id="rotRight" title="Rotate 90° clockwise">Rotate Right</button>
-          <button class="btn" id="flipH" title="Mirror the image left to right">Flip</button>
+        <div class="ctl"><label for="zoom">Image scale</label><output id="zoomVal">1.00×</output><input type="range" id="zoom" min="-3" max="3" step="0.005" value="0"></div>
+        <div class="ctl"><label for="rot">Rotation</label><output id="rotVal">0°</output><input type="range" id="rot" min="-180" max="180" step="0.5" value="0"></div>
+        <div class="icon-row">
+          <button class="btn" id="rotLeft" title="Rotate 90° counterclockwise" aria-label="Rotate left"><svg class="i"><use href="#i-rotl"/></svg></button>
+          <button class="btn" id="rotRight" title="Rotate 90° clockwise" aria-label="Rotate right"><svg class="i"><use href="#i-rotr"/></svg></button>
+          <button class="btn" id="flipH" title="Mirror the image left to right" aria-label="Flip"><svg class="i"><use href="#i-flip"/></svg></button>
+          <button class="btn grow" id="autofit" title="Re-size, straighten and center the image">Reset image</button>
         </div>
-        <p class="hint">Turns or mirrors the picked image. Brush edits and the selection turn with the token's own image.</p>
-        <div class="row">
-          <button class="btn" id="autofit">Reset Image</button>
-          <button class="btn" id="clearStrokes">Remove Edits</button>
-        </div>
-        <p class="hint">Reset Image re-sizes, straightens and centers the image. Remove Edits clears all brush and selection edits.</p>
+        <button class="btn quiet" id="clearStrokes" title="Clear all brush and selection edits">Remove edits</button>
       </div>
 
       <div class="group" data-sec="ring">
-        <span class="label">Ring</span>
-        <label class="check"><input type="checkbox" id="showRing" checked> Show ring</label>
-        <p class="hint">Preview only. A custom ring and its background are always saved into the token; otherwise Foundry adds its own ring.</p>
-        <div class="group" id="markerShowRow" hidden style="gap:6px">
-          <label class="check"><input type="checkbox" id="showMarker"> Show turn marker</label>
-          <p class="hint">Shows the marker picked in Turn Markers behind the token, the way it looks on its turn in combat.</p>
-          <span class="label">Disposition</span>
-          <div class="seg disp-pick">
+        <div class="sec-head"><button type="button" class="sec-toggle" aria-expanded="true"><svg class="i chev"><use href="#i-chev"/></svg><span class="sec-title">Ring &amp; preview</span></button><span class="tipbtn" tabindex="0" role="button" aria-label="About Ring and preview"><svg class="i"><use href="#i-info"/></svg><span class="htip">Preview only. Custom rings are saved into the token; Foundry's ring is added by Foundry.</span></span></div>
+        <label class="switch">Show ring<input type="checkbox" id="showRing" checked></label>
+        <label class="switch">Inner ring overhang<input type="checkbox" id="ringCut" checked></label>
+        <div class="group" id="markerShowRow" hidden>
+          <label class="switch">Show turn marker<input type="checkbox" id="showMarker"></label>
+          <div class="ctl"><span class="name" title="Saved to the token when you send">Disposition</span><div class="seg disp-pick">
             <button data-v="1" aria-pressed="false">Friendly</button>
             <button data-v="0" aria-pressed="false">Neutral</button>
             <button data-v="-1" aria-pressed="false">Hostile</button>
             <button data-v="-2" aria-pressed="false">Secret</button>
-          </div>
-          <p class="hint">How this actor's tokens appear in combat. Saved to the token when you send.</p>
+          </div></div>
         </div>
-        <div class="group" id="fxRow" hidden style="gap:6px">
-          <span class="label" id="fxLabel">Ring Effects</span>
-          <div class="pills" id="fxList"></div>
-          <p class="hint" id="fxHint" hidden></p>
+        <div class="two">
+          <div class="ctl" id="ringSizeRow" hidden><label for="ringScale">Ring size</label><output id="ringScaleVal">100%</output><input type="range" id="ringScale" min="50" max="160" step="1" value="100"></div>
+          <div class="group" id="backGroup" hidden><div class="ctl" id="backSizeRow" hidden><label for="backScale">Background</label><output id="backScaleVal">100%</output><input type="range" id="backScale" min="50" max="200" step="1" value="100"></div></div>
         </div>
-        <div class="tab-links">
-        <button class="btn" id="rbOpen">Rings &amp; Backgrounds</button>
-        <p class="hint">Manage rings &amp; backgrounds. Create dynamic rings and upload to foundry.</p>
-        <div class="group" id="drRow" hidden style="gap:6px">
-          <button class="btn" id="drOpen">Dynamic Rings</button>
-          <p class="hint">See every ring in Foundry's list on this token and pick the world's ring.</p>
-        </div>
-        <div class="group" id="tmRow" hidden style="gap:6px">
-          <button class="btn" id="tmOpen">Turn Markers</button>
-          <p class="hint">Pick the turn marker shown behind this token in combat, or upload your own.</p>
-        </div>
-        </div>
-        <div class="group" id="backGroup" hidden style="gap:6px">
-          <div class="group" id="backSizeRow" hidden style="gap:6px">
-            <label class="label" for="backScale">Background size <span id="backScaleVal">100%</span></label>
-            <input type="range" id="backScale" min="50" max="200" step="1" value="100">
-          </div>
-        </div>
-        <div class="group" id="ringSizeRow" hidden style="gap:6px">
-          <label class="label" for="ringScale">Ring size <span id="ringScaleVal">100%</span></label>
-          <input type="range" id="ringScale" min="50" max="160" step="1" value="100">
-          <p class="hint">Lines a custom ring up with the image circle.</p>
-        </div>
-        <label class="check"><input type="checkbox" id="ringCut" checked> Inner ring overhang</label>
-        <p class="hint">Parts of the ring that reach inward sit over the image, except where Restore or an overhang region keeps it.</p>
       </div>
 
       <div class="group" data-sec="background">
-        <span class="label">Background</span>
-        <div class="row">
-          <button class="btn" id="bgQuick">Remove Background</button>
-          <button class="btn" id="bgUndo" disabled>Undo</button>
-        </div>
-        <p class="hint">Removes the plain background touching the edges of the image.</p>
-        <label class="label" for="bgTol">Background tolerance <span id="bgTolVal">40</span></label>
-        <input type="range" id="bgTol" min="2" max="120" value="40">
-        <p class="hint">Raise it for uneven or shaded backgrounds. Lower it if parts of the character disappear.</p>
+        <div class="sec-head"><button type="button" class="sec-toggle" aria-expanded="true"><svg class="i chev"><use href="#i-chev"/></svg><span class="sec-title">Remove background</span></button><span class="tipbtn" tabindex="0" role="button" aria-label="About Remove background"><svg class="i"><use href="#i-info"/></svg><span class="htip">Raise for uneven backgrounds. Lower if the character starts to vanish.</span></span><span class="sum" id="sumBg"></span></div>
+        <div class="ctl"><label for="bgTol">Tolerance</label><output id="bgTolVal">40</output><input type="range" id="bgTol" min="2" max="120" value="40"></div>
+        <div class="row-btns"><button class="btn grow" id="bgQuick">Remove background</button><button class="btn" id="bgUndo" disabled>Undo</button></div>
         <p class="hint info" id="bgStatus"></p>
       </div>
 
       <div class="group" data-sec="view">
-        <span class="label">View Options</span>
-        <label class="check"><input type="checkbox" id="showGhost" checked> Show cropped image</label>
-        <p class="hint">Faintly shows the parts of the image that get cut off.</p>
-        <label class="check"><input type="checkbox" id="showBox" checked> Show grid box</label>
-        <p class="hint">Outlines the token's grid square.</p>
-        <p class="hint info" id="boxInfo"></p>
-        <span class="label">Backdrop</span>
-        <div class="seg" id="checkView">
-          <button data-v="off" aria-pressed="true">Checkerboard</button>
-          <button data-v="alpha" aria-pressed="false" title="Shows the image on black.">Black</button>
-          <button data-v="overlay" aria-pressed="false" title="Shows the image on a solid color.">Color</button>
+        <div class="sec-head"><button type="button" class="sec-toggle" aria-expanded="true"><svg class="i chev"><use href="#i-chev"/></svg><span class="sec-title">View</span></button><span class="tipbtn" tabindex="0" role="button" aria-label="About View"><svg class="i"><use href="#i-info"/></svg><span class="htip">Black and Color show leftover pixels. The saved token doesn't change.</span></span><span class="sum" id="sumView"></span></div>
+        <div class="ctl"><span class="name">Backdrop</span><kbd title="C switches the backdrop">C</kbd>
+          <div class="seg" id="checkView">
+            <button data-v="off" aria-pressed="true">Checker</button>
+            <button data-v="alpha" aria-pressed="false" title="Shows the image on black.">Black</button>
+            <button data-v="overlay" aria-pressed="false" title="Shows the image on a solid color.">Color</button>
+          </div>
         </div>
-        <label class="label" for="checkColor">Backdrop color</label>
-        <input type="color" id="checkColor" value="#ff00ff">
-        <p class="hint">Faint pixels you missed show brightly on Black and Color. Only the view changes, not the saved token. <kbd>C</kbd> switches between the checkerboard and your last backdrop.</p>
+        <div class="ctl" id="checkColorRow" hidden><label for="checkColor">Backdrop color</label><input type="color" id="checkColor" value="#ff00ff"></div>
+        <label class="switch">Show grid box<input type="checkbox" id="showBox" checked></label>
+        <label class="switch">Show cropped image<input type="checkbox" id="showGhost" checked></label>
+        <p class="hint info" id="boxInfo"></p>
       </div>
 
       <div class="group" data-sec="save">
-        <span class="label">File and Quality</span>
-        <label class="label" for="outName">File name</label>
-        <input type="text" id="outName" spellcheck="false">
-        <div class="group" style="gap:6px">
-          <select id="size" aria-label="Output size"><option value="auto">Size: From Template</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select>
-          <select id="quality" aria-label="WebP quality"><option value="0.9">Quality 90</option><option value="0.95">Quality 95</option><option value="1">Lossless</option><option value="0.8">Quality 80</option></select>
+        <div class="sec-head"><button type="button" class="sec-toggle" aria-expanded="true"><svg class="i chev"><use href="#i-chev"/></svg><span class="sec-title">File</span></button><span class="tipbtn" tabindex="0" role="button" aria-label="About File"><svg class="i"><use href="#i-info"/></svg><span class="htip">Higher quality means sharper, larger files.</span></span><span class="sum" id="sumFile"></span></div>
+        <div class="ctl"><label for="outName">File name</label><input type="text" id="outName" spellcheck="false"></div>
+        <div class="two">
+          <div class="ctl"><label for="size">Size</label><select id="size"><option value="auto">Auto</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select></div>
+          <div class="ctl"><label for="quality">Quality</label><select id="quality"><option value="0.9">90</option><option value="0.95">95</option><option value="1">Lossless</option><option value="0.8">80</option></select></div>
         </div>
-        <p class="hint">Size comes from the template unless you pick one. Higher quality means sharper, larger files.</p>
         <p class="hint info" id="bakeInfo" hidden>The custom ring is saved into the token image.</p>
-      </div>
-
-      <div class="group" data-sec="keys">
-        <span class="label">Tools and Shortcuts</span>
-        <p class="hint">Move: drag to place, scroll to resize. Restore paints the image back. Erase removes it. Lasso and Fuzzy select areas. The brush size sets Restore and Erase.</p>
-        <p class="hint info"><kbd>Ctrl</kbd>+scroll zooms, <kbd>Space</kbd>+drag pans, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, <kbd>[</kbd> <kbd>]</kbd> size the brush, <kbd>C</kbd> switches the backdrop.</p>
       </div>
     </aside>
   </div>
-<section class="tabpanel" id="rb" hidden role="tabpanel" aria-labelledby="tabRb">
-  <div class="lib-box rb-box">
-    <div class="lib-head">
-      <h2 id="rbTitle">Rings &amp; Backgrounds</h2>
-      <button class="btn" id="rbClose">Close</button>
+<section class="tabpanel rm" id="rb" data-mode="ring" hidden role="tabpanel" aria-labelledby="tabRb">
+  <div class="rm-editor" aria-label="Ring, background and turn marker editor">
+    <div class="mode-btns" id="edMode" role="group" aria-label="Show options for">
+      <button class="btn" data-mode="ring" aria-pressed="true">Ring options</button>
+      <button class="btn" data-mode="marker" aria-pressed="false" id="edMarkerBtn">Turn marker options</button>
     </div>
-    <div class="rb-body">
-      <div class="rb-side">
-        <div class="rb-view">
-          <div class="rb-band">
-            <button class="btn" id="rbBand">Add Color Ring</button>
-            <div class="rb-half">
-              <div><label class="label" for="rbBandScale">Ring scale <span id="rbBandScaleVal"></span></label>
-                <input type="range" id="rbBandScale" min="40" max="142" step="0.5"></div>
-              <div><label class="label" for="rbBandWidth">Ring thickness <span id="rbBandWidthVal"></span></label>
-                <input type="range" id="rbBandWidth" min="0.5" max="15" step="0.5"></div>
-            </div>
-          </div>
-          <div class="rb-canvas"><canvas id="rbView"></canvas></div>
-          <div class="rb-tint" id="rbTint">
-            <div class="rb-half">
-              <div><label class="label" for="rbTintStart">Tint start <span id="rbTintStartVal">86%</span></label>
-                <input type="range" id="rbTintStart" min="40" max="142" step="0.5" value="86"></div>
-              <div><label class="label" for="rbTintEnd">Tint end <span id="rbTintEndVal">100%</span></label>
-                <input type="range" id="rbTintEnd" min="40" max="142" step="0.5" value="100"></div>
-            </div>
-            <div class="rb-tint-color">
-              <button class="btn" id="rbNoTint" aria-pressed="false">No Tint</button>
-              <button class="btn" id="rbDynTint" aria-pressed="false">Dynamic Tint</button>
-              <button class="btn" id="rbMaskTint" aria-pressed="false" title="Enables tint for the color ring only">Color Ring Only</button>
-              <input type="color" id="rbTintColor" value="#ffffff" aria-label="Tint color">
-            </div>
-          </div>
+    <div class="rm-stack rm-top">
+      <div class="rm-group" data-for="ring">
+        <button class="btn" id="rbBand">Add Color Ring</button>
+        <div class="two">
+          <div class="ctl"><label for="rbBandScale">Ring scale</label><output id="rbBandScaleVal"></output><input type="range" id="rbBandScale" min="40" max="142" step="0.5"></div>
+          <div class="ctl"><label for="rbBandWidth">Ring thickness</label><output id="rbBandWidthVal"></output><input type="range" id="rbBandWidth" min="0.5" max="15" step="0.5"></div>
         </div>
-        <p class="hint info" id="rbFixedNote" hidden>Foundry's own ring can't be changed. Pick a saved ring to add a color ring, tint it or make it a dynamic ring.</p>
-        <button class="btn line" id="rbCreate" hidden>Create Dynamic Ring</button>
       </div>
-      <div class="rb-lists">
-        <div class="rb-pack" id="rbPackRow" hidden>
-          <label class="check" id="rbPackShow" hidden title="Shows the rings and backgrounds from your ring pack in these lists. This only changes your own view."><input type="checkbox" id="rbShowPack" checked> Show Ring Pack</label>
-          <a class="btn" id="rbMore" target="_blank" rel="noopener" hidden title="Opens burnbininn.live, where you can get the Feather &amp; Frame Ring Pack">More Rings</a>
+      <div class="rm-group" data-for="marker" hidden>
+        <div class="ctl"><label for="markerScale">Turn marker size</label><output id="markerScaleVal">100%</output>
+          <input type="range" id="markerScale" min="50" max="150" step="1" value="100" title="Foundry always draws the marker at the same size, so this is saved into the marker image. Under 100% leaves room around it, over 100% crops its edges."></div>
+        <div class="ctl"><span class="name">Animation</span>
+          <div class="seg" id="markerAnim">
+            <button data-v="spin" aria-pressed="true">Spin</button>
+            <button data-v="pulse" aria-pressed="false">Pulse</button>
+            <button data-v="spinPulse" aria-pressed="false">Spin + Pulse</button>
+          </div></div>
+      </div>
+    </div>
+    <div class="rm-prev"><canvas id="rbView"></canvas><canvas id="tmView"></canvas></div>
+    <p class="rm-cap" id="rmCap"></p>
+    <div class="rm-stack rm-bottom">
+      <div class="rm-group" data-for="ring">
+        <div class="rm-group" id="rbTint">
+          <div class="two">
+            <div class="ctl"><label for="rbTintStart">Tint start</label><output id="rbTintStartVal">86%</output><input type="range" id="rbTintStart" min="40" max="142" step="0.5" value="86"></div>
+            <div class="ctl"><label for="rbTintEnd">Tint end</label><output id="rbTintEndVal">100%</output><input type="range" id="rbTintEnd" min="40" max="142" step="0.5" value="100"></div>
+          </div>
+          <div class="seg rm-tint" role="group" aria-label="Tint">
+            <button id="rbNoTint" aria-pressed="false">No Tint</button>
+            <button id="rbDynTint" aria-pressed="false">Dynamic Tint</button>
+            <button id="rbMaskTint" aria-pressed="false" title="Enables tint for the color ring only">Color Ring Only</button>
+          </div>
+          <input type="color" class="tint-bar" id="rbTintColor" value="#ffffff" aria-label="Tint color">
         </div>
-        <div class="rb-sec"><h3>Saved Rings</h3>
-          <div class="rb-size"><label class="label" for="rbRingScale">Ring scale <span id="rbRingScaleVal">100%</span></label>
-            <input type="range" id="rbRingScale" min="50" max="160" step="1" value="100"></div>
-          <button class="btn" id="rbRingReset">Reset Ring</button>
-          <label class="btn" for="ringFile">Upload Rings</label><input id="ringFile" type="file" accept="image/*" hidden></div>
-        <div class="lib-grid" id="rbRings"></div>
-        <div class="rb-sec"><h3>Saved Backgrounds</h3>
-          <div class="rb-size"><label class="label" for="rbBackScale">Background scale <span id="rbBackScaleVal">100%</span></label>
-            <input type="range" id="rbBackScale" min="50" max="200" step="1" value="100"></div>
-          <button class="btn" id="rbBackReset">Reset Background</button>
-          <label class="btn" for="backFile">Upload Backgrounds</label><input id="backFile" type="file" accept="image/*" hidden></div>
-        <div class="lib-grid" id="rbBacks"></div>
+        <div class="ctl fx-ctl" id="fxRow" hidden>
+          <span class="name" id="fxLabel">Ring effects</span><span class="note" id="fxHint" hidden></span>
+          <div class="fx-row" id="fxList" role="group" aria-label="Ring effects"></div>
+        </div>
+        <p class="note" id="rbFixedNote" hidden>Foundry's own ring can't be changed. Pick a saved ring to add a color ring, tint it or make it a dynamic ring.</p>
       </div>
+      <div class="rm-group" data-for="marker" hidden>
+        <div class="ctl"><span class="name">Turn marker color</span>
+          <div class="seg" id="markerColor">
+            <button data-v="tint" aria-pressed="true" title="Colors the marker with your color; at 0% strength it keeps its own colors.">Own Tint</button>
+            <button data-v="disposition" aria-pressed="false" title="Foundry colors the marker friendly, neutral or hostile for each token.">Combat Disposition</button>
+          </div></div>
+        <div class="ctl"><span class="name">Disposition</span>
+          <div class="seg disp-pick" title="How this actor's tokens appear in combat. Saved to the token when you send.">
+            <button data-v="1" aria-pressed="false">Friendly</button>
+            <button data-v="0" aria-pressed="false">Neutral</button>
+            <button data-v="-1" aria-pressed="false">Hostile</button>
+            <button data-v="-2" aria-pressed="false">Secret</button>
+          </div></div>
+        <div class="rm-group" id="markerTintRow">
+          <div class="ctl"><label for="markerTint">Tint color</label><input type="color" class="tint-bar" id="markerTint" value="#ffffff"></div>
+          <div class="ctl"><label for="markerStrength">Strength</label><output id="markerStrengthVal">0%</output><input type="range" id="markerStrength" min="0" max="100" step="1" value="0"></div>
+        </div>
+      </div>
+    </div>
+    <div class="rm-stack rm-foot">
+      <button class="btn line" id="rbCreate" data-for="ring" hidden>Create Dynamic Ring</button>
+      <button class="btn line" id="tmSave" data-for="marker" hidden>Save as New Turn Marker</button>
+    </div>
+  </div>
+  <div class="rm-shelf" aria-label="Rings, backgrounds and turn markers">
+    <div class="rb-pack" id="rbPackRow" hidden>
+      <label class="check" id="rbPackShow" hidden title="Shows the rings and backgrounds from your ring pack in these lists. This only changes your own view."><input type="checkbox" id="rbShowPack" checked> Show Ring Pack</label>
+      <a class="btn" id="rbMore" target="_blank" rel="noopener" hidden title="Opens burnbininn.live, where you can get the Feather &amp; Frame Ring Pack">More Rings</a>
+    </div>
+    <div class="shelf-sec">
+      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Rings</span><span class="count" id="rbRingsN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About rings"><svg class="i"><use href="#i-info"/></svg><span class="htip">Foundry's ring can't be edited. Pick a saved ring to tint it or make it dynamic.</span></span></span>
+        <input type="search" class="shelf-search" data-grid="rbRings" placeholder="Search rings…" aria-label="Search rings">
+        <span class="sh-tools"><label class="sz" for="rbRingScale">Scale <output id="rbRingScaleVal">100%</output><input type="range" id="rbRingScale" min="50" max="160" step="1" value="100"></label>
+          <button class="btn small" id="rbRingReset" title="Reset Ring">Reset</button>
+          <label class="btn small" for="ringFile"><svg class="i"><use href="#i-upload"/></svg>Upload</label><input id="ringFile" type="file" accept="image/*" hidden></span></div>
+      <div class="lib-grid" id="rbRings"></div>
+    </div>
+    <div class="shelf-sec">
+      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Backgrounds</span><span class="count" id="rbBacksN"></span></span>
+        <input type="search" class="shelf-search" data-grid="rbBacks" placeholder="Search backgrounds…" aria-label="Search backgrounds">
+        <span class="sh-tools"><label class="sz" for="rbBackScale">Scale <output id="rbBackScaleVal">100%</output><input type="range" id="rbBackScale" min="50" max="200" step="1" value="100"></label>
+          <button class="btn small" id="rbBackReset" title="Reset Background">Reset</button>
+          <label class="btn small" for="backFile"><svg class="i"><use href="#i-upload"/></svg>Upload</label><input id="backFile" type="file" accept="image/*" hidden></span></div>
+      <div class="lib-grid" id="rbBacks"></div>
+    </div>
+    <div class="shelf-sec" id="tmSec" hidden>
+      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Turn markers</span><span class="count" id="tmListN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About turn markers"><svg class="i"><use href="#i-info"/></svg><span class="htip">Shared by every world on this server. Removing one keeps its file.</span></span></span>
+        <input type="search" class="shelf-search" data-grid="tmList" placeholder="Search turn markers…" aria-label="Search turn markers">
+        <span class="sh-tools"><label class="btn small" for="tmFile" id="tmUpload" hidden><svg class="i"><use href="#i-upload"/></svg>Upload</label><input id="tmFile" type="file" accept=".webp,.png,.jpg,.jpeg,.gif,.avif" hidden></span></div>
+      <p class="note" id="tmPicked" hidden></p>
+      <div class="lib-grid" id="tmList"></div>
     </div>
   </div>
 </section>
-<section class="tabpanel" id="dr" hidden role="tabpanel" aria-labelledby="tabDr">
-  <div class="lib-box rb-box">
-    <div class="lib-head">
-      <h2 id="drTitle">Dynamic Rings</h2>
-      <button class="btn" id="drClose">Close</button>
+<section class="tabpanel dyn" id="dr" hidden role="tabpanel" aria-labelledby="tabDr">
+  <div class="dmap-wrap">
+    <div class="dmap-bar">
+      <div class="seg" id="drSrc" role="group" aria-label="Show"><button type="button" data-src="scene" aria-pressed="true">This scene</button><button type="button" data-src="random" aria-pressed="false">Random tokens</button></div>
+      <button type="button" class="btn small" id="drShuffle" disabled title="Draw new random tokens"><svg class="i"><use href="#i-shuffle"/></svg>Shuffle</button>
+      <span class="dmap-txt">Previewing <b id="drCap"></b></span>
+      <span class="dmap-txt note">Active: <b id="drActive"></b></span>
+      <span class="dmap-tools">
+        <label class="switch">Dynamic tint<input type="checkbox" id="drTint"></label>
+        <label class="switch">Turn marker<input type="checkbox" id="drMarker"></label>
+        <div class="seg" id="drZoom" role="group" aria-label="Grid size"><button type="button" data-z="0.7" aria-pressed="false">Small</button><button type="button" data-z="1" aria-pressed="true">Fit</button><button type="button" data-z="1.3" aria-pressed="false">Large</button></div>
+      </span>
     </div>
-    <div class="rb-body">
-      <div class="rb-side">
-        <div class="rb-view">
-          <div class="rb-canvas"><canvas id="drView"></canvas></div>
-          <p class="hint info" id="drPicked"></p>
-        </div>
-      </div>
-      <div class="rb-lists">
-        <div class="rb-sec"><h3>Dynamic Rings</h3>
-          <label class="check" title="Colors the rings with this actor's own ring and background colors"><input type="checkbox" id="drTint"> Preview dynamic tint</label>
-          <a class="btn" id="drMore" target="_blank" rel="noopener" hidden title="Opens burnbininn.live, where you can get the Feather &amp; Frame Ring Pack">More Rings</a></div>
-        <p class="hint">The rings in Foundry's Dynamic Token Rings setting. Making one the world's ring reloads Foundry. Only rings created here can be removed. They're shared by every world on this server, so removing one takes it off every world's list after their next reload, and a world using it goes back to Foundry's Steel ring. Its .json and .webp files stay in the ring spritesheet folder.</p>
-        <div class="lib-grid" id="drRings"></div>
-      </div>
-    </div>
+    <div class="dmap" id="dmap"><span class="dmap-cap" id="dmapCap"></span><div class="board" id="board"></div><p class="note dmap-empty" id="dmapEmpty" hidden></p></div>
   </div>
-</section>
-<section class="tabpanel" id="tm" hidden role="tabpanel" aria-labelledby="tabTm">
-  <div class="lib-box rb-box">
-    <div class="lib-head">
-      <h2 id="tmTitle">Turn Markers</h2>
-      <button class="btn" id="tmClose">Close</button>
-    </div>
-    <div class="rb-body">
-      <div class="rb-side">
-        <div class="rb-view">
-          <div class="rb-tint">
-            <label class="label" for="markerScale">Turn marker size <span id="markerScaleVal">100%</span></label>
-            <input type="range" id="markerScale" min="50" max="150" step="1" value="100" title="Foundry always draws the marker at the same size, so this is saved into the marker image. Under 100% leaves room around it, over 100% crops its edges.">
-          </div>
-          <div class="rb-canvas"><canvas id="tmView"></canvas></div>
-          <p class="hint info" id="tmPicked"></p>
-          <div class="rb-tint">
-            <span class="label">Animation</span>
-            <div class="seg" id="markerAnim">
-              <button data-v="spin" aria-pressed="true">Spin</button>
-              <button data-v="pulse" aria-pressed="false">Pulse</button>
-              <button data-v="spinPulse" aria-pressed="false">Spin + Pulse</button>
-            </div>
-            <span class="label">Turn marker color</span>
-            <div class="seg" id="markerColor">
-              <button data-v="tint" aria-pressed="true" title="Colors the marker with your color; at 0% strength it keeps its own colors.">Own Tint</button>
-              <button data-v="disposition" aria-pressed="false" title="Foundry colors the marker friendly, neutral or hostile for each token.">Combat Disposition</button>
-            </div>
-            <span class="label">Disposition</span>
-            <div class="seg disp-pick" title="How this actor's tokens appear in combat. Saved to the token when you send.">
-              <button data-v="1" aria-pressed="false">Friendly</button>
-              <button data-v="0" aria-pressed="false">Neutral</button>
-              <button data-v="-1" aria-pressed="false">Hostile</button>
-              <button data-v="-2" aria-pressed="false">Secret</button>
-            </div>
-            <div class="rb-half" id="markerTintRow">
-              <div><label class="label" for="markerTint">Tint color</label>
-                <input type="color" id="markerTint" value="#ffffff"></div>
-              <div><label class="label" for="markerStrength">Strength <span id="markerStrengthVal">0%</span></label>
-                <input type="range" id="markerStrength" min="0" max="100" step="1" value="0"></div>
-            </div>
-          </div>
-        </div>
-        <button class="btn line" id="tmSave" hidden>Save as New Turn Marker</button>
-      </div>
-      <div class="rb-lists">
-        <div class="rb-sec"><h3>Turn Markers</h3>
-          <label class="btn" for="tmFile" id="tmUpload" hidden>Upload Turn Markers</label><input id="tmFile" type="file" accept=".webp,.png,.jpg,.jpeg,.gif,.avif" hidden></div>
-        <p class="hint">Turn markers saved on this server are shared by every world. World default is the marker set in Foundry's Combat Tracker settings. Removing a marker takes it off every world's list; its file stays in the turn marker folder.</p>
-        <div class="lib-grid" id="tmList"></div>
-      </div>
+  <div class="rm-shelf dyn-shelf">
+    <div class="shelf-sec">
+      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Dynamic rings</span><span class="count" id="drRingsN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About dynamic rings"><svg class="i"><use href="#i-info"/></svg><span class="htip">Shared by every world on this server. Changing the world ring reloads Foundry.</span></span></span>
+        <span class="sh-tools"><a class="btn small" id="drMore" target="_blank" rel="noopener" hidden title="Opens burnbininn.live, where you can get the Feather &amp; Frame Ring Pack">More Rings</a></span></div>
+      <p class="note dyn-note">Click a ring to see it on the map. Setting one active changes every token in the world and reloads it for everyone.</p>
+      <div class="lib-grid" id="drRings"></div>
     </div>
   </div>
 </section>
 <section class="tabpanel" id="setPanel" hidden role="tabpanel" aria-labelledby="tabSet">
   <div class="lib-box set-box">
-    <div class="set-body">
-      <div class="set-col">
-        <div class="sbox" id="setWorld" hidden>
-          <span class="label sbox-head">World settings</span>
-          <p class="hint">The same settings as in Foundry's Configure Settings. Changes apply to everyone in this world as soon as you make them.</p>
-          <div class="set-list" id="setWorldList"></div>
-        </div>
-        <p class="hint info" id="setNoWorld" hidden></p>
-      </div>
-      <div class="set-col">
-        <div class="sbox">
-          <span class="label sbox-head">This computer</span>
-          <div class="set-list">
-            <div class="set-row"><label for="themeSel">Theme</label>
-              <div class="set-ctl"><select id="themeSel"><option value="modern">Modern</option><option value="classic">Classic</option></select></div>
-              <p class="hint">Modern is the new look. Classic is the look from 2.x.</p></div>
-            <div class="set-row"><label for="menuBg">Menu colors</label>
-              <div class="set-ctl"><input type="color" id="menuBg" title="Background color" aria-label="Background color"><input type="color" id="menuAccent" title="Accent color" aria-label="Accent color"><button class="btn" id="menuColorReset" type="button">Reset</button></div>
-              <p class="hint">Text colors adjust to stay readable. Reset goes back to the theme's colors.</p></div>
-          </div>
-          <div class="set-list" id="setClientList"></div>
-        </div>
-        <div class="sbox" id="setLocks" hidden>
-          <span class="label sbox-head">dnd5e size locks</span>
-          <p class="hint">Lists actors whose prototype token has dnd5e's size or scale lock on, so you can clear them.</p>
-          <button class="btn" id="setLocksBtn">Review Locks</button>
-        </div>
-        <div class="sbox">
-          <span class="label sbox-head">Need help?</span>
-          <p class="hint info">If something isn't working, or you have an idea, join my Discord server or send me a DM.</p>
+    <div class="set-grid">
+      <section class="card-box" aria-label="This computer">
+        <header><span class="label">This computer</span><span class="note">Only you</span></header>
+        <div class="set-row stack"><span class="name">Palette</span><span class="note">Colors for the whole tool.</span>
+          <div class="seg pal-seg" id="palSeg" role="group" aria-label="Palette"><button type="button" data-pal="graphite" aria-pressed="false">Graphite</button><button type="button" data-pal="ember" aria-pressed="false">Ember</button><button type="button" data-pal="dusk" aria-pressed="false">Dusk</button><button type="button" data-pal="custom" aria-pressed="false">Custom</button></div></div>
+        <div class="set-row"><span class="name">Custom colors</span><span class="note">Pick your own background, text and accent.</span><span class="ctl-r"><button class="btn" id="ccOpen" type="button">Edit colors…</button></span></div>
+        <div class="set-row"><label class="name" for="showHints">Tips on section headings</label><span class="note">Shows the ⓘ buttons next to section headings.</span><span class="ctl-r"><label class="switch"><input type="checkbox" id="showHints" checked></label></span></div>
+        <div id="setClientList"></div>
+      </section>
+      <section class="card-box" aria-label="This world">
+        <header><span class="label">This world</span><span class="tipbtn" tabindex="0" role="button" aria-label="About world settings"><svg class="i"><use href="#i-info"/></svg><span class="htip">The same settings as in Foundry's Configure Settings. Changes apply to everyone in this world as soon as you make them.</span></span><span class="tab-tag">GM</span><span class="note">Everyone</span></header>
+        <p class="note set-pad" id="setNoWorld" hidden></p>
+        <div id="setWorldList"></div>
+        <div class="set-row" id="worldRingRow" hidden><span class="name">World dynamic ring</span><span class="note">Every token with dynamic rings wears this. Changing it reloads Foundry.</span><span class="ctl-r"><span class="wr-thumb" id="wrThumb"></span><span class="wr-name" id="wrName"></span><button class="btn" id="wrOpen" type="button">Change…</button></span></div>
+        <div class="set-row" id="setLocks" hidden><span class="name">dnd5e size locks</span><span class="note">Lists actors whose prototype token has dnd5e's size or scale lock on, so you can clear them.</span><span class="ctl-r"><button class="btn" id="setLocksBtn" type="button">Review Locks</button></span></div>
+      </section>
+      <section class="card-box" aria-label="Help">
+        <header><span class="label">Help</span><span class="note">Version __FF_VERSION__</span></header>
+        <div class="help-box">
+          <p class="note">If something isn't working, or you have an idea, join my Discord server or send me a DM.</p>
           <a class="help-link" href="https://discord.gg/HXHdzXR6mC" target="_blank" rel="noopener">
             <img src="assets/discord-server.webp" alt="">
             <span><b>Burn Bin Inn</b><small>Join the Discord server</small></span>
           </a>
-          <button class="help-link" id="setHelpDm" title="Copy username">
+          <button class="help-link" id="setHelpDm" type="button" title="Copy username">
             <img src="assets/discord-user.webp" alt="">
             <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
           </button>
-          <p class="help-ver">Version __FF_VERSION__</p>
+          <button class="btn quiet" id="setKeys" type="button">Keyboard shortcuts</button>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </section>
   </div>
   <footer class="app-foot">
-    <button class="btn" id="closeTool" hidden>Close</button>
-    <button class="btn line" id="saveOne" disabled>Save Token</button>
-    <button class="btn primary" id="sendActor" hidden>Send to Actor</button>
+    <span class="status" id="status" hidden><i></i><span id="statusText"></span></span>
+    <div class="foot-end">
+      <button class="btn" id="closeTool" hidden>Close</button>
+      <button class="btn line" id="saveOne" disabled>Save token</button>
+      <button class="btn primary send-btn" id="sendActor" hidden><span id="sendLabel">Send to actor</span></button>
+    </div>
   </footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="help-pop" id="helpPop" hidden role="dialog" aria-labelledby="helpTitle">
-  <div class="help-head"><h2 id="helpTitle">Need Help?</h2><button class="icon-btn" id="helpClose" aria-label="Close">×</button></div>
-  <p>If something isn't working, or you have an idea, join my Discord server or send me a DM.</p>
+  <div class="help-head"><h2 id="helpTitle">Shortcuts</h2><button class="icon-btn" id="helpClose" aria-label="Close">×</button></div>
+  <dl class="keys">
+    <dt><kbd>Ctrl</kbd>+<kbd>scroll</kbd></dt><dd>Zoom at the pointer</dd>
+    <dt><kbd>Space</kbd>+drag</dt><dd>Pan</dd>
+    <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>Zoom in, zoom out, fit</dd>
+    <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Brush size</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>Undo, redo</dd>
+    <dt><kbd>C</kbd></dt><dd>Switch the backdrop</dd>
+    <dt><kbd>PgUp</kbd> <kbd>PgDn</kbd></dt><dd>Previous or next token</dd>
+    <dt><kbd>Shift</kbd> / <kbd>Alt</kbd></dt><dd>Add to or subtract from a selection</dd>
+    <dt><kbd>Enter</kbd> <kbd>Esc</kbd></dt><dd>Close the lasso, clear the selection</dd>
+    <dt><kbd>Del</kbd></dt><dd>Delete inside the selection</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>I</kbd> / <kbd>D</kbd></dt><dd>Invert, deselect</dd>
+  </dl>
+  <h3 class="help-sub">Need help?</h3>
   <a class="help-link" href="https://discord.gg/HXHdzXR6mC" target="_blank" rel="noopener">
     <img src="assets/discord-server.webp" alt="">
     <span><b>Burn Bin Inn</b><small>Join the Discord server</small></span>
@@ -1051,6 +1287,39 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyM
     <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
   </button>
   <p class="help-ver">Version __FF_VERSION__</p>
+</div>
+<div class="lib" id="ccDlg" hidden role="dialog" aria-modal="true" aria-labelledby="ccTitle">
+  <div class="lib-box send-box">
+    <div class="lib-head"><h2 id="ccTitle">Custom colors</h2></div>
+    <div class="send-body">
+      <p class="hint">Starts from the palette you're using. Changes show behind this window as you pick.</p>
+      <label class="cc-row"><span><b>Background</b><small>Window and stage</small></span><input type="color" data-cc="bg"></label>
+      <label class="cc-row"><span><b>Panels</b><small>Lists, inspector, cards</small></span><input type="color" data-cc="panel"></label>
+      <label class="cc-row"><span><b>Text</b></span><input type="color" data-cc="fg"></label>
+      <label class="cc-row"><span><b>Accent</b><small>Selection, sliders, switches</small></span><input type="color" data-cc="accent"></label>
+      <label class="cc-row"><span><b>Main button</b><small>Send and Save</small></span><input type="color" data-cc="cta"></label>
+      <p class="hint cc-warn" id="ccWarn" hidden>Some text is hard to read with these colors.</p>
+    </div>
+    <div class="send-foot">
+      <button class="btn" id="ccReset" type="button">Back to Graphite</button>
+      <button class="btn primary" id="ccDone" type="button">Done</button>
+    </div>
+  </div>
+</div>
+<div class="lib" id="wrDlg" hidden role="dialog" aria-modal="true" aria-labelledby="wrTitle">
+  <div class="lib-box wr-box">
+    <div class="lib-head"><h2 id="wrTitle">World dynamic ring</h2><button class="btn" id="wrClose" type="button">Close</button></div>
+    <div class="wr-body">
+      <div class="wr-prev">
+        <div class="wr-big" id="wrBig"></div>
+        <p class="note">Showing <b id="wrCap"></b></p>
+        <label class="switch" title="Colors the rings with this actor's own ring and background colors"><span>Preview dynamic tint</span><input type="checkbox" id="wrTint"></label>
+        <p class="note">Every token with dynamic rings wears the world ring. Changing it reloads Foundry for everyone.</p>
+      </div>
+      <div class="lib-grid wr-grid" id="wrGrid"></div>
+    </div>
+    <div class="send-foot wr-foot"><span class="note">Active now: <b id="wrActive"></b></span><button type="button" class="btn" id="wrToMap">Preview on a map</button></div>
+  </div>
 </div>
 <div class="lib" id="sendDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sendTitle">
   <div class="lib-box send-box">
@@ -1190,11 +1459,13 @@ const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff", 
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
 // Turn marker controls. markerColor is "tint" or "disposition".
 const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
-let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, showPack: true, packAdjust: {}, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", menuBg: "", menuAccent: "", ...TINT, ...BAND, ...MARKER };
+let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, showPack: true, packAdjust: {}, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", palette: "graphite", custom: {}, ...TINT, ...BAND, ...MARKER };
 let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null, ringIsFoundry = false;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
 // Background mode: a hidden copy that rebuilds tokens (see rebuildToken). It loads and saves nothing of the user's.
+// Declared early: the startup ring load reads it before the host attaches.
+let host = null, sendPortraitFile = null;
 const BACKGROUND = window.name === "ff-background";
 function savePrefs() { if (BACKGROUND) return; try { localStorage.setItem("ccs.settings", JSON.stringify(prefs)); } catch (e) {} }
 // On the standalone page the Foundry-only controls show greyed out.
@@ -1202,7 +1473,7 @@ let inFoundry = false;
 try { inFoundry = !!window.frameElement?.closest(".ccs-wrap"); } catch (e) { /* standalone */ }
 const STANDALONE = !inFoundry && !BACKGROUND;
 if (STANDALONE) {
-  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "drRow", "tmRow", "markerShowRow", "rbCreate", "tabDr", "tabTm"]) {
+  for (const id of ["actorPick", "loadEdits", "mapPrev", "sendActor", "markerShowRow", "rbCreate", "tabDr", "edMarkerBtn"]) {
     const el = $(id);
     el.hidden = false; el.classList.add("foundry-only"); el.title = "Foundry Exclusive"; el.setAttribute("aria-disabled", "true");
     for (const c of el.children) c.inert = true; // can't be clicked or tabbed to
@@ -1317,7 +1588,7 @@ function useRing(rec) {
     prefs.ringId = null; prefs.ringScale = 100; loadRing(defaultRing, false);
   }
   prefs.ring = true; $("showRing").checked = true;
-  applyRingSettings(); savePrefs(); renderRB();
+  applyRingSettings(); savePrefs(); renderRB(); renderLook();
 }
 let ringSaveT = 0;
 function rememberRingSettings() {
@@ -1352,7 +1623,7 @@ async function fillLib(grid, kind) {
       if (rec?.pack && !r) return;
       use(r); toast("Using " + name);
     };
-    if (current) pic.append(libBadge("In Use", true));
+    if (current) pic.append(libBadge("In use", true));
     else if (rec?.pack) pic.append(libBadge("Ring Pack"));
     const meta = document.createElement("div"); meta.className = "lib-meta";
     const row = document.createElement("div"); row.className = "lib-acts";
@@ -1380,6 +1651,33 @@ async function fillLib(grid, kind) {
     const url = URL.createObjectURL(r.blob); libUrls[kind].push(url);
     card(r.name, url, inUse?.id === r.id, r);
   }
+  shelfDone(grid.id);
+}
+// Shelf count and search: a card stays when its name holds every word typed.
+function shelfDone(id) {
+  const grid = $(id), q = document.querySelector(`.shelf-search[data-grid="${id}"]`)?.value.trim().toLowerCase() ?? "";
+  for (const c of grid.children) {
+    const name = (c.querySelector(".lib-name")?.textContent ?? c.querySelector(".lib-meta input")?.value ?? "").toLowerCase();
+    c.classList.toggle("filtered", !!q && !q.split(/\s+/).every((w) => name.includes(w)));
+  }
+  const n = $(id + "N"); if (n) n.textContent = grid.children.length;
+}
+for (const inp of document.querySelectorAll(".shelf-search")) inp.addEventListener("input", () => shelfDone(inp.dataset.grid));
+// Ring options or Turn marker options: the preview stays put and shows the marker in marker mode.
+function setRmMode(mode) {
+  $("rb").dataset.mode = mode;
+  for (const b of $("edMode").children) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  for (const el of $("rb").querySelectorAll(".rm-stack > [data-for]")) el.hidden = el.dataset.for !== mode;
+  draw();
+}
+$("edMode").onclick = (e) => { const b = e.target.closest("button[data-mode]"); if (b && !b.disabled) setRmMode(b.dataset.mode); };
+// Caption under the preview: ring and background, plus the marker in marker mode.
+function syncRmCap() {
+  const b = (t) => { const el = document.createElement("b"); el.textContent = t; return el; };
+  const parts = ["Ring ", b(ringRec?.name ?? (host ? "Foundry ring" : "Default ring")), " on ", b(backRec?.name ?? "no background")];
+  if ($("rb").dataset.mode === "marker") parts.push(" · Marker ", b(tmPick()?.label ?? "none"));
+  const key = parts.map((p) => p.textContent ?? p).join("");
+  if ($("rmCap").dataset.key !== key) { $("rmCap").dataset.key = key; $("rmCap").replaceChildren(...parts); }
 }
 // Rings & Backgrounds
 async function renderRB() {
@@ -1519,10 +1817,34 @@ function setBack(file) {
   im.onerror = () => { toast("Couldn't read that background image.", true); useBack(null); };
   im.src = backUrl;
 }
+// With dynamic rings off, a bar under the tools picks the ring and background baked into the token.
+const lookUrls = [];
+async function renderLook() {
+  const on = !!host?.bakeRings?.();
+  $("lookbar").hidden = !on; if (!on) return;
+  for (const u of lookUrls.splice(0)) URL.revokeObjectURL(u);
+  for (const [kind, el, inUse, use] of [["rings", $("lbRing"), ringRec, useRing], ["backs", $("lbBack"), backRec, useBack]]) {
+    let recs = [];
+    try { recs = await RingDB.all(kind); } catch (e) { /* no stored rings */ }
+    const first = kind === "rings" ? { name: host ? "Foundry ring" : "Default ring", url: defaultRing, rec: null } : { name: "No background", url: null, rec: null };
+    const list = [first,
+      ...(prefs.showPack !== false ? packList()?.[kind] ?? [] : []).map((p) => ({ name: p.name, url: p.url, rec: { ...p, pack: true } })),
+      ...recs.map((r) => { const url = URL.createObjectURL(r.blob); lookUrls.push(url); return { name: r.name, url, rec: r }; })];
+    el.replaceChildren(...list.map(({ name, url, rec }) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "lb-tile"; b.title = name; b.setAttribute("aria-label", "Use " + name);
+      b.setAttribute("aria-pressed", rec ? inUse?.id === rec.id : !inUse);
+      if (url) b.style.backgroundImage = `url("${url}")`;
+      b.onclick = async () => { const r = rec?.pack ? await packRec(kind, rec) : rec; if (rec?.pack && !r) return; use(r); };
+      return b;
+    }));
+  }
+}
+$("lbMore").onclick = () => showTab("rb");
 function useBack(rec) {
   backRec = rec || null; prefs.backId = rec?.id ?? null;
   if (rec) { prefs.backScale = rec.scale ?? 100; showSize("backScale", ["backScale", "rbBackScale"]); }
-  setBack(rec?.blob ?? null); savePrefs(); renderRB();
+  setBack(rec?.blob ?? null); savePrefs(); renderRB(); renderLook();
 }
 let backSaveT = 0;
 function rememberBackSettings() {
@@ -1645,18 +1967,24 @@ function closeModal(el) {
   (back ?? (modals.length ? tabStops(modals.at(-1).el)[0] : null))?.focus();
 }
 // Tabs: the Studio, or one of the panels that used to open as windows.
-const TAB_PANELS = { rb: "rb", dr: "dr", tm: "tm", set: "setPanel" };
+const TAB_PANELS = { rb: "rb", dr: "dr", set: "setPanel" };
 let tab = "studio";
 function showTab(t) {
   if (t === tab) return;
   tab = t; document.querySelector(".app").dataset.tab = t;
   for (const [k, id] of Object.entries(TAB_PANELS)) $(id).hidden = k !== t;
-  document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t));
+  document.querySelectorAll(".top [data-tab]").forEach((b) => b.setAttribute(b.getAttribute("role") === "tab" ? "aria-selected" : "aria-pressed", b.dataset.tab === t));
   $("work").classList.toggle("behind", t !== "studio");
-  if (t === "rb") renderRB(); else if (t === "dr") renderDR(); else if (t === "tm") loadTM(); else if (t === "set") renderSettings();
+  if (t === "rb") { renderRB(); if (host?.turnMarkers) loadTM(); } else if (t === "dr") renderDR(); else if (t === "set") renderSettings();
   draw();
 }
-document.querySelectorAll("#tabs [data-tab]").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+// The gear opens Settings, and a second click goes back to the tab you came from.
+let beforeSet = "studio";
+document.querySelectorAll(".top [data-tab]").forEach((b) => (b.onclick = () => {
+  if (b.dataset.tab !== "set") return showTab(b.dataset.tab);
+  if (tab !== "set") beforeSet = tab;
+  showTab(tab === "set" ? beforeSet : "set");
+}));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || !modals.length) return;
   const box = modals.at(-1).el, stops = tabStops(box);
@@ -2155,8 +2483,7 @@ function drawNow() {
   // Effect frames only redraw the view.
   if (!fxTicking) {
     if (!$("rb").hidden) drawRB();
-    if (!$("dr").hidden) drawDR();
-    if (!$("tm").hidden) drawTM();
+    if (!$("rb").hidden) { drawTM(); syncRmCap(); }
   }
   vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
   drawMarkerLayer(); syncMarkerLoop(); syncFxLoop();
@@ -2432,16 +2759,17 @@ function removeItem(it) {
 function clearCanvas() {
   cur = null; lasso = null;
   view.hidden = true; $("drop").hidden = false; $("zoombar").hidden = true; $("selbar").hidden = true; $("saveOne").disabled = true;
-  syncLayers();
+  syncStatus(); syncLayers();
 }
 function markEdited(it) {
   it.saved = false; persistSoon();
   if (it.face) faceChanged(it);
   const st = document.querySelector(`[data-id="${it.id}"] .st`);
-  if (st) { st.textContent = "Adjusted"; st.className = "st"; }
+  if (st) { st.textContent = "Adjusted"; st.className = "st adjusted"; }
+  syncStatus();
 }
 function select(it) {
-  cur = it;
+  cur = it; syncStatus();
   document.querySelectorAll(".item").forEach((e) => e.setAttribute("aria-current", e.dataset.id === it.id));
   document.querySelector(`[data-id="${it.id}"]`)?.scrollIntoView({ block: "nearest" });
   view.hidden = false; $("drop").hidden = true; $("zoombar").hidden = false; $("saveOne").disabled = false;
@@ -2456,14 +2784,25 @@ function syncControls() {
   document.querySelectorAll("#quad button").forEach((b) => b.setAttribute("aria-pressed", !!cur.keep[b.dataset.q]));
   $("outName").value = cur.outName;
   $("size").value = cur.size || "auto";
-  $("size").options[0].textContent = "Size: " + (cur.tpl === "big" ? 2048 : 1024) + " px (Template)";
+  $("size").options[0].textContent = "Auto (" + (cur.tpl === "big" ? 2048 : 1024) + ")";
   const q = activePiece(cur);
   $("zoom").value = Math.log2(q.s / q.base);
   $("rot").value = q.rot || 0; $("rotVal").textContent = rotText(q);
   $("flipH").setAttribute("aria-pressed", !!q.flip);
+  syncSums();
 }
 function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); }
 
+// Tips sit against the window, so scroll areas never clip them.
+function placeTip(btn) {
+  const tip = btn.querySelector(".htip"); if (!tip) return;
+  const r = btn.getBoundingClientRect(), w = 260;
+  tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+  tip.style.width = w + "px";
+  const h = tip.offsetHeight, below = r.bottom + 8;
+  tip.style.top = (below + h > innerHeight - 8 ? r.top - 8 - h : below) + "px";
+}
+["mouseover", "focusin"].forEach((ev) => document.addEventListener(ev, (e) => { const b = e.target.closest?.(".tipbtn"); if (b) placeTip(b); }));
 // Controls
 $("files").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
 const applyHints = () => {
@@ -2471,42 +2810,75 @@ const applyHints = () => {
 };
 $("showHints").onchange = (e) => { prefs.hints = e.target.checked; savePrefs(); applyHints(); };
 applyHints();
-// Modern is the Dice Clutch look; Classic is the 2.x look.
+// Palette: Graphite, Ember, Dusk or Custom. Custom keeps its five picks in prefs.custom.
+const ccInputs = [...document.querySelectorAll("[data-cc]")];
 const applyTheme = () => {
-  prefs.menuBg = menuHex(prefs.menuBg); prefs.menuAccent = menuHex(prefs.menuAccent);
-  const own = applyMenuColors(prefs);
-  $("themeSel").value = document.documentElement.dataset.theme; ACCENT = null;
-  // Unset pickers show the theme's own color.
-  $("menuBg").value = prefs.menuBg || menuHex(own.bg) || "#000000";
-  $("menuAccent").value = prefs.menuAccent || menuHex(own.accent) || "#000000";
-  $("menuColorReset").disabled = !prefs.menuBg && !prefs.menuAccent;
+  const r = applyPalette(prefs); ACCENT = null;
+  document.querySelectorAll("#palSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pal === document.documentElement.dataset.palette)));
+  $("ccWarn").hidden = !r.weak;
+  return r;
 };
-$("themeSel").onchange = (e) => { prefs.theme = e.target.value; savePrefs(); applyTheme(); draw(); };
-for (const id of ["menuBg", "menuAccent"]) {
-  $(id).oninput = (e) => { prefs[id] = e.target.value; applyTheme(); draw(); };
-  $(id).onchange = () => savePrefs();
+// Custom starts from the colors of the palette in use.
+function ccOpenDlg() {
+  if (prefs.palette !== "custom") { prefs.custom = { ...applyPalette(prefs).own }; prefs.palette = "custom"; savePrefs(); }
+  const r = applyTheme();
+  for (const i of ccInputs) i.value = palHex(prefs.custom[i.dataset.cc]) || r.own[i.dataset.cc];
+  openModal($("ccDlg"), $("ccDone"));
 }
-$("menuColorReset").onclick = () => { prefs.menuBg = ""; prefs.menuAccent = ""; savePrefs(); applyTheme(); draw(); };
+$("palSeg").onclick = (e) => {
+  const v = e.target.closest("button")?.dataset.pal; if (!v) return;
+  if (v === "custom") { ccOpenDlg(); draw(); return; }
+  prefs.palette = v; savePrefs(); applyTheme(); draw();
+};
+$("ccOpen").onclick = () => { ccOpenDlg(); draw(); };
+for (const i of ccInputs) {
+  i.oninput = () => { prefs.custom = { ...prefs.custom, [i.dataset.cc]: i.value }; applyTheme(); draw(); };
+  i.onchange = () => savePrefs();
+}
+$("ccDone").onclick = () => { savePrefs(); closeModal($("ccDlg")); };
+$("ccReset").onclick = () => { prefs.palette = "graphite"; prefs.custom = {}; savePrefs(); applyTheme(); draw(); closeModal($("ccDlg")); };
 applyTheme();
-// A collapse button per named section, remembered in prefs.collapsed.
+// Each section's heading collapses it, remembered in prefs.collapsed.
 const sections = [...document.querySelectorAll(".side > .group[data-sec]")];
 for (const g of sections) {
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "sec-btn"; b.textContent = "▾";
-  const sync = () => {
-    const shut = g.classList.contains("collapsed");
-    b.setAttribute("aria-expanded", !shut); b.title = shut ? "Expand section" : "Collapse section"; b.setAttribute("aria-label", b.title);
-  };
+  const b = g.querySelector(".sec-toggle");
+  const sync = () => b.setAttribute("aria-expanded", !g.classList.contains("collapsed"));
   b.onclick = () => {
     g.classList.toggle("collapsed"); sync();
-    prefs.collapsed = sections.filter((s) => s.classList.contains("collapsed")).map((s) => s.dataset.sec); savePrefs();
+    prefs.collapsed = sections.filter((x) => x.classList.contains("collapsed")).map((x) => x.dataset.sec); savePrefs();
   };
   g.classList.toggle("collapsed", Array.isArray(prefs.collapsed) && prefs.collapsed.includes(g.dataset.sec));
-  sync(); g.append(b);
+  sync();
 }
+// Short summaries beside collapsed headings, plus the values beside sliders.
+function syncSums() {
+  const QUAD_NAMES = { tl: "top left", tr: "top right", bl: "bottom left", br: "bottom right" };
+  const QUALITY_TAG = { "0.9": "Q90", "0.95": "Q95", "1": "Lossless", "0.8": "Q80" };
+  $("sumBg").textContent = "Tolerance " + $("bgTol").value;
+  $("sumView").textContent = [{ off: "Checker", alpha: "Black", overlay: "Color" }[prefs.check] ?? "Checker", $("showBox").checked && "grid box"].filter(Boolean).join(" · ");
+  $("checkColorRow").hidden = prefs.check !== "overlay";
+  $("zoomVal").textContent = (2 ** +$("zoom").value).toFixed(2) + "×";
+  if (!cur) { $("sumFile").textContent = ""; $("quadNote").textContent = ""; return; }
+  const px = cur.size && cur.size !== "auto" ? cur.size : cur.tpl === "big" ? 2048 : 1024;
+  $("sumFile").textContent = [cur.outName, px, QUALITY_TAG[$("quality").value] ?? ""].filter(Boolean).join(" · ");
+  const on = Object.keys(QUAD_NAMES).filter((k) => cur.keep[k]), key = on.join(",");
+  $("quadNote").textContent = !on.length ? "No corners overhang" : on.length === 4 ? "All corners overhang"
+    : key === "tl,tr" ? "Top corners overhang" : key === "bl,br" ? "Bottom corners overhang"
+    : on.map((k) => QUAD_NAMES[k]).join(", ").replace(/^./, (c) => c.toUpperCase()) + (on.length > 1 ? " overhang" : " overhangs");
+}
+["input", "change", "click"].forEach((ev) => document.querySelector(".side").addEventListener(ev, () => syncSums()));
+syncSums();
 const setListHidden = (h) => { document.querySelector(".work").classList.toggle("list-hidden", h); prefs.listHidden = h; savePrefs(); if (!view.hidden) requestAnimationFrame(() => { sizeView(); draw(); }); };
-$("listHide").onclick = () => setListHidden(true);
-$("listShow").onclick = () => setListHidden(false);
+const syncListToggle = () => {
+  const t = document.querySelector(".work").classList.contains("list-hidden") ? "Show names" : "Pictures only";
+  $("listHide").title = t; $("listHide").setAttribute("aria-label", t);
+};
+$("listHide").onclick = () => { setListHidden(!document.querySelector(".work").classList.contains("list-hidden")); syncListToggle(); };
+const LIST_TIPS = {
+  tokens: "Drop art here to add it. Drag a token onto the stage to compare.",
+  forms: "Nothing changes on the actor until you send.",
+  layers: "Drop art here or on the token to add a layer.",
+};
 // Tokens, Faces or Layers in the list pane. Faces is only offered inside Foundry.
 const listTab = () => (!$("formsPanel").hidden ? "forms" : !$("layersPanel").hidden ? "layers" : "tokens");
 function showListTab(tab) {
@@ -2516,9 +2888,11 @@ function showListTab(tab) {
   $("tabLayers").setAttribute("aria-selected", tab === "layers");
   list.classList.toggle("show-forms", tab === "forms"); $("formsPanel").hidden = tab !== "forms";
   list.classList.toggle("show-layers", tab === "layers"); $("layersPanel").hidden = tab !== "layers";
+  $("listTip").textContent = LIST_TIPS[tab];
   if (tab === "forms") syncForms();
   if (tab === "layers") syncLayers();
 }
+$("listTip").textContent = LIST_TIPS.tokens;
 $("tabTokens").onclick = () => showListTab("tokens");
 $("tabForms").onclick = () => showListTab("forms");
 $("tabLayers").onclick = () => showListTab("layers");
@@ -2540,6 +2914,7 @@ listPane.addEventListener("drop", async (e) => {
   toast(added.length > 1 ? `Added ${added.length} faces.` : `Added ${added[0].outName} as a face.`);
 });
 if (prefs.listHidden) document.querySelector(".work").classList.add("list-hidden");
+syncListToggle();
 $("listMode").onchange = (e) => {
   prefs.listMode = e.target.value; savePrefs(); persistNow();
   toast({ clear: "The list will clear when the tool closes.", session: "The list is kept until Foundry or the app is reloaded.", keep: "The list is kept until you remove tokens." }[prefs.listMode]);
@@ -2622,6 +2997,8 @@ function recSel(it) {
   trimHeavy(it.hist);
 }
 let wheelRecAt = 0, wheelPiece = null, zoomRec = false;
+$("undoBtn").onclick = () => undo();
+$("redoBtn").onclick = () => redo();
 function undo() {
   if (lasso) { lasso = null; draw(); return; }
   if (!cur) return;
@@ -2859,8 +3236,6 @@ $("backFile").onchange = (e) => {
 $("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.target.value);
 $("rbBackReset").onclick = () => setBackScale(100);
 $("rbShowPack").onchange = (e) => { prefs.showPack = e.target.checked; savePrefs(); renderRB(); };
-$("rbOpen").onclick = () => showTab("rb");
-$("rbClose").onclick = () => showTab("studio");
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
 // Dynamic Rings (GMs inside Foundry)
@@ -2874,10 +3249,23 @@ function twoClick(btn, label, confirm, fn) {
     fn();
   };
 }
+// Rings shown in the Dynamic Rings tab and the world ring window.
+function drList() { return host.dynamicRings().filter((r) => !drRemoved.has(r.id)); }
 function renderDR() {
-  if ($("dr").hidden) return;
-  const list = host.dynamicRings().filter((r) => !drRemoved.has(r.id)), grid = $("drRings");
+  const wrOpen = !$("wrDlg").hidden;
+  if ($("dr").hidden && !wrOpen) return;
+  const list = drList();
   if (!list.some((r) => r.id === drPicked)) drPicked = list.find((r) => r.world)?.id ?? list[0]?.id ?? null;
+  if (!$("dr").hidden) {
+    fillDrGrid($("drRings"), list); $("drRingsN").textContent = list.length;
+    $("drCap").textContent = $("drCap").title = list.find((r) => r.id === drPicked)?.label ?? "";
+    $("drActive").textContent = $("drActive").title = list.find((r) => r.world)?.label ?? "Steel";
+    renderMap();
+  }
+  if (wrOpen) renderWrDlg(list);
+  drCardPics();
+}
+function fillDrGrid(grid, list) {
   grid.replaceChildren();
   for (const r of list) {
     const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", r.id === drPicked);
@@ -2912,53 +3300,21 @@ function renderDR() {
     const meta = document.createElement("div"); meta.className = "lib-meta"; meta.append(nm, tags, row);
     c.append(pic, meta); grid.append(c);
   }
-  $("drPicked").textContent = list.find((r) => r.id === drPicked)?.label ?? "";
-  drawDR(); drCardPics();
 }
 // Layered as Foundry draws them: background, ring, art, then the ring's inner parts.
 const drPics = new Map(); // card pictures by "ring id|actor|tint"
-let drBig = null, drWant = null; // the preview's ring { key, imgs }, and the one loading
 const drActor = () => $("actorSel").value, drTint = () => !!prefs.drTint;
 $("drTint").checked = drTint();
 $("drTint").onchange = (e) => { prefs.drTint = e.target.checked; savePrefs(); renderDR(); };
 const imgFrom = async (src) => { const im = new Image(); im.src = src; await loaded(im); return im; };
 async function drCardPics() {
   const run = (drCardPics.run = (drCardPics.run || 0) + 1);
-  for (const pic of $("drRings").querySelectorAll(".pic")) {
+  for (const pic of document.querySelectorAll("#drRings .pic, #wrGrid .pic")) {
     const key = [pic.dataset.ring, drActor(), drTint()].join("|");
     if (!drPics.has(key)) drPics.set(key, host.ringImageFor(pic.dataset.ring, drActor(), 256, drTint()).catch(() => null));
     const p = await drPics.get(key);
-    if (run !== drCardPics.run || $("dr").hidden) return; // redrawn or closed
+    if (run !== drCardPics.run) return; // redrawn
     if (p) pic.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
-  }
-}
-function drawDR() {
-  const c = $("drView"), size = Math.min(1024, Math.round(c.clientWidth * DPR()));
-  if (!size || !drPicked) return;
-  const key = [drPicked, drActor(), size, drTint()].join("|");
-  if (drBig?.key !== key && drWant !== key) {
-    drWant = key;
-    host.ringImageFor(drPicked, drActor(), size, drTint()).then(async (p) => {
-      const imgs = p && { back: await imgFrom(p.back), ring: await imgFrom(p.ring) };
-      if (imgs) imgs.frame = solidParts(imgs.ring);
-      if (drWant !== key) return;
-      drWant = null; drBig = { key, imgs }; drawDR();
-    }).catch(() => { if (drWant === key) { drWant = null; drBig = { key, imgs: null }; } });
-  }
-  // While another ring loads, the one before stays in view.
-  if (c.width !== size) c.width = c.height = size;
-  const x = c.getContext("2d"), im = drBig?.imgs;
-  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
-  if (!im) return;
-  // Zoomed to what's drawn, so an Oversized ring isn't tiny.
-  const T = TPL[cur?.tpl ?? "standard"], s = 1024 * T.ring, rect = [T.cx - s / 2, T.cy - s / 2, s, s];
-  const [bx, by, side] = fitBox(rect), z = size / side, at = (k) => x.setTransform(k, 0, 0, k, -bx * z, -by * z);
-  x.imageSmoothingQuality = "high"; at(z);
-  x.drawImage(im.back, ...rect); x.drawImage(im.ring, ...rect);
-  if (cur) {
-    at(1); x.drawImage(renderToken(cur, Math.round(1024 * z)), 0, 0);
-    at(z);
-    if (innerOverhang()) drawRingOver(x, cur, im.frame, true, false, rect);
   }
 }
 // The part of the 1024 px frame worth showing in the menu previews.
@@ -2974,9 +3330,153 @@ function fitBox(rect) {
   const side = Math.min(1024, Math.max(x1 - x0, y1 - y0) * 1.08);
   return [(x0 + x1) / 2 - side / 2, (y0 + y1) / 2 - side / 2, side];
 }
-$("drOpen").onclick = () => showTab("dr");
-$("drClose").onclick = () => showTab("studio");
+// World dynamic ring: the Settings row and its window.
+async function renderWorldRow() {
+  if (!host?.dynamicRings) return;
+  const w = drList().find((r) => r.world);
+  $("wrName").textContent = w?.label ?? "Steel"; $("wrName").title = w?.label ?? "";
+  const th = $("wrThumb"); th.style.backgroundImage = "";
+  if (!w) return;
+  const p = await host.ringImageFor(w.id, drActor(), 128, false).catch(() => null);
+  if (p && $("wrName").textContent === w.label) th.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
+}
+async function renderWrDlg(list) {
+  fillDrGrid($("wrGrid"), list);
+  $("wrCap").textContent = list.find((r) => r.id === drPicked)?.label ?? "";
+  $("wrActive").textContent = list.find((r) => r.world)?.label ?? "Steel";
+  $("wrTint").checked = drTint();
+  const id = drPicked, big = $("wrBig");
+  if (!id) return;
+  const p = await host.ringImageFor(id, drActor(), 400, drTint()).catch(() => null);
+  if (p && id === drPicked) big.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
+}
+$("wrOpen").onclick = () => { drPicked = drList().find((r) => r.world)?.id ?? drPicked; openModal($("wrDlg"), $("wrClose")); renderDR(); };
+$("wrClose").onclick = () => { closeModal($("wrDlg")); renderWorldRow(); };
+$("wrTint").onchange = (e) => { prefs.drTint = e.target.checked; savePrefs(); $("drTint").checked = e.target.checked; renderDR(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wrDlg").hidden) { $("wrClose").click(); e.stopImmediatePropagation(); } }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
+
+// The map: this scene's tokens, or a few world actors on a plain board, each wearing the ring being previewed.
+let drSrc = "scene", drRandom = null, mapFrame = 0;
+const mapRings = new Map(); // ring pictures by "ring|colors|grid|size"
+prefs.drMarker ??= true; prefs.drZoom ??= 1;
+$("drMarker").checked = prefs.drMarker;
+const mapRing = (id, t, size) => {
+  // A token without its own colours wears the sheet's, same as with tint off.
+  const colors = drTint() && (t.colors?.ring || t.colors?.background) ? t.colors : null, grid = Math.max(1, Math.min(t.w, t.h));
+  const key = [id, colors ? colors.ring + "/" + colors.background : "", grid, size].join("|");
+  if (!mapRings.has(key)) {
+    if (mapRings.size > 80) mapRings.delete(mapRings.keys().next().value);
+    mapRings.set(key, host.mapRing(id, colors, grid, size).catch(() => null));
+  }
+  return mapRings.get(key);
+};
+// Whole squares, a free square around each token, on an 8 by 5 board.
+function placeRandom(list) {
+  const W = 8, H = 5, used = new Set(), out = [];
+  const free = (x, y, w, h) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (x + i >= W || y + j >= H || used.has(`${x + i},${y + j}`)) return false; return true; };
+  for (const t of list) {
+    const w = Math.min(3, Math.max(1, Math.round(t.w))), h = Math.min(3, Math.max(1, Math.round(t.h)));
+    for (let tries = 0; tries < 80; tries++) {
+      const x = Math.floor(Math.random() * (W - w + 1)), y = Math.floor(Math.random() * (H - h + 1));
+      if (!free(x, y, w, h)) continue;
+      for (let i = -1; i <= w; i++) for (let j = -1; j <= h; j++) used.add(`${x + i},${y + j}`);
+      out.push({ ...t, x, y, w, h, turn: out.length === 1 });
+      break;
+    }
+  }
+  return { name: "", tokens: out.map((t) => ({ ...t, ring: true })), w: W, h: H, plain: true };
+}
+// The squares worth showing: around the tokens, at least 8 by 5, inside the scene.
+function mapView(sc) {
+  const W = Math.ceil(sc.w), H = Math.ceil(sc.h);
+  if (sc.plain || !sc.tokens.length) return { x: 0, y: 0, w: W, h: H };
+  // Tokens may sit in the scene's padding, so the limits stretch to them.
+  const span = (lo0, hi0, a0, b0, min) => {
+    const lo = Math.min(0, Math.floor(lo0)), hi = Math.max(hi0, Math.ceil(b0));
+    let a = Math.max(lo, Math.floor(a0) - 1), b = Math.min(hi, Math.ceil(b0) + 1);
+    const want = Math.min(min, hi - lo);
+    while (b - a < want) { if (a > lo) a--; if (b - a < want && b < hi) b++; }
+    return [a, b - a];
+  };
+  const xs = sc.tokens.map((t) => [t.x, t.x + t.w]), ys = sc.tokens.map((t) => [t.y, t.y + t.h]);
+  const minX = Math.min(...xs.map((p) => p[0])), maxX = Math.max(...xs.map((p) => p[1]));
+  const minY = Math.min(...ys.map((p) => p[0])), maxY = Math.max(...ys.map((p) => p[1]));
+  const [x, w] = span(minX, W, minX, maxX, 8), [y, h] = span(minY, H, minY, maxY, 5);
+  return { x, y, w, h };
+}
+async function renderMap() {
+  if ($("dr").hidden || !host?.mapScene) return;
+  const frame = ++mapFrame, map = $("dmap"), board = $("board"), random = drSrc === "random";
+  if (random && !drRandom) {
+    const list = await Promise.resolve(host.mapActors(6)).catch(() => []);
+    if (frame !== mapFrame) return;
+    drRandom = placeRandom(list);
+  }
+  const sc = random ? drRandom : host.mapScene();
+  const empty = !sc ? "Open a scene to see the rings on it, or pick Random tokens."
+    : !sc.tokens.length ? (random ? "No actors with token art in this world." : "This scene has no tokens. Try Random tokens.") : "";
+  $("dmapEmpty").textContent = empty; $("dmapEmpty").hidden = !empty;
+  $("dmapCap").hidden = !sc;
+  board.replaceChildren(); board.hidden = !sc;
+  if (!sc) return;
+  // Tokens with rings off keep their own art, so a baked ring isn't drawn twice.
+  const noRings = !random && sc.tokens.length && !sc.tokens.some((t) => t.ring);
+  $("dmapCap").textContent = random ? "Random tokens from this world" : "Scene: " + sc.name + (noRings ? " · no token here uses a dynamic ring" : "");
+  // Fit the view into the map, then scale by Small, Fit or Large.
+  const v = mapView(sc), cs = getComputedStyle(map), padX = parseFloat(cs.paddingLeft) * 2, padY = parseFloat(cs.paddingTop) * 2;
+  const fit = Math.floor(Math.min((map.clientWidth - padX) / v.w, (map.clientHeight - padY) / v.h));
+  const sq = Math.max(16, Math.round(Math.max(24, Math.min(120, fit)) * prefs.drZoom));
+  map.style.setProperty("--sq", sq + "px");
+  board.style.width = v.w * sq + "px"; board.style.height = v.h * sq + "px";
+  board.classList.toggle("gridless", !sc.plain && !sc.squares);
+  board.style.backgroundColor = sc.plain ? "" : sc.color || "";
+  board.style.backgroundImage = sc.bg ? `url("${sc.bg}")` : "";
+  board.style.backgroundSize = `${sc.w * sq}px ${sc.h * sq}px`;
+  board.style.backgroundPosition = `${-v.x * sq}px ${-v.y * sq}px`;
+  // Ring pictures are drawn once at Large size, so zooming never redraws them.
+  const big = Math.round(Math.max(24, Math.min(120, fit)) * 1.3 * DPR());
+  const marker = prefs.drMarker ? tmData?.world?.url : null;
+  // Outside combat the first token takes the turn, so the marker still shows.
+  const turn = sc.tokens.find((t) => t.turn) ?? sc.tokens[0];
+  for (const t of sc.tokens) {
+    const el = document.createElement("div"); el.className = "mtok";
+    Object.assign(el.style, { left: (t.x - v.x) * sq + "px", top: (t.y - v.y) * sq + "px", width: t.w * sq + "px", height: t.h * sq + "px" });
+    const layer = (cls, src, tag = "img") => {
+      const im = document.createElement(tag); im.className = cls; im.alt = ""; im.draggable = false;
+      if (tag === "video") Object.assign(im, { muted: true, loop: true, autoplay: true, playsInline: true });
+      if (src) im.src = src;
+      el.append(im); return im;
+    };
+    if (t === turn && marker) layer("mt-marker", marker, isVideo(marker) ? "video" : "img");
+    const back = t.ring ? layer("mt-back") : null, art = t.art ? layer("mt-art", t.art) : null, ring = t.ring ? layer("mt-ring") : null;
+    if (art) el.style.setProperty("--k", t.scale || 1);
+    const plate = document.createElement("span"); plate.className = "plate"; plate.textContent = t.name; el.append(plate);
+    board.append(el);
+    if (drPicked && ring) mapRing(drPicked, t, Math.min(512, Math.max(64, Math.ceil(Math.min(t.w, t.h) * big / 64) * 64))).then((p) => {
+      if (frame !== mapFrame || !p) return;
+      back.src = p.back; ring.src = p.ring;
+    });
+  }
+}
+$("drSrc").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  drSrc = b.dataset.src;
+  $("drSrc").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("drShuffle").disabled = drSrc !== "random";
+  renderMap();
+};
+$("drShuffle").onclick = () => { drRandom = null; renderMap(); };
+$("drMarker").onchange = (e) => { prefs.drMarker = e.target.checked; savePrefs(); renderMap(); };
+$("drZoom").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.z === prefs.drZoom));
+$("drZoom").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  prefs.drZoom = +b.dataset.z; savePrefs();
+  $("drZoom").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  renderMap();
+};
+$("wrToMap").onclick = () => { closeModal($("wrDlg")); renderWorldRow(); showTab("dr"); };
+new ResizeObserver(() => { if (!$("dr").hidden) requestAnimationFrame(renderMap); }).observe($("dmap"));
 
 // Turn Markers (inside Foundry). prefs.markerId is the picked marker; none means the world default.
 let tmData = null; // { world, pack, list, canUpload, canRemove }
@@ -2999,10 +3499,11 @@ function useMarker(id) {
   savePrefs(); syncMarkerControls(); renderTM(); draw();
 }
 function renderTM() {
-  if ($("tm").hidden || !tmData) return;
+  if ($("rb").hidden || !tmData) return;
   // A marker removed in another world goes back to the world default.
   if (prefs.markerId && !tmAll().some((m) => m.id === prefs.markerId)) { prefs.markerId = null; savePrefs(); }
   $("tmUpload").hidden = $("tmSave").hidden = !tmData.canUpload;
+  $("tmSec").hidden = false;
   const grid = $("tmList"); grid.replaceChildren();
   const card = (m, saved, removable = saved) => {
     const current = saved ? m.id === prefs.markerId : !prefs.markerId;
@@ -3012,8 +3513,8 @@ function renderTM() {
     drawMarker(cv, null); // the ring alone until the marker loads
     pic.title = "Use this turn marker"; pic.setAttribute("aria-label", "Use " + m.label);
     pic.onclick = () => { useMarker(saved ? m.id : null); toast("Using " + m.label); };
-    if (!saved) pic.append(libBadge("World Default", current));
-    else if (current) pic.append(libBadge("In Use", true));
+    if (!saved) pic.append(libBadge("World default", current));
+    else if (current) pic.append(libBadge("In use", true));
     const nm = document.createElement("div"); nm.className = "lib-name"; nm.textContent = m.label;
     const row = document.createElement("div"); row.className = "lib-acts";
     const use = document.createElement("button"); use.className = "btn use"; use.textContent = current ? "In Use" : "Use"; use.onclick = pic.onclick;
@@ -3034,7 +3535,7 @@ function renderTM() {
   for (const m of tmData.pack) card(m, true, false);
   for (const m of tmData.list) card(m, true);
   $("tmPicked").textContent = tmPick()?.label ?? "";
-  drawTM(); tmCardPics();
+  shelfDone("tmList"); drawTM(); tmCardPics();
 }
 // A marker is an image or a video (first frame). Cross-origin is tried first, since a tint must read its pixels.
 const markerImg = (url) => markerLoad(url, true).catch(() => markerLoad(url, false));
@@ -3146,8 +3647,8 @@ const stillMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const markerMotion = () => (stillMotion.matches ? null : MARKER_ANIM[prefs.markerAnim] ?? null);
 // The loop redraws only the markers, while one is showing and the page is in view.
 let markerRaf = 0;
-const layerMoves = () => !!(cur && prefs.markerOn && inFoundry && tmImg?.img && $("tm").hidden);
-const menuMoves = () => !$("tm").hidden && !!tmImg?.img;
+const layerMoves = () => !!(cur && prefs.markerOn && inFoundry && tmImg?.img && $("rb").hidden);
+const menuMoves = () => !$("rb").hidden && $("rb").dataset.mode === "marker" && !!tmImg?.img;
 const markerAnimates = () => !!(markerMotion() && document.visibilityState === "visible" && (layerMoves() || menuMoves()));
 function syncMarkerLoop() {
   if (markerAnimates()) { if (!markerRaf) markerRaf = requestAnimationFrame(markerFrame); }
@@ -3251,11 +3752,12 @@ async function tmCardPics() {
   const run = (tmCardPics.run = (tmCardPics.run || 0) + 1);
   for (const cv of $("tmList").querySelectorAll("canvas")) {
     const img = await markerImg(cv.dataset.url).catch(() => null);
-    if (run !== tmCardPics.run || $("tm").hidden) return;
+    if (run !== tmCardPics.run || $("rb").hidden) return;
     drawMarker(cv, img);
   }
 }
-new ResizeObserver(() => { if (!$("tm").hidden) drawTM(); }).observe($("tmView"));
+new ResizeObserver(() => { if (!$("rb").hidden) drawTM(); }).observe($("tmView"));
+new ResizeObserver(() => { if (!$("rb").hidden) drawRB(); }).observe($("rbView"));
 
 // Turn marker controls
 function syncMarkerControls() {
@@ -3284,6 +3786,8 @@ for (const seg of document.querySelectorAll(".disp-pick")) seg.onclick = (e) => 
   if (v === undefined || !$("actorSel").value) return; // needs an actor
   disposition = Number(v); syncDisposition(); draw();
 };
+// Short tile names for Foundry's ring effects; anything else keeps Foundry's label.
+const FX_TILES = { RING_PULSE: ["pulse", "Pulse"], RING_GRADIENT: ["gradient", "Gradient"], BKG_WAVE: ["wave", "Wave"], INVISIBILITY: ["spectral", "Spectral"], COLOR_OVER_SUBJECT: ["color", "Color"] };
 // Ring effects: Foundry's list for this world's ring and the bits picked, without the enabled bit. null with no actor.
 let ringFx = null, fxValue = null;
 function loadRingFx(id) {
@@ -3291,7 +3795,12 @@ function loadRingFx(id) {
   fxValue = ringFx ? ringFx.value : null;
   const list = $("fxList");
   list.replaceChildren(...(ringFx?.list ?? []).map((e) => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = e.label;
+    const [look, name] = FX_TILES[e.key] ?? ["other", e.label];
+    const b = document.createElement("button"); b.type = "button"; b.className = "fx-tile"; b.title = e.label; b.setAttribute("aria-label", e.label);
+    const m = document.createElement("span"); m.className = "fxm " + look;
+    if (look === "color") m.innerHTML = '<svg class="i"><use href="#i-token"/></svg>';
+    const t = document.createElement("span"); t.className = "fx-name"; t.textContent = name;
+    b.append(m, t);
     b.setAttribute("aria-pressed", String(!!(fxValue & e.bit)));
     b.onclick = () => {
       fxValue ^= e.bit; b.setAttribute("aria-pressed", String(!!(fxValue & e.bit)));
@@ -3376,7 +3885,7 @@ function syncRingFx() {
   $("fxLabel").title = $("fxList").title = "Foundry's ring animations for this actor. Saved to the token when you send.";
   // Shown only while the effects can't be used.
   $("fxHint").hidden = !off;
-  $("fxHint").textContent = "Not available while the ring is saved into the token image.";
+  $("fxHint").textContent = "Off while the ring is saved into the token";
 }
 const segPick = (key) => (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setMarker(key, v); };
 $("showMarker").onchange = (e) => setMarker("markerOn", e.target.checked);
@@ -3422,15 +3931,10 @@ $("tmSaveGo").onclick = async () => {
     st.textContent = "Couldn't save: " + (err?.message || err); st.className = "hint info send-status err";
   } finally { $("tmSaveGo").disabled = $("tmSaveCancel").disabled = false; }
 };
-$("tmOpen").onclick = () => showTab("tm");
-// Redraw, so the main preview's marker animates again.
-function closeTM() { showTab("studio"); }
-$("tmClose").onclick = closeTM;
-// Escape closes the Save dialog first, then Turn Markers.
+// Escape closes the Save dialog.
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("tm").hidden || !$("sendDlg").hidden) return;
-  if (!$("tmSaveDlg").hidden) closeTMSave(); else closeTM();
-  e.stopImmediatePropagation();
+  if (e.key !== "Escape" || $("tmSaveDlg").hidden) return;
+  closeTMSave(); e.stopImmediatePropagation();
 }, true);
 $("showGhost").onchange = (e) => { prefs.ghost = e.target.checked; savePrefs(); draw(); };
 $("size").onchange = (e) => { if (!cur) return; cur.size = e.target.value; markEdited(cur); };
@@ -3439,10 +3943,10 @@ $("showBox").onchange = (e) => { prefs.box = e.target.checked; savePrefs(); draw
 const CHECK_MODES = ["off", "alpha", "overlay"];
 if (!CHECK_MODES.includes(prefs.check)) prefs.check = "off";
 if (!["alpha", "overlay"].includes(prefs.checkLast)) prefs.checkLast = "alpha";
-prefs.checkColor = menuHex(prefs.checkColor) || "#ff00ff";
+prefs.checkColor = palHex(prefs.checkColor) || "#ff00ff";
 function setCheck(v) {
   prefs.check = v; if (v !== "off") prefs.checkLast = v;
-  setSeg("checkView", v); savePrefs(); draw();
+  setSeg("checkView", v); savePrefs(); draw(); syncSums();
 }
 setSeg("checkView", prefs.check); $("checkColor").value = prefs.checkColor;
 $("checkView").onclick = (e) => { const v = e.target.closest("button")?.dataset.v; if (v) setCheck(v); };
@@ -3589,7 +4093,7 @@ function bakeNote() {
   $("bakeInfo").hidden = !baking();
   $("bakeInfo").textContent = backOn() ? "The ring and background are saved into the token image."
     : ringCustom ? "The custom ring is saved into the token image." : "Dynamic rings are turned off, so the ring is saved into the token image.";
-  syncRingFx();
+  syncRingFx(); renderLook();
 }
 // The finished token, with the ring drawn in when withRing is set.
 function composeToken(it, size, withRing) {
@@ -3677,6 +4181,14 @@ function saveBlob(name, blob) {
 function markSaved(it) {
   it.saved = true; persistSoon(); const st = document.querySelector(`[data-id="${it.id}"] .st`);
   if (st) { st.textContent = "Saved"; st.className = "st saved"; }
+  syncStatus();
+}
+// Footer status for the open token: unsaved after an edit, saved after Save token.
+function syncStatus() {
+  const box = $("status");
+  box.hidden = !cur || cur.saved === undefined;
+  box.classList.toggle("saved", !!cur?.saved);
+  $("statusText").textContent = cur?.saved ? "Saved" : "Unsaved edits";
 }
 function checkWebp(blob) {
   if (blob.type !== "image/webp") { toast("This browser can't write WebP. Use Chrome or Edge.", true); return false; }
@@ -3796,7 +4308,6 @@ function drawCompareUi(T) {
 $("cmpClear").onclick = () => setCompare([]);
 
 // Foundry host
-let host = null, sendPortraitFile = null;
 function setActor(id) {
   if (!host) return;
   const a = id ? host.actor(id) : null;
@@ -3810,6 +4321,7 @@ function setActor(id) {
   filterActors();
   $("actorImg").src = a?.img ?? "";
   $("actorImg").style.visibility = a ? "visible" : "hidden";
+  syncActorName(a);
   host.selected(a?.id ?? "");
   // The Disposition pickers start at this actor's own disposition.
   disposition = a ? host.actorDisposition?.(a.id) ?? null : null; syncDisposition();
@@ -3829,9 +4341,15 @@ function refreshActors() {
   if (picked && !a) return setActor("");
   if (a && ![...sel.options].some((o) => o.value === a.id)) sel.add(new Option(a.name, a.id), packs);
   sel.value = picked;
-  if (a) $("actorImg").src = a.img;
+  if (a) { $("actorImg").src = a.img; syncActorName(a); }
   filterActors();
   if (!$("actorHits").hidden) showHits();
+}
+// The bar's name and the Send button follow the picked actor.
+function syncActorName(a) {
+  $("actorName").textContent = a?.name ?? "Choose an actor";
+  $("actorName").title = a?.name ?? "";
+  $("sendLabel").textContent = a ? `Send to ${a.name}` : "Send to actor";
 }
 // Hides actors that don't match the search. The first option and the picked actor stay.
 function filterActors() {
@@ -3922,9 +4440,9 @@ async function foundryRing(id) {
 }
 function attachHost(h, actorId) {
   host = h;
-  $("actorPick").hidden = false; $("sendActor").hidden = false; $("closeTool").hidden = !host.close; $("mapPrev").hidden = !host.previewStart; $("helpBtn").hidden = true;
-  $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
-  $("tabDr").hidden = !host.dynamicRings; $("tabTm").hidden = !host.turnMarkers;
+  $("actorPick").hidden = false; $("sendActor").hidden = false; $("closeTool").hidden = !host.close; $("mapPrev").hidden = !host.previewStart;
+  $("rbCreate").hidden = !host.uploadRing; $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
+  $("tabDr").hidden = !host.dynamicRings; $("edMarkerBtn").disabled = !host.turnMarkers;
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
   restorePack();
   const sel = $("actorSel");
@@ -4052,6 +4570,7 @@ $("sendPortraitFile").onchange = (e) => {
 };
 $("sendPortraitClear").onclick = () => { sendPortraitFile = null; syncSendPortrait(); };
 $("sendCancel").onclick = closeSend;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("ccDlg").hidden) { $("ccDone").click(); e.stopImmediatePropagation(); } }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sendDlg").hidden && !$("sendGo").disabled) { closeSend(); e.stopImmediatePropagation(); } }, true);
 $("sendGo").onclick = async () => {
   const st = $("sendStatus");
@@ -4130,21 +4649,26 @@ document.addEventListener("pointerdown", (e) => { if (!$("helpPop").hidden && !e
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("helpPop").hidden) toggleHelp(false); });
 // Settings tab: the module's settings from Foundry, saved as soon as they change.
 function renderSettings() {
+  $("setWorldList").after($("worldRingRow")); // out of the list before it refills
   const all = host?.settings?.() ?? [];
   fillSettings($("setWorldList"), all.filter((x) => x.world));
   fillSettings($("setClientList"), all.filter((x) => !x.world));
-  $("setWorld").hidden = !all.some((x) => x.world);
   const note = $("setNoWorld");
   note.textContent = !host ? "World settings are only available inside Foundry." : host.isGM ? "" : "World settings are changed by a GM.";
   note.hidden = !note.textContent;
   $("setLocks").hidden = !host?.sizeLocks;
+  // The world ring sits just above "Disable dynamic rings".
+  const ring = $("worldRingRow"); ring.hidden = !host?.dynamicRings;
+  const bake = $("setWorldList").querySelector('[data-key="bakeRings"]');
+  if (bake) bake.before(ring); else $("setWorldList").after(ring);
+  renderWorldRow();
 }
 function fillSettings(list, rows) {
   list.replaceChildren();
   for (const x of rows) {
-    const row = document.createElement("div"); row.className = "set-row";
-    const lbl = document.createElement("label"); lbl.htmlFor = "set-" + x.key; lbl.textContent = x.name;
-    const ctl = document.createElement("div"); ctl.className = "set-ctl";
+    const row = document.createElement("div"); row.className = "set-row" + (x.folder ? " stack" : ""); row.dataset.key = x.key;
+    const lbl = document.createElement("label"); lbl.className = "name"; lbl.htmlFor = "set-" + x.key; lbl.textContent = x.name;
+    const ctl = document.createElement("span"); ctl.className = "ctl-r";
     const input = document.createElement("input"); input.id = "set-" + x.key;
     if (x.type === "boolean") { input.type = "checkbox"; input.checked = !!x.value; }
     else {
@@ -4160,19 +4684,22 @@ function fillSettings(list, rows) {
         toast(`Saved: ${x.name}`);
       } catch (e) { toast(`Couldn't save ${x.name}: ${e?.message ?? e}`, true); renderSettings(); }
     };
-    ctl.append(input);
+    if (x.type === "boolean") { const sw = document.createElement("label"); sw.className = "switch"; sw.append(input); ctl.append(sw); }
+    else ctl.append(input);
     if (x.folder && host?.pickFolder) {
       const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Browse"; b.title = "Pick a folder";
       b.onclick = async () => { const path = await host.pickFolder(input.value); if (path != null) { input.value = path; input.onchange(); } };
       ctl.append(b);
     }
-    row.append(lbl, ctl);
-    if (x.hint) { const h = document.createElement("p"); h.className = "hint"; h.textContent = x.hint; row.append(h); }
+    row.append(lbl);
+    if (x.hint) { const h = document.createElement("p"); h.className = "note"; h.textContent = x.hint; row.append(h); }
+    row.append(ctl);
     list.append(row);
   }
 }
 $("setLocksBtn").onclick = () => host?.sizeLocks?.();
 $("setHelpDm").onclick = () => $("helpDm").click();
+$("setKeys").onclick = () => toggleHelp(true);
 $("helpDm").onclick = async () => {
   const name = ".mordecai";
   try { await navigator.clipboard.writeText(name); }
@@ -4255,8 +4782,8 @@ async function importEdit(text) {
 }
 function syncLoadEdits() {
   const n = host?.savedEdits?.($("actorSel").value) ?? 0;
-  $("loadEdits").hidden = !n;
-  $("loadEdits").textContent = n > 1 ? `Load Edits (${n})` : "Load Edits";
+  $("loadEdits").hidden = !host; $("loadEdits").disabled = !n;
+  $("loadEdits").textContent = n > 1 ? `Load edits (${n})` : "Load edits";
 }
 $("loadEdits").onclick = async () => {
   const btn = $("loadEdits"); btn.disabled = true;
@@ -4274,7 +4801,7 @@ $("loadEdits").onclick = async () => {
     toast(added ? `Loaded ${added} saved edit${added > 1 ? "s" : ""}.${missing ? ` ${missing} couldn't be found.` : ""}`
       : first ? "Those edits are already in the list." : "Couldn't load the saved edits. The files may have been moved or deleted.", !first);
   } catch (e) { toast("Couldn't load the saved edits: " + (e?.message || e), true); }
-  finally { btn.disabled = false; }
+  finally { syncLoadEdits(); }
 };
 
 // Faces tab: the picked actor's forms. Held changes per actor wait for the next send.

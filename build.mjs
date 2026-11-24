@@ -13,12 +13,11 @@ const id = TEST ? "feather-and-frame-test" : manifest.id;
 
 // 1. The tool page
 const ASSETS = {
-  "assets/discord-server.webp": "image/webp", "assets/discord-user.webp": "image/webp",
-  "assets/fonts/im-fell-english-sc.woff": "font/woff", "assets/fonts/alegreya-sans-400.woff": "font/woff",
-  "assets/fonts/alegreya-sans-500.woff": "font/woff", "assets/fonts/alegreya-sans-700.woff": "font/woff",
+  "assets/discord-server.webp": "image/webp", "assets/discord-user.webp": "image/webp", "assets/burnbininn-logo.png": "image/png",
+  "assets/fonts/Signika-latin.woff2": "font/woff2", "assets/fonts/CascadiaMono.ttf": "font/ttf",
 };
 // Font licenses: shipped, not used by the page.
-const EXTRA = ["LICENSE", "assets/fonts/OFL-im-fell-english-sc.txt", "assets/fonts/OFL-alegreya-sans.txt"];
+const EXTRA = ["LICENSE", "assets/fonts/OFL-signika.txt", "assets/fonts/OFL-cascadia-mono.txt"];
 // The help popup shows the version.
 const page = read("src/tool.html").toString();
 if (!page.includes("__FF_VERSION__")) throw new Error("src/tool.html has no __FF_VERSION__ for the help popup");

@@ -21,7 +21,7 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 ### Layout and themes (DRAFT)
 
 - **One window with tabs:** Studio, Rings & Backgrounds, Dynamic Rings, Turn Markers and Settings. These used to be separate pop-up windows.
-- **Modern and Classic themes:** Modern is the default. Classic keeps the 2.x look. Switch in the Settings tab.
+- **Palettes:** Graphite (default), Ember, Dusk and Custom. Pick one in the Settings tab. Custom colors lets you choose your own.
 
 ### Making the token
 
@@ -101,7 +101,7 @@ It makes the same ringed tokens as the module and saves them as WebP files. With
 
 This module makes no outside requests.
 
-The fonts, icons and images ship with the module. The two fonts, IM Fell English SC and Alegreya Sans, are under the SIL Open Font License; the license files are in `assets/fonts`.
+The fonts, icons and images ship with the module. The two fonts, Signika and Cascadia Mono, are under the SIL Open Font License.
 
 ## Credits
 
