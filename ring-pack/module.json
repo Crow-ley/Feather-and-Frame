@@ -1,0 +1,189 @@
+{
+  "id": "feather-and-frame-ring-pack",
+  "title": "Feather & Frame: Ring Pack",
+  "description": "Seven dynamic token rings for Feather & Frame, each with a matching background and turn marker: Gilded, Silver, Oak, Obsidian, Bone, Verdigris and Crimson. The rings and backgrounds also come as loose parts you can mix in the Rings & Backgrounds tab.",
+  "version": "1.0.0",
+  "authors": [
+    {
+      "name": "Crowley",
+      "url": "https://burnbininn.live",
+      "discord": ".mordecai"
+    }
+  ],
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "relationships": {
+    "requires": [
+      {
+        "id": "feather-and-frame",
+        "type": "module",
+        "manifest": "https://burnbininn.live/modules/feather-and-frame/module.json",
+        "compatibility": {
+          "minimum": "3.0.0"
+        }
+      }
+    ]
+  },
+  "url": "https://burnbininn.live/modules.html",
+  "manifest": "https://burnbininn.live/modules/feather-and-frame-ring-pack/module.json",
+  "download": "https://burnbininn.live/modules/feather-and-frame-ring-pack/feather-and-frame-ring-pack-1.0.0.zip",
+  "bugs": "https://discord.gg/HXHdzXR6mC",
+  "flags": {
+    "feather-and-frame": {
+      "pack": {
+        "rings": [
+          {
+            "id": "ffpack-gilded",
+            "label": "Gilded",
+            "spritesheet": "rings/ff-gilded.json"
+          },
+          {
+            "id": "ffpack-silver",
+            "label": "Silver",
+            "spritesheet": "rings/ff-silver.json"
+          },
+          {
+            "id": "ffpack-oak",
+            "label": "Oak",
+            "spritesheet": "rings/ff-oak.json"
+          },
+          {
+            "id": "ffpack-obsidian",
+            "label": "Obsidian",
+            "spritesheet": "rings/ff-obsidian.json"
+          },
+          {
+            "id": "ffpack-bone",
+            "label": "Bone",
+            "spritesheet": "rings/ff-bone.json"
+          },
+          {
+            "id": "ffpack-verdigris",
+            "label": "Verdigris",
+            "spritesheet": "rings/ff-verdigris.json"
+          },
+          {
+            "id": "ffpack-crimson",
+            "label": "Crimson",
+            "spritesheet": "rings/ff-crimson.json"
+          }
+        ],
+        "markers": [
+          {
+            "id": "ffpack-marker-gilded",
+            "label": "Gilded",
+            "src": "markers/ffm-gilded.webp"
+          },
+          {
+            "id": "ffpack-marker-silver",
+            "label": "Silver",
+            "src": "markers/ffm-silver.webp"
+          },
+          {
+            "id": "ffpack-marker-oak",
+            "label": "Oak",
+            "src": "markers/ffm-oak.webp"
+          },
+          {
+            "id": "ffpack-marker-obsidian",
+            "label": "Obsidian",
+            "src": "markers/ffm-obsidian.webp"
+          },
+          {
+            "id": "ffpack-marker-bone",
+            "label": "Bone",
+            "src": "markers/ffm-bone.webp"
+          },
+          {
+            "id": "ffpack-marker-verdigris",
+            "label": "Verdigris",
+            "src": "markers/ffm-verdigris.webp"
+          },
+          {
+            "id": "ffpack-marker-crimson",
+            "label": "Crimson",
+            "src": "markers/ffm-crimson.webp"
+          }
+        ],
+        "parts": {
+          "rings": [
+            {
+              "id": "gilded",
+              "name": "Gilded",
+              "src": "parts/rings/gilded.webp"
+            },
+            {
+              "id": "silver",
+              "name": "Silver",
+              "src": "parts/rings/silver.webp"
+            },
+            {
+              "id": "oak",
+              "name": "Oak",
+              "src": "parts/rings/oak.webp"
+            },
+            {
+              "id": "obsidian",
+              "name": "Obsidian",
+              "src": "parts/rings/obsidian.webp"
+            },
+            {
+              "id": "bone",
+              "name": "Bone",
+              "src": "parts/rings/bone.webp"
+            },
+            {
+              "id": "verdigris",
+              "name": "Verdigris",
+              "src": "parts/rings/verdigris.webp"
+            },
+            {
+              "id": "crimson",
+              "name": "Crimson",
+              "src": "parts/rings/crimson.webp"
+            }
+          ],
+          "backgrounds": [
+            {
+              "id": "ember",
+              "name": "Ember",
+              "src": "parts/backgrounds/ember.webp"
+            },
+            {
+              "id": "night",
+              "name": "Night Sky",
+              "src": "parts/backgrounds/night.webp"
+            },
+            {
+              "id": "parchment",
+              "name": "Parchment",
+              "src": "parts/backgrounds/parchment.webp"
+            },
+            {
+              "id": "void",
+              "name": "Arcane Void",
+              "src": "parts/backgrounds/void.webp"
+            },
+            {
+              "id": "crypt",
+              "name": "Crypt Fog",
+              "src": "parts/backgrounds/crypt.webp"
+            },
+            {
+              "id": "sea",
+              "name": "Deep Sea",
+              "src": "parts/backgrounds/sea.webp"
+            },
+            {
+              "id": "blood",
+              "name": "Blood Smoke",
+              "src": "parts/backgrounds/blood.webp"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

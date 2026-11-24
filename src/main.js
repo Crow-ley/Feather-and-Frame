@@ -36,6 +36,10 @@ Hooks.once("init", () => {
   game.settings.register(ID, "applyRing", { scope: "world", config: false, type: String, default: "" });
   // This world's copy of the shared turn marker list.
   game.settings.register(ID, "turnMarkers", { scope: "world", config: false, type: Array, default: [] });
+  // Listed only while a ring pack module is on.
+  const pack = !!packModules().length;
+  reg("packRings", { config: pack, name: "Ring pack: dynamic rings", hint: "Lists the finished dynamic rings from your ring pack in Foundry's Dynamic Token Ring setting and the Dynamic Rings tab. Takes effect after a reload. The world's current ring stays available either way.", type: Boolean, default: true });
+  reg("packMarkers", { config: pack, name: "Ring pack: turn markers", hint: "Lists the turn markers from your ring pack in the Turn Markers tab. Tokens that already use one keep it.", type: Boolean, default: true });
 });
 
 // Apply & Reload: Foundry only registers rings while loading, so the id waits in applyRing.
@@ -48,20 +52,48 @@ Hooks.once("ready", async () => {
   foundry.utils.debouncedReload();
 });
 
-// Rings and turn markers that ship with the module. They never go on the shared lists.
-const BUILTIN = [["gilded", "Gilded"], ["silver", "Silver"], ["oak", "Oak"], ["obsidian", "Obsidian"], ["bone", "Bone"], ["verdigris", "Verdigris"], ["crimson", "Crimson"]];
-const BUILTIN_RINGS = BUILTIN
-  .map(([k, label]) => ({ id: `ff-${k}`, label, spritesheet: `modules/${ID}/assets/rings/ff-${k}.json` }));
-const BUILTIN_MARKERS = BUILTIN
-  .map(([k, label]) => ({ id: `ffm-${k}`, label, src: `modules/${ID}/assets/turn-markers/ffm-${k}.webp` }));
-// An uploaded ring or marker with the same id takes the place of the built-in one.
-const builtinRings = () => BUILTIN_RINGS.filter((b) => !validRings(game.settings.get(ID, "rings")).some((r) => r.id === b.id));
-const builtinMarkers = (list) => BUILTIN_MARKERS.filter((b) => !list.some((m) => m.id === b.id));
+// Ring packs: active modules that list rings, turn markers and loose parts under flags[PACK_KEY].pack
+// in their module.json. Paths are relative to the pack's folder. They never go on the shared lists.
+const MORE_RINGS = "https://burnbininn.live/modules.html";
+// The flag key packs use. Fixed, since the test build swaps ID.
+const PACK_KEY = "feather-and-frame";
+const PACK_ITEM = /^[\w-]{1,64}$/;
+const packModules = () => [...game.modules].filter((m) => m.active && m.id !== ID && m.flags?.[PACK_KEY]?.pack && typeof m.flags[PACK_KEY].pack === "object");
+let packCache = null;
+function ringPacks() {
+  if (packCache) return packCache;
+  const out = { rings: [], markers: [], parts: { rings: [], backs: [] } };
+  const list = (a) => (Array.isArray(a) ? a : []);
+  for (const mod of packModules()) {
+    const p = mod.flags[PACK_KEY].pack;
+    const path = (s, ext) => (typeof s === "string" && !s.startsWith("/") && pathOk(s, ext) ? `modules/${mod.id}/${s}` : null);
+    for (const r of list(p.rings)) {
+      const sheet = path(r?.spritesheet, /\.json$/i);
+      if (sheet && PACK_ITEM.test(r.id) && r.label) out.rings.push({ id: String(r.id), label: String(r.label), spritesheet: sheet });
+    }
+    for (const m of list(p.markers)) {
+      const src = path(m?.src, MARKER_PATH);
+      if (src && PACK_ITEM.test(m.id) && m.label) out.markers.push({ id: String(m.id), label: String(m.label), src });
+    }
+    for (const [from, to] of [["rings", "rings"], ["backgrounds", "backs"]]) for (const x of list(p.parts?.[from])) {
+      const src = path(x?.src, /\.(webp|png)$/i);
+      // The module id keeps a pack part's id apart from saved ones, which never hold a colon.
+      if (src && PACK_ITEM.test(x.id) && x.name) out.parts[to].push({ id: `${mod.id}:${x.id}`, name: String(x.name), src });
+    }
+  }
+  return (packCache = out);
+}
+// An uploaded ring or marker with the same id takes the place of a pack's. A hidden ring stays while it's the world's ring.
+function packRings() {
+  const mine = validRings(game.settings.get(ID, "rings")), world = game.settings.get("core", "dynamicTokenRing"), show = game.settings.get(ID, "packRings");
+  return ringPacks().rings.filter((b) => !mine.some((r) => r.id === b.id) && (show || b.id === world));
+}
+const packMarkers = (list) => (game.settings.get(ID, "packMarkers") ? ringPacks().markers.filter((b) => !list.some((m) => m.id === b.id)) : []);
 
 // Foundry only takes new rings during this hook.
 Hooks.once("initializeDynamicTokenRingConfig", (ringConfig) => {
   const RingData = foundry.canvas.placeables.tokens.DynamicRingData;
-  for (const r of [...builtinRings(), ...validRings(game.settings.get(ID, "rings"))]) {
+  for (const r of [...packRings(), ...validRings(game.settings.get(ID, "rings"))]) {
     try { ringConfig.addConfig(r.id, new RingData({ id: r.id, label: r.label, spritesheet: r.spritesheet })); }
     catch (e) { console.warn(`${TITLE} | Couldn't add ring "${r.label}"`, e); }
   }
@@ -140,8 +172,8 @@ async function removeRing(id) {
 function dynamicRings() {
   const rc = CONFIG.Token.ring, world = game.settings.get("core", "dynamicTokenRing");
   const mine = validRings(game.settings.get(ID, "rings"));
-  const own = builtinRings().map((r) => r.id);
-  const list = Object.entries(rc.configLabels).map(([id, label]) => ({ id, label: game.i18n.localize(label), mine: mine.some((r) => r.id === id), builtin: own.includes(id), world: id === world }));
+  const own = packRings().map((r) => r.id);
+  const list = Object.entries(rc.configLabels).map(([id, label]) => ({ id, label: game.i18n.localize(label), mine: mine.some((r) => r.id === id), pack: own.includes(id), world: id === world }));
   for (const r of mine) if (!rc.configIDs.includes(r.id)) list.push({ id: r.id, label: r.label, mine: true, world: false, waiting: true });
   return list;
 }
@@ -227,14 +259,15 @@ async function knownMarker(src) {
   if (!path) return false;
   if (path === stripV(worldMarker().src)) return true;
   const list = (canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null) ?? validMarkers(game.settings.get(ID, "turnMarkers"));
-  return [...builtinMarkers(list), ...list].some((m) => stripV(m.src) === path);
+  // A pack's markers count even while hidden, so tokens that use one keep it.
+  return [...ringPacks().markers, ...list].some((m) => stripV(m.src) === path);
 }
 // The world default and the saved markers, for the tool page.
 async function turnMarkers() {
   const shared = canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null;
   const list = shared ?? validMarkers(game.settings.get(ID, "turnMarkers"));
-  const builtin = builtinMarkers(list).map((m) => ({ ...m, url: fullUrl(m.src) }));
-  return { world: worldMarker(), builtin, list: list.map((m) => ({ ...m, url: fullUrl(m.src) })), canUpload: canUploadMarkers(), canRemove: game.user.isGM };
+  const pack = packMarkers(list).map((m) => ({ ...m, url: fullUrl(m.src) }));
+  return { world: worldMarker(), pack, list: list.map((m) => ({ ...m, url: fullUrl(m.src) })), canUpload: canUploadMarkers(), canRemove: game.user.isGM };
 }
 async function uploadMarker({ name, image, type, animation, disposition }) {
   if (!canUploadMarkers()) throw new Error("uploading turn markers needs Foundry's Upload New Files and Use File Browser permissions");
@@ -649,6 +682,11 @@ class FeatherFrameApp extends ApplicationV2 {
       ringImageFor: game.user.isGM ? (id, actorId, size, ownColors) => ringImageFor(id, getActor(actorId), size, ownColors !== false) : null,
       removeRing: (id) => removeRing(id),
       turnMarkers: () => turnMarkers(),
+      // A pack's loose rings and backgrounds for Rings & Backgrounds, or where to get one.
+      ringPack: () => {
+        const { parts } = ringPacks(), url = (p) => ({ ...p, url: fullUrl(p.src) });
+        return { active: !!packModules().length, more: MORE_RINGS, rings: parts.rings.map(url), backs: parts.backs.map(url) };
+      },
       uploadMarker: (opts) => uploadMarker(opts),
       removeMarker: game.user.isGM ? (id) => removeMarker(id) : null,
       disposition: (id, value) => { const a = getActor(id), v = validDisposition(value); return v === null ? dispositionColor(a) : dispositionColor(a, v); },
@@ -1736,7 +1774,12 @@ async function recutActor(actor, tool, sheet) {
 }
 
 // Rebuilds the actors that need it. Hopeless ones lose their note; failed ones are tried again next load.
+let missingRingWarned = false;
 async function recutTokens(actors) {
+  if (!CONFIG.Token.ring.configIDs.includes(game.settings.get("core", "dynamicTokenRing"))) {
+    if (!missingRingWarned) { missingRingWarned = true; ui.notifications.warn(`${TITLE}: the world's ring isn't available (likely a ring pack that's off), so tokens weren't rebuilt. Turn the pack back on or pick another ring.`); }
+    return;
+  }
   const sheet = ringSheetPath();
   if (!sheet) return;
   const todo = actors.filter((a) => !a.pack && needsRecut(a, sheet));

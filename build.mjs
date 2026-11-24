@@ -32,7 +32,7 @@ for (const [a, type] of Object.entries(ASSETS)) standalone = standalone.split(`"
 // 2. The module folder. Script and style names carry the version, so Foundry never runs a cached copy.
 const out = join(root, "dist", id);
 rmSync(TEST ? out : join(root, "dist"), { recursive: true, force: true });
-for (const d of ["scripts", "styles", "assets/fonts", "assets/rings", "assets/turn-markers"]) mkdirSync(join(out, d), { recursive: true });
+for (const d of ["scripts", "styles", "assets/fonts"]) mkdirSync(join(out, d), { recursive: true });
 
 let mainJs = read("src/main.js").toString();
 if (TEST) {
@@ -52,9 +52,7 @@ if (TEST) {
 writeFileSync(join(out, "scripts", `main-${v}.js`), TEST ? mainJs : read("src/main.js"));
 writeFileSync(join(out, "styles", `ccs-${v}.css`), read("src/ccs.css"));
 writeFileSync(join(out, "tool.html"), wrap(source));
-// Built-in rings and turn markers ship in the module only.
-const BUILTIN = ["rings", "turn-markers"].flatMap((d) => readdirSync(join(root, "assets", d)).map((f) => `assets/${d}/${f}`));
-for (const a of [...Object.keys(ASSETS), ...EXTRA, ...BUILTIN]) writeFileSync(join(out, a), read(a));
+for (const a of [...Object.keys(ASSETS), ...EXTRA]) writeFileSync(join(out, a), read(a));
 
 if (TEST) {
   // No manifest or download link, so Foundry never tries to update it.

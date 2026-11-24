@@ -40,7 +40,7 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 - **Rings & Backgrounds tab:** pick, upload, size and remove your saved rings and backgrounds in one place, with a large preview of your token.
 - **Color ring:** add a plain ring inside a saved ring. It takes Foundry's ring color, damage flashes and pulses while the ring art keeps its own colors.
 - **Ring tint** for saved rings: tint the band between two edges, or only the color ring. Tokens with the ring baked in keep the tint.
-- **Seven included rings and turn markers:** Gilded, Silver, Oak, Obsidian, Bone, Verdigris and Crimson come with the module, each with its own background. They appear in Foundry's Dynamic Token Ring setting, the Dynamic Rings tab and the Turn Markers tab, and can't be removed.
+- **Ring packs:** a ring pack module's dynamic rings, loose rings and backgrounds, and turn markers show up in the Dynamic Rings, Rings & Backgrounds and Turn Markers tabs, with settings to hide them. Without one, a More Rings button links to burnbininn.live, where the Feather & Frame Ring Pack is a separate download.
 - **Combine custom rings and backgrounds into dynamic rings**, built into Foundry.
 - **Dynamic Rings tab (GM):** see every ring in Foundry's list on your token, set one as the world's ring, and remove your custom ones. Preview dynamic tint shows them in the actor's own ring colors.
 - **Inner ring overhang** for dynamic rings.

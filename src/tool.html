@@ -212,6 +212,8 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .rb-sec h3 { flex: 1; margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
 .rb-size { order: 1; flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
+.rb-pack { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+a.btn { color: inherit; text-decoration: none; }
 #dr .rb-sec { justify-content: flex-start; gap: 16px; }
 #dr .rb-sec h3 { flex: none; }
 .rb-size .label { white-space: nowrap; }
@@ -887,6 +889,10 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyM
         <button class="btn line" id="rbCreate" hidden>Create Dynamic Ring</button>
       </div>
       <div class="rb-lists">
+        <div class="rb-pack" id="rbPackRow" hidden>
+          <label class="check" id="rbPackShow" hidden title="Shows the rings and backgrounds from your ring pack in these lists. This only changes your own view."><input type="checkbox" id="rbShowPack" checked> Show Ring Pack</label>
+          <a class="btn" id="rbMore" target="_blank" rel="noopener" hidden title="Opens burnbininn.live, where you can get the Feather &amp; Frame Ring Pack">More Rings</a>
+        </div>
         <div class="rb-sec"><h3>Saved Rings</h3>
           <div class="rb-size"><label class="label" for="rbRingScale">Ring scale <span id="rbRingScaleVal">100%</span></label>
             <input type="range" id="rbRingScale" min="50" max="160" step="1" value="100"></div>
@@ -918,7 +924,8 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyM
       </div>
       <div class="rb-lists">
         <div class="rb-sec"><h3>Dynamic Rings</h3>
-          <label class="check" title="Colors the rings with this actor's own ring and background colors"><input type="checkbox" id="drTint"> Preview dynamic tint</label></div>
+          <label class="check" title="Colors the rings with this actor's own ring and background colors"><input type="checkbox" id="drTint"> Preview dynamic tint</label>
+          <a class="btn" id="drMore" target="_blank" rel="noopener" hidden title="Opens burnbininn.live, where you can get the Feather &amp; Frame Ring Pack">More Rings</a></div>
         <p class="hint">The rings in Foundry's Dynamic Token Rings setting. Making one the world's ring reloads Foundry. Only rings created here can be removed. They're shared by every world on this server, so removing one takes it off every world's list after their next reload, and a world using it goes back to Foundry's Steel ring. Its .json and .webp files stay in the ring spritesheet folder.</p>
         <div class="lib-grid" id="drRings"></div>
       </div>
@@ -1183,7 +1190,7 @@ const TINT = { tintOn: true, tintStart: 86, tintEnd: 100, tintColor: "#ffffff", 
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
 // Turn marker controls. markerColor is "tint" or "disposition".
 const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
-let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", menuBg: "", menuAccent: "", ...TINT, ...BAND, ...MARKER };
+let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, showPack: true, packAdjust: {}, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", menuBg: "", menuAccent: "", ...TINT, ...BAND, ...MARKER };
 let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null, ringIsFoundry = false;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
@@ -1219,6 +1226,39 @@ function loadRing(src, custom) {
   };
   im.onerror = () => { if (custom) { toast("Couldn't read that ring image.", true); loadRing(defaultRing, false); } };
   im.src = src;
+}
+// Ring pack parts (inside Foundry): the host lists them, and their ids hold a colon, which saved ones never do.
+let packInfo;
+const packList = () => { if (packInfo === undefined && host) packInfo = host.ringPack?.() ?? null; return packInfo ?? null; };
+// A pack's ring or background picked last time, waiting for the host.
+const packWant = { rings: null, backs: null };
+const packBlobs = new Map();
+// A pack part as a library record. Tweaks to it live in prefs.packAdjust.
+async function packRec(kind, p) {
+  let blob = packBlobs.get(p.id);
+  if (!blob) {
+    try { const res = await fetch(p.url); if (!res.ok) throw new Error(res.status); blob = await res.blob(); packBlobs.set(p.id, blob); }
+    catch (e) { toast("Couldn't load " + p.name + " from the ring pack.", true); return null; }
+  }
+  const saved = (prefs.packAdjust ||= {})[p.id] ?? {}, rec = { id: p.id, name: p.name, blob, pack: true, scale: saved.scale ?? 100 };
+  if (kind === "backs") return rec;
+  // Scale 100 matches the pack's finished rings. The tint band is fitted like an upload.
+  const tint = saved.tint ?? (await fitRing(blob))?.tint;
+  return { ...rec, fit: 100, ...(tint && { tint }), ...(saved.band && { band: saved.band }) };
+}
+async function restorePack() {
+  const info = packList();
+  if (!info) return;
+  $("rbPackRow").hidden = false; $("rbPackShow").hidden = !info.active;
+  $("rbMore").hidden = $("drMore").hidden = info.active;
+  $("rbMore").href = $("drMore").href = info.more;
+  $("rbShowPack").checked = prefs.showPack !== false;
+  for (const [kind, use] of [["rings", useRing], ["backs", useBack]]) {
+    const id = packWant[kind]; packWant[kind] = null;
+    if (!id) continue;
+    const p = info[kind].find((x) => x.id === id);
+    use((p && (await packRec(kind, p))) || null);
+  }
 }
 // Ring library (IndexedDB)
 const RingDB = {
@@ -1285,6 +1325,7 @@ function rememberRingSettings() {
   ringRec.scale = prefs.ringScale;
   ringRec.tint = Object.fromEntries(Object.keys(TINT).map((k) => [k, prefs[k]]));
   ringRec.band = Object.fromEntries(Object.keys(BAND).map((k) => [k, prefs[k]]));
+  if (ringRec.pack) { (prefs.packAdjust ||= {})[ringRec.id] = { scale: ringRec.scale, tint: ringRec.tint, band: ringRec.band }; savePrefs(); return; }
   clearTimeout(ringSaveT); ringSaveT = setTimeout(() => RingDB.put(ringRec).catch(() => {}), 300);
 }
 // What each kind of saved item is called in the cards' messages.
@@ -1306,12 +1347,17 @@ async function fillLib(grid, kind) {
     const c = document.createElement("div"); c.className = "lib-card"; c.setAttribute("aria-current", current);
     const pic = document.createElement("button"); pic.className = "pic"; if (url) pic.style.backgroundImage = `url("${url}")`;
     pic.title = "Use this " + what; pic.setAttribute("aria-label", "Use " + name);
-    pic.onclick = () => { use(rec); toast("Using " + name); };
+    pic.onclick = async () => {
+      const r = rec?.pack ? await packRec(kind, rec) : rec;
+      if (rec?.pack && !r) return;
+      use(r); toast("Using " + name);
+    };
     if (current) pic.append(libBadge("In Use", true));
+    else if (rec?.pack) pic.append(libBadge("Ring Pack"));
     const meta = document.createElement("div"); meta.className = "lib-meta";
     const row = document.createElement("div"); row.className = "lib-acts";
     const btn = document.createElement("button"); btn.className = "btn use"; btn.textContent = current ? "In Use" : "Use"; btn.onclick = pic.onclick;
-    if (rec) {
+    if (rec && !rec.pack) {
       const nm = document.createElement("input"); nm.type = "text"; nm.value = rec.name; nm.setAttribute("aria-label", what + " name");
       nm.onchange = () => { rec.name = nm.value.trim() || rec.name; RingDB.put(rec, kind).catch(() => {}); };
       const del = document.createElement("button"); del.className = "btn";
@@ -1329,6 +1375,7 @@ async function fillLib(grid, kind) {
   };
   if (kind === "rings") card(host ? "Foundry ring" : "Default ring", defaultRing, !ringRec, null);
   else card("No background", null, !backRec, null);
+  for (const p of prefs.showPack !== false ? packList()?.[kind] ?? [] : []) card(p.name, p.url, inUse?.id === p.id, { ...p, pack: true });
   for (const r of recs) {
     const url = URL.createObjectURL(r.blob); libUrls[kind].push(url);
     card(r.name, url, inUse?.id === r.id, r);
@@ -1404,6 +1451,7 @@ async function addRingFile(f) {
 }
 (async () => {
   if (BACKGROUND) return;
+  if (prefs.ringId?.includes(":")) { packWant.rings = prefs.ringId; loadRing(defaultRing, false); return; }
   try {
     if (prefs.ringId) { const rec = await RingDB.get(prefs.ringId); if (rec) { useRing(rec); return; } }
   } catch (e) { /* storage unavailable */ }
@@ -1480,6 +1528,7 @@ let backSaveT = 0;
 function rememberBackSettings() {
   if (!backRec) return;
   backRec.scale = prefs.backScale;
+  if (backRec.pack) { (prefs.packAdjust ||= {})[backRec.id] = { scale: backRec.scale }; savePrefs(); return; }
   clearTimeout(backSaveT); backSaveT = setTimeout(() => RingDB.put(backRec, "backs").catch(() => {}), 300);
 }
 async function addBackFile(f) {
@@ -1489,6 +1538,7 @@ async function addBackFile(f) {
 }
 (async () => {
   if (BACKGROUND) return;
+  if (prefs.backId?.includes(":")) { packWant.backs = prefs.backId; return; }
   try { const rec = prefs.backId && (await RingDB.get(prefs.backId, "backs")); if (rec) useBack(rec); } catch (e) { /* storage unavailable */ }
 })();
 // A background is only drawn with a saved ring.
@@ -2808,6 +2858,7 @@ $("backFile").onchange = (e) => {
 };
 $("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.target.value);
 $("rbBackReset").onclick = () => setBackScale(100);
+$("rbShowPack").onchange = (e) => { prefs.showPack = e.target.checked; savePrefs(); renderRB(); };
 $("rbOpen").onclick = () => showTab("rb");
 $("rbClose").onclick = () => showTab("studio");
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
@@ -2837,7 +2888,7 @@ function renderDR() {
     else if (r.waiting) pic.append(libBadge("After Reload"));
     const nm = document.createElement("div"); nm.className = "lib-name"; nm.textContent = r.label;
     const tags = document.createElement("div"); tags.className = "hint info lib-tags";
-    tags.textContent = [r.world && "World ring", r.mine ? "Custom" : r.builtin ? "Included" : "Foundry", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
+    tags.textContent = [r.world && "World ring", r.mine ? "Custom" : r.pack ? "Ring Pack" : "Foundry", r.waiting && "New, in Foundry's list after a reload"].filter(Boolean).join(" · ");
     const row = document.createElement("div"); row.className = "lib-acts";
     const use = document.createElement("button"); use.className = "btn use";
     if (r.world) { use.textContent = "World Ring"; use.disabled = true; }
@@ -2928,9 +2979,9 @@ $("drClose").onclick = () => showTab("studio");
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("dr").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
 // Turn Markers (inside Foundry). prefs.markerId is the picked marker; none means the world default.
-let tmData = null; // { world, builtin, list, canUpload, canRemove }
+let tmData = null; // { world, pack, list, canUpload, canRemove }
 const isVideo = (src) => /\.(webm|mp4|m4v|ogv)(\?|$)/i.test(src || "");
-const tmAll = () => [...tmData.builtin, ...tmData.list];
+const tmAll = () => [...tmData.pack, ...tmData.list];
 const tmPick = () => (tmData ? tmAll().find((m) => m.id === prefs.markerId) ?? tmData.world : null);
 // A video marker goes out as it is, so its size and own tint don't apply.
 const markerIsVideo = () => isVideo(tmPick()?.url);
@@ -2980,7 +3031,7 @@ function renderTM() {
     c.append(pic, meta); grid.append(c);
   };
   card(tmData.world, false);
-  for (const m of tmData.builtin) card(m, true, false);
+  for (const m of tmData.pack) card(m, true, false);
   for (const m of tmData.list) card(m, true);
   $("tmPicked").textContent = tmPick()?.label ?? "";
   drawTM(); tmCardPics();
@@ -3875,6 +3926,7 @@ function attachHost(h, actorId) {
   $("rbCreate").hidden = !host.uploadRing; $("drRow").hidden = !host.dynamicRings; $("tmRow").hidden = $("markerShowRow").hidden = !host.turnMarkers; bakeNote();
   $("tabDr").hidden = !host.dynamicRings; $("tabTm").hidden = !host.turnMarkers;
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
+  restorePack();
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
   setActor(actorId || "");

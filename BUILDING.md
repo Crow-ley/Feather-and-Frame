@@ -8,6 +8,7 @@
 - `src/ccs.css`: styles for the Foundry window and the sheet buttons.
 - `assets/`: the icon, the two Discord pictures, and in `assets/fonts` the two fonts (Latin subsets as .woff) with their SIL Open Font License files. There is no ring image: inside Foundry the tool uses the ring picked in Foundry's Dynamic Token Ring setting, and the standalone page draws a plain ring in code.
 - `build.mjs`: the build script.
+- `ring-pack/`: the Feather & Frame: Ring Pack, a separate module with its own `build.mjs` and README. It is only hosted on burnbininn.live and never goes into Feather & Frame's own build.
 
 ## Build
 
