@@ -1,6 +1,6 @@
 // Builds the Foundry module and the standalone page from src/ into dist/. Run: node build.mjs
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync } from "node:fs";
+import { join, relative, dirname } from "node:path";
 
 const root = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const read = (p) => readFileSync(join(root, p));
@@ -53,18 +53,37 @@ writeFileSync(join(out, "styles", `ccs-${v}.css`), read("src/ccs.css"));
 writeFileSync(join(out, "tool.html"), wrap(source));
 for (const a of [...Object.keys(ASSETS), ...EXTRA]) writeFileSync(join(out, a), read(a));
 
+// The bundled ring pack: ring-pack/'s art goes in pack/, listed in our own flags so main.js loads it like a pack module.
+const packSrc = JSON.parse(read("ring-pack/module.json")).flags["feather-and-frame"].pack;
+const inPack = (p) => "pack/" + p;
+const packFiles = ["TERMS.txt"];
+const moved = (list, key) => list.map((x) => { packFiles.push(x[key]); return { ...x, [key]: inPack(x[key]) }; });
+const pack = {
+  rings: moved(packSrc.rings, "spritesheet"),
+  markers: moved(packSrc.markers, "src"),
+  parts: { rings: moved(packSrc.parts.rings, "src"), backgrounds: moved(packSrc.parts.backgrounds, "src") },
+};
+for (const r of packSrc.rings) packFiles.push(r.spritesheet.replace(/\.json$/, ".webp"));
+for (const f of packFiles) {
+  const data = read(join("ring-pack", f));
+  if (f.endsWith(".webp") && !data.includes("burnbininn.live")) throw new Error(`ring-pack/${f} has no credit tags. Run python tools/credit.py in ring-pack`);
+  mkdirSync(dirname(join(out, inPack(f))), { recursive: true });
+  copyFileSync(join(root, "ring-pack", f), join(out, inPack(f)));
+}
+const flags = { ...manifest.flags, "feather-and-frame": { ...manifest.flags?.["feather-and-frame"], pack } };
+
 if (TEST) {
   // No manifest or download link, so Foundry never tries to update it.
   const { url, manifest: m, download: d, changelog, bugs, readme, ...rest } = manifest;
   const authors = manifest.authors.map(({ url: u, ...a }) => a);
-  const test = { ...rest, id, title: "Feather & Frame 3.0 (test)", authors, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
+  const test = { ...rest, id, title: "Feather & Frame 3.0 (test)", authors, flags, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
   writeFileSync(join(out, "module.json"), JSON.stringify(test, null, 2) + "\n");
   console.log(`Built ${test.title} ${v} in dist/${id}/`);
   process.exit(0);
 }
 // The download link names this version's zip; the manifest link has no version.
 const download = manifest.download.replace(/feather-and-frame-[\d.]+\.zip$/, `feather-and-frame-${v}.zip`);
-const built = { ...manifest, download, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
+const built = { ...manifest, download, flags, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
 const manifestText = JSON.stringify(built, null, 2) + "\n";
 writeFileSync(join(out, "module.json"), manifestText);
 writeFileSync(join(root, "dist", "module.json"), manifestText);

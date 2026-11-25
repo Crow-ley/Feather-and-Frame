@@ -36,7 +36,7 @@ Hooks.once("init", () => {
   game.settings.register(ID, "applyRing", { scope: "world", config: false, type: String, default: "" });
   // This world's copy of the shared turn marker list.
   game.settings.register(ID, "turnMarkers", { scope: "world", config: false, type: Array, default: [] });
-  // Listed only while a ring pack module is on.
+  // Always listed: the module bundles its own ring pack.
   const pack = !!packModules().length;
   reg("packRings", { config: pack, name: "Ring pack: dynamic rings", hint: "Lists the finished dynamic rings from your ring pack in Foundry's Dynamic Token Ring setting and the Dynamic Rings tab. Takes effect after a reload. The world's current ring stays available either way.", type: Boolean, default: true });
   reg("packMarkers", { config: pack, name: "Ring pack: turn markers", hint: "Lists the turn markers from your ring pack in the Turn Markers tab. Tokens that already use one keep it.", type: Boolean, default: true });
@@ -52,33 +52,36 @@ Hooks.once("ready", async () => {
   foundry.utils.debouncedReload();
 });
 
-// Ring packs: active modules that list rings, turn markers and loose parts under flags[PACK_KEY].pack
-// in their module.json. Paths are relative to the pack's folder. They never go on the shared lists.
+// Ring packs: this module's own bundled pack, then active modules that list rings, turn markers and loose parts
+// under flags[PACK_KEY].pack in their module.json. Paths are relative to the pack's folder. They never go on the shared lists.
 const MORE_RINGS = "https://burnbininn.live/modules.html";
 // The flag key packs use. Fixed, since the test build swaps ID.
 const PACK_KEY = "feather-and-frame";
 const PACK_ITEM = /^[\w-]{1,64}$/;
-const packModules = () => [...game.modules].filter((m) => m.active && m.id !== ID && m.flags?.[PACK_KEY]?.pack && typeof m.flags[PACK_KEY].pack === "object");
+const packModules = () => [...game.modules].filter((m) => m.active && m.flags?.[PACK_KEY]?.pack && typeof m.flags[PACK_KEY].pack === "object")
+  .sort((a, b) => (b.id === ID) - (a.id === ID));
 let packCache = null;
 function ringPacks() {
   if (packCache) return packCache;
   const out = { rings: [], markers: [], parts: { rings: [], backs: [] } };
   const list = (a) => (Array.isArray(a) ? a : []);
+  // The first pack to list an id keeps it, so the bundled pack wins over the old Ring Pack module.
+  const seen = new Set(), first = (kind, id) => !seen.has(kind + "|" + id) && seen.add(kind + "|" + id);
   for (const mod of packModules()) {
     const p = mod.flags[PACK_KEY].pack;
     const path = (s, ext) => (typeof s === "string" && !s.startsWith("/") && pathOk(s, ext) ? `modules/${mod.id}/${s}` : null);
     for (const r of list(p.rings)) {
       const sheet = path(r?.spritesheet, /\.json$/i);
-      if (sheet && PACK_ITEM.test(r.id) && r.label) out.rings.push({ id: String(r.id), label: String(r.label), spritesheet: sheet });
+      if (sheet && PACK_ITEM.test(r.id) && r.label && first("ring", r.id)) out.rings.push({ id: String(r.id), label: String(r.label), spritesheet: sheet });
     }
     for (const m of list(p.markers)) {
       const src = path(m?.src, MARKER_PATH);
-      if (src && PACK_ITEM.test(m.id) && m.label) out.markers.push({ id: String(m.id), label: String(m.label), src });
+      if (src && PACK_ITEM.test(m.id) && m.label && first("marker", m.id)) out.markers.push({ id: String(m.id), label: String(m.label), src });
     }
     for (const [from, to] of [["rings", "rings"], ["backgrounds", "backs"]]) for (const x of list(p.parts?.[from])) {
       const src = path(x?.src, /\.(webp|png)$/i);
       // The module id keeps a pack part's id apart from saved ones, which never hold a colon.
-      if (src && PACK_ITEM.test(x.id) && x.name) out.parts[to].push({ id: `${mod.id}:${x.id}`, name: String(x.name), src });
+      if (src && PACK_ITEM.test(x.id) && x.name && first(to, x.id)) out.parts[to].push({ id: `${mod.id}:${x.id}`, name: String(x.name), src });
     }
   }
   return (packCache = out);
@@ -267,7 +270,12 @@ async function turnMarkers() {
   const shared = canUploadMarkers() ? await readSharedMarkers().catch(() => null) : null;
   const list = shared ?? validMarkers(game.settings.get(ID, "turnMarkers"));
   const pack = packMarkers(list).map((m) => ({ ...m, url: fullUrl(m.src) }));
-  return { world: worldMarker(), pack, list: list.map((m) => ({ ...m, url: fullUrl(m.src) })), canUpload: canUploadMarkers(), canRemove: game.user.isGM };
+  return { world: worldMarker(), pack, list: list.map((m) => ({ ...m, url: fullUrl(m.src) })), canUpload: canUploadMarkers(), canRemove: game.user.isGM, size: markerDrawScale() };
+}
+// How big this world draws turn markers, times the token: Foundry's 1.5, or Better Turn Markers' Scale setting.
+function markerDrawScale() {
+  const s = game.modules.get("better-turn-markers")?.active ? Number(CONFIG.Combat.settings.turnMarker?.scale) : NaN;
+  return s > 0 && s <= 5 ? s : 1.5;
 }
 async function uploadMarker({ name, image, type, animation, disposition }) {
   if (!canUploadMarkers()) throw new Error("uploading turn markers needs Foundry's Upload New Files and Use File Browser permissions");
@@ -407,15 +415,18 @@ function ringColour(own, frameColour, sheetColour) {
 // "band" and "bandBg": only the coloured band, in the ring or background colour. The last few are kept.
 const ringImages = new Map();
 const RING_IMAGES_KEPT = 12;
+function ringFrame(sheet, grid) {
+  const rings = Object.entries(sheet.frames).filter(([n]) => !n.includes("-bkg") && !n.includes("-msk"))
+    .sort((a, b) => Math.abs((a[1].gridTarget ?? 1) - grid) - Math.abs((b[1].gridTarget ?? 1) - grid) || b[1].sourceSize.w - a[1].sourceSize.w);
+  return rings[0] ?? null;
+}
 async function ringImage(actor, part = "all", { sheet, size = 1024, ownColors = true } = {}) {
   sheet ??= await loadRingSheet(ringSheetPath());
   if (!sheet) return null;
   // The ring frame for this token's grid size; ties go to the larger.
-  const tok = actor?.prototypeToken, grid = Math.min(Number(tok?.width) || 1, Number(tok?.height) || 1);
-  const rings = Object.entries(sheet.frames).filter(([n]) => !n.includes("-bkg") && !n.includes("-msk"))
-    .sort((a, b) => Math.abs((a[1].gridTarget ?? 1) - grid) - Math.abs((b[1].gridTarget ?? 1) - grid) || b[1].sourceSize.w - a[1].sourceSize.w);
-  if (!rings.length) return null;
-  const [name, ring] = rings[0];
+  const tok = actor?.prototypeToken, picked = ringFrame(sheet, Math.min(Number(tok?.width) || 1, Number(tok?.height) || 1));
+  if (!picked) return null;
+  const [name, ring] = picked;
   const bkg = sheet.frames[`${name}-bkg`] ?? null, msk = sheet.frames[`${name}-msk`] ?? null;
   const half = size / 2;
   const { img, config } = sheet;
@@ -488,63 +499,15 @@ function ringImageFor(id, actor, size, ownColors = true) {
     const sheet = await loadRingSheet(path, path === ringSheetPath());
     if (!sheet) return null;
     const opts = { sheet, size, ownColors };
-    return { back: await ringImage(actor, "back", opts), ring: await ringImage(actor, "ring", opts) };
+    const f = ringFrame(sheet, Math.min(Number(actor?.prototypeToken?.width) || 1, Number(actor?.prototypeToken?.height) || 1));
+    const adj = 1 / ((f?.[1]?.ringThickness ?? 0.1269848) + 0.6666666);
+    return { back: await ringImage(actor, "back", opts), ring: await ringImage(actor, "ring", opts), adj };
   });
   ringDraws = draw.catch(() => {});
   return draw;
 }
 
-// Dynamic Rings map: this scene's tokens, or a few world actors, for the GM's preview.
-const MAP_MAX = 60;
 const isVideoPath = (p) => /\.(webm|mp4|m4v|ogv)(\?|$)/i.test(p || "");
-const cssOf = (c) => {
-  if (c == null || c === "") return null;
-  const x = foundry.utils.Color.from(c);
-  return x.valid ? x.css : null;
-};
-// Art, size and ring colours of a placed or prototype token. Wildcard and video art fall back to the actor's picture.
-function mapToken(t, actor) {
-  const ring = t.ring ?? {};
-  let art = (ring.enabled && ring.subject?.texture) || t.texture?.src || "";
-  if (!art || art.includes("*") || isVideoPath(art)) art = actor?.img && !isVideoPath(actor.img) ? actor.img : "";
-  return {
-    name: t.name || actor?.name || "", art: art ? fullUrl(art) : null,
-    w: Number(t.width) || 1, h: Number(t.height) || 1, ring: !!ring.enabled,
-    colors: { ring: cssOf(ring.colors?.ring), background: cssOf(ring.colors?.background) },
-    // Roughly how Foundry sizes the art: texture scale, times the subject scale on ring tokens.
-    scale: Math.abs(Number(t.texture?.scaleX) || 1) * (ring.enabled ? Number(ring.subject?.scale) || 1 : 1),
-  };
-}
-function mapScene() {
-  const scene = canvas?.ready ? canvas.scene : null;
-  if (!scene) return null;
-  const d = scene.dimensions, size = d.size;
-  // v14 keeps the background and tokens per level.
-  const lvl = scene.levels ? (canvas.level ?? scene.initialLevel ?? null) : null;
-  const bg = lvl ? lvl.background : scene.background;
-  const turn = game.combat?.scene?.id === scene.id ? game.combat.combatant?.tokenId : null;
-  let tokens = [];
-  for (const t of scene.tokens) {
-    if (lvl && t._source.level && t._source.level !== lvl.id) continue;
-    tokens.push({ ...mapToken(t, t.actor), id: t.id, x: (t.x - d.sceneX) / size, y: (t.y - d.sceneY) / size, turn: t.id === turn });
-  }
-  if (tokens.length > MAP_MAX) tokens = [...tokens.filter((t) => t.turn), ...tokens.filter((t) => !t.turn)].slice(0, MAP_MAX);
-  return {
-    name: scene.name, bg: bg?.src ? fullUrl(bg.src) : null, color: cssOf(lvl ? lvl.background?.color : scene.backgroundColor),
-    w: d.sceneWidth / size, h: d.sceneHeight / size, squares: !!scene.grid.isSquare, tokens,
-  };
-}
-// A random handful of world actors' prototype tokens, ones with art first.
-function mapActors(n = 6) {
-  const all = game.actors.contents.map((a) => ({ ...mapToken(a.prototypeToken, a), id: a.id })).filter((t) => t.art);
-  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
-  return all.slice(0, Math.max(1, Math.min(12, n)));
-}
-// One ring for the map: a frame for this grid size, in these colours (none means the sheet's own).
-function mapRing(id, colors, grid, size) {
-  const g = Number(grid) || 1;
-  return ringImageFor(id, { prototypeToken: { width: g, height: g, ring: { colors: colors ?? {} } } }, size, !!colors);
-}
 
 // Tool page: tool.html, read once and given a <base> for its image paths.
 let toolPage = null;
@@ -629,7 +592,8 @@ class FeatherFrameApp extends ApplicationV2 {
     if (this.#built && this.element?.isConnected && this.element.querySelector(".ccs-wrap")) return null;
     const wrap = document.createElement("div");
     wrap.className = "ccs-wrap";
-    wrap.innerHTML = `<iframe class="ccs-frame" data-ccs="frame"></iframe>`;
+    // data-fill: opened for an actor, so the tool waits for its edits or art instead of picking from its list.
+    wrap.innerHTML = `<iframe class="ccs-frame" data-ccs="frame"${this.fillPending ? ' data-fill="1"' : ""}></iframe>`;
     try { wrap.querySelector("iframe").srcdoc = await loadToolPage(); }
     catch (e) {
       console.error(`${TITLE} | tool page`, e);
@@ -732,10 +696,6 @@ class FeatherFrameApp extends ApplicationV2 {
       applyRing: game.user.isGM ? (id) => applyRing(id) : null,
       dynamicRings: game.user.isGM ? () => dynamicRings() : null,
       ringImageFor: game.user.isGM ? (id, actorId, size, ownColors) => ringImageFor(id, getActor(actorId), size, ownColors !== false) : null,
-      // The Dynamic Rings map.
-      mapScene: game.user.isGM ? () => mapScene() : null,
-      mapActors: game.user.isGM ? (n) => mapActors(n) : null,
-      mapRing: game.user.isGM ? (id, colors, grid, size) => mapRing(id, colors, grid, size) : null,
       removeRing: (id) => removeRing(id),
       turnMarkers: () => turnMarkers(),
       // A pack's loose rings and backgrounds for Rings & Backgrounds, or where to get one.
@@ -941,7 +901,8 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
   const link = portraitFile || !from ? null : { id: from.id, field: from.origFile ? "origFile" : "file" };
   // The extension follows the data, since packed edits keep a .png name on WebP data.
   const ext = /^image\/[a-z]+$/.test(pf?.type ?? "") ? `.${pf.type.slice(6).replace("jpeg", "jpg")}` : (pf?.name?.match(/\.[^.]+$/) || [".webp"])[0].toLowerCase();
-  const portrait = pf ? { name: from?.outName ?? "portrait", ext, blob: pf, link } : null;
+  // The token's untouched original from a module: the actor's portrait points at that file instead of a copy.
+  const portrait = pf ? { name: from?.outName ?? "portrait", ext, blob: pf, link, from: link && moduleArt(from?.fromPath) ? from.fromPath : null } : null;
   progress("Saving edits...");
   const edits = [];
   for (const item of sent) edits.push({ id: item.id, name: item.outName, json: await tool.exportEdit(item.id, portrait?.link?.id === item.id ? portrait.link.field : null) });
@@ -1059,7 +1020,7 @@ async function applyPackage(actor, pkg, progress = () => {}) {
     for (const e of pkg.edits) {
       const id = /^[a-z0-9]+$/i.test(e.id) ? e.id : foundry.utils.randomID();
       const file = wildcard ? `${name}-edit-${id}` : `${name}-edit`;
-      const path = await upload(new File([linkPortrait(e, pkg.portrait, portraitPath)], `${file}.json`, { type: "application/json" }), folder);
+      const path = await upload(new File([linkModuleArt(linkPortrait(e, pkg.portrait, portraitPath))], `${file}.json`, { type: "application/json" }), folder);
       saved.push({ id, name: e.name, path: stripV(path), token: tokenOf.get(e.id) ?? null });
     }
     // Adding to a set keeps its saved edits.
@@ -1119,6 +1080,7 @@ async function portraitOf(actor, pkg, update, progress) {
   if (!pkg.portrait) return null;
   progress("Uploading the portrait...");
   const p = pkg.portrait;
+  if (moduleArt(p.from)) { update.img = p.from; return p.from; }
   // Forms and sets name each linked portrait after its token; a single send reuses one file.
   const tag = !(pkg.forms || pkg.wildcard) ? "" : `-${p.link?.id ? safeName(p.link.id).slice(0, 32) : "alt"}`;
   const path = await upload(new File([p.blob], `${fileName(actor)}-portrait${tag}${p.ext}`, { type: p.blob.type || "image/webp" }), actorFolder(actor));
@@ -1184,7 +1146,7 @@ async function applyForms(actor, pkg, progress) {
       const t = pkg.tokens[l.token], e = pkg.edits?.find((x) => x.id === t.id);
       progress(n > 1 ? `Uploading form ${++done} of ${n}...` : "Uploading form...");
       const path = await upload(new File([t.blob], `${name}-form-${l.id}.webp`, { type: "image/webp" }), formFolder);
-      const edit = e ? stripV(await upload(new File([linkPortrait(e, pkg.portrait, portraitPath)], `${name}-form-${l.id}.json`, { type: "application/json" }), formFolder)) : null;
+      const edit = e ? stripV(await upload(new File([linkModuleArt(linkPortrait(e, pkg.portrait, portraitPath))], `${name}-form-${l.id}.json`, { type: "application/json" }), formFolder)) : null;
       const tpl = t.tpl === "big" ? "big" : "standard", { scale, correction } = tokenConfig(tpl, baked);
       f = { id: l.id, token: stripV(path), v: vOf(path), edit, tpl, baked, cut: !!pkg.cut, scale, correction, effects: baked ? null : fx };
       if (!formPathOk(f.token, /\.webp$/i)) throw new Error("the token was saved somewhere forms can't use. Check the token upload folder setting");
@@ -1316,7 +1278,7 @@ async function requestApproval(pkg, progress) {
   const body = {
     actorId: pkg.actorId, tpl: pkg.tpl, baked: pkg.baked, cut: pkg.cut, wildcard: pkg.wildcard, updatePlaced: pkg.updatePlaced, disposition: pkg.disposition, effects: pkg.effects, forms: pkg.forms,
     tokens: await Promise.all(pkg.tokens.map(async (t) => ({ id: t.id, name: t.name, tpl: t.tpl, data: await blobToData(t.blob) }))),
-    portrait: pkg.portrait ? { name: pkg.portrait.name, ext: pkg.portrait.ext, link: pkg.portrait.link, data: await blobToData(pkg.portrait.blob) } : null,
+    portrait: pkg.portrait ? { name: pkg.portrait.name, ext: pkg.portrait.ext, link: pkg.portrait.link, from: pkg.portrait.from, data: await blobToData(pkg.portrait.blob) } : null,
     edits: pkg.edits,
   };
   const text = JSON.stringify(body);
@@ -1465,7 +1427,7 @@ async function handleRequest(reqId, userId, text) {
     const pkg = {
       actorId: actor.id, tpl, baked: !!body.baked, cut: !!body.cut, wildcard, updatePlaced: !!body.updatePlaced, disposition, effects, forms,
       tokens: tokens.map((t, i) => ({ id: String(t.id ?? ""), name: String(t.name ?? "token"), tpl: t.tpl === "big" ? "big" : "standard", blob: tokenBlobs[i] })),
-      portrait: portrait ? { name: String(portrait.name ?? "portrait"), ext, blob: portraitBlob, link: portraitLink(portrait.link) } : null,
+      portrait: portrait ? { name: String(portrait.name ?? "portrait"), ext, blob: portraitBlob, link: portraitLink(portrait.link), from: moduleArt(portrait.from) ? portrait.from : null } : null,
       edits: edits?.length ? edits.map((e) => ({ id: String(e.id ?? ""), name: String(e.name ?? "token"), json: e.json })) : null,
     };
     const message = await applyPackage(actor, pkg);
@@ -1720,14 +1682,51 @@ function canUse(actor) {
   return actor ? actor.isOwner : true;
 }
 let app = null;
-function openApp(actor) {
+// token: the placed token it was opened from (token HUD); otherwise the actor's prototype token.
+function openApp(actor, token = null, fill = true) {
   if (actor?.pack && !packAllowed()) return ui.notifications.warn(PACK_OFF);
   rememberPackActor(actor);
   if (!canUse(actor)) return ui.notifications.warn(`${TITLE}: the GM hasn't allowed players to conjure tokens.`);
   if (!app) app = new FeatherFrameApp();
   if (actor) app.actor = actor;
-  app.opening = app.render({ force: true }).then(() => { if (actor) app.setActor(actor); });
+  app.fillPending = !!(actor && fill);
+  app.opening = app.render({ force: true }).then(() => { if (actor) { app.setActor(actor); if (fill) fillFor(app, actor, token ?? actor.prototypeToken); } });
   return app;
+}
+// The art the tool starts from: the token's ring subject (art without a ring), then the actor's portrait, then the
+// token image. Modules like the Monster Manual ship ring-free copies that Foundry finds through
+// CONFIG.Token.ring.subjectPaths; that's worked out here too, since Foundry only does it while the ring is on.
+function tokenArt(token, actor) {
+  const usable = (p) => !!p && !p.includes("*") && !isVideoPath(p) && !/^icons\/svg\/mystery-man/.test(stripV(p));
+  const inferred = (src) => {
+    for (const [from, to] of Object.entries(CONFIG.Token.ring?.subjectPaths ?? {})) if (src?.startsWith(from)) return src.replace(from, to);
+    return null;
+  };
+  // In order; the tool tries the next if one fails to load (a mapped subject file may not exist).
+  const paths = [...new Set([token?.ring?.subject?.texture, inferred(token?.texture?.src), actor?.img, token?.texture?.src].filter(usable).map(stripV))];
+  return paths.map((path) => ({ url: fullUrl(path), path }));
+}
+// Art that ships with a module or system: saved edits link to it and the portrait points at it, instead of
+// storing a copy. Its module has to stay installed for the edit to reopen; the sent token doesn't need it.
+const moduleArt = (p) => typeof p === "string" && /^(modules|systems)\//.test(p) && pathOk(p, /\.(png|jpe?g|webp|gif|avif)$/i);
+function linkModuleArt(json) {
+  let doc; try { doc = JSON.parse(json); } catch (e) { return json; }
+  const it = doc?.item, field = it?.origFile ? "origFile" : "file", f = it?.[field];
+  if (!moduleArt(it?.from) || !f || f.link) return json;
+  it[field] = { name: f.name, type: f.type, link: it.from };
+  return JSON.stringify(doc);
+}
+// Opened from an actor: load its saved edits, or put its token's subject (or portrait) in the list.
+async function fillFor(app, actor, token) {
+  const started = Date.now();
+  let tool = app.tool;
+  while (!tool?.openedFor) {
+    if (app.state === ApplicationV2.RENDER_STATES.CLOSED || Date.now() - started > 8000) return;
+    await new Promise((r) => setTimeout(r, 100));
+    tool = app.tool;
+  }
+  try { await tool.openedFor(tokenArt(token, actor), actor.name); }
+  catch (e) { console.warn(`${TITLE} | couldn't fill the tool for ${actor.name}`, e); }
 }
 
 // Text going into a dialog's HTML (the GM approval dialog).
@@ -1993,7 +1992,7 @@ class SizeLockApp extends ApplicationV2 {
 // Entry points
 // Opens the tool with an image in the token list, for other modules. Resolves true once added.
 async function openWithImage({ actor = null, image, name } = {}) {
-  const app = openApp(actor);
+  const app = openApp(actor, null, false);
   if (!(app instanceof FeatherFrameApp)) return false;   // openApp already said why
   try { await app.opening; } catch (e) { return false; }   // a reopened window still reads CLOSED until render gets going
   const started = Date.now();
@@ -2123,7 +2122,7 @@ Hooks.on("renderTokenHUD", (hud, html) => {
   if (forms.length || hud.activePalette === FORMS_PALETTE) col.append(...formsPalette(hud, doc, actor, forms));
   if (canUse(actor)) {
     const open = hudButton("fa-crow", HUD_TEXT.open);
-    open.addEventListener("click", () => openApp(actor));
+    open.addEventListener("click", () => openApp(actor, doc));
     col.append(open);
   }
 });

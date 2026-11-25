@@ -1,4 +1,4 @@
-Feather & Frame: Ring Pack, terms of use
+Feather & Frame ring pack: terms of use
 
 The rings, backgrounds and turn markers in this pack come from burnbininn.live (https://burnbininn.live).
 
@@ -16,4 +16,4 @@ If you show or share them, a credit to burnbininn.live is appreciated.
 
 These terms are a request from the maker. Every image carries a credit to burnbininn.live in its file details.
 
-Feather & Frame itself, the free module this pack works with, is separate and under its own MIT license.
+These terms cover the art only. The Feather & Frame code is under the MIT license.
