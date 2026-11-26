@@ -407,12 +407,6 @@ a.btn { color: inherit; text-decoration: none; }
 .drop strong { font: 700 1.4rem var(--body); }
 .lib-box, .help-pop { border-color: var(--line); }
 .zoombar, .selbar { z-index: 2; }
-/* Corner brackets on the stage */
-.stage::after { content: ""; position: absolute; inset: 14px; z-index: 1; pointer-events: none; --b: var(--stage-mark, rgba(207,202,194,.85));
-  background: linear-gradient(var(--b), var(--b)) left top / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) left top / 2px 24px no-repeat,
-    linear-gradient(var(--b), var(--b)) right top / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) right top / 2px 24px no-repeat,
-    linear-gradient(var(--b), var(--b)) left bottom / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) left bottom / 2px 24px no-repeat,
-    linear-gradient(var(--b), var(--b)) right bottom / 24px 2px no-repeat, linear-gradient(var(--b), var(--b)) right bottom / 2px 24px no-repeat; }
 .tabs button { font: 600 .74rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; padding: 0 14px; }
 .tabs button[aria-selected="true"] { color: var(--fg); }
 .tab-tag { color: var(--brass); }
@@ -1246,7 +1240,7 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
           </a>
           <button class="help-link" id="setHelpDm" type="button" title="Copy username">
             <img src="assets/discord-user.webp" alt="">
-            <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
+            <span><b>.mordecai (Crowley)</b><small>DM me on Discord</small><small class="dm-copy">Click to copy username</small></span>
           </button>
           <button class="btn quiet" id="setKeys" type="button">Keyboard shortcuts</button>
         </div>
@@ -1287,7 +1281,7 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
   </a>
   <button class="help-link" id="helpDm" title="Copy username">
     <img src="assets/discord-user.webp" alt="">
-    <span><b>.mordecai</b><small>DM me on Discord (click to copy my username)</small></span>
+    <span><b>.mordecai (Crowley)</b><small>DM me on Discord</small><small class="dm-copy">Click to copy username</small></span>
   </button>
   <p class="help-ver">Version __FF_VERSION__</p>
 </div>
@@ -4902,7 +4896,12 @@ $("helpDm").onclick = async () => {
     try { document.execCommand("copy"); } catch (err) { /* nothing else to try */ }
     t.remove();
   }
-  toast("Copied " + name + ". Paste it into Discord's friend search to send a DM.");
+  // Both Discord buttons show the confirmation in place; no toast.
+  document.querySelectorAll(".dm-copy").forEach((el) => {
+    el.textContent = "Copied!";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.textContent = "Click to copy username"; }, 2000);
+  });
 };
 
 // API used by the Foundry module. Saved edits: one JSON file with images as data URLs.
