@@ -902,8 +902,8 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
       <div class="list-head">
         <div class="list-tabs" role="tablist" aria-label="Token list">
           <button class="tab-btn" id="tabTokens" role="tab" aria-selected="true" title="Tokens"><svg class="i"><use href="#i-token"/></svg><span class="lbl">Tokens</span><span class="count" id="count">0</span></button>
-          <button class="tab-btn" id="tabForms" role="tab" aria-selected="false" aria-controls="formsPanel" hidden title="The picked actor's faces"><svg class="i"><use href="#i-face"/></svg><span class="lbl">Faces</span><span class="count" id="formsCount"></span></button>
-          <button class="tab-btn" id="tabLayers" role="tab" aria-selected="false" aria-controls="layersPanel" title="The layers of the token or face you're editing"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span><span class="count" id="layersCount"></span></button>
+          <button class="tab-btn" id="tabForms" role="tab" aria-selected="false" aria-controls="formsPanel" hidden title="The picked actor's variants"><svg class="i"><use href="#i-face"/></svg><span class="lbl">Variants</span><span class="count" id="formsCount"></span></button>
+          <button class="tab-btn" id="tabLayers" role="tab" aria-selected="false" aria-controls="layersPanel" title="The layers of the token or variant you're editing"><svg class="i"><use href="#i-layers"/></svg><span class="lbl">Layers</span><span class="count" id="layersCount"></span></button>
         </div>
         <button class="list-toggle" id="listHide" title="Pictures only" aria-label="Pictures only"><svg class="i"><use href="#i-prev"/></svg></button>
       </div>
@@ -914,7 +914,7 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
           <option value="session">For this session</option>
           <option value="keep">Until removed</option>
         </select>
-        <p class="sub-note sub-forms">Click a face's picture to edit it.</p>
+        <p class="sub-note sub-forms">Click a variant's picture to edit it.</p>
         <p class="sub-note sub-layers">Drop art on the token to add a layer.</p>
         <span class="tipbtn list-tip" tabindex="0" role="button" aria-label="About this list"><svg class="i"><use href="#i-info"/></svg><span class="htip" id="listTip"></span></span>
       </div>
@@ -935,7 +935,7 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
         </div>
         <div class="forms-foot">
           <p class="hint info" id="formsNote"></p>
-          <button class="btn" id="formsReset" title="Drop the form changes you haven't sent" disabled>Undo changes</button>
+          <button class="btn" id="formsReset" title="Drop the variant changes you haven't sent" disabled>Undo changes</button>
         </div>
       </div>
       <div class="rows list-tok">
@@ -2937,7 +2937,7 @@ function addRow(it) {
   const b = document.createElement("div");
   b.className = "item"; b.dataset.id = it.id; b.tabIndex = 0; b.setAttribute("role", "button");
   b.innerHTML = `<canvas width="96" height="96"></canvas><span style="min-width:0"><div class="nm"></div><div class="st"></div></span><button class="x" title="Remove from list" aria-label="Remove">×</button>`
-    + `<button class="face" type="button" hidden aria-pressed="false" title="Add to Faces"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">`
+    + `<button class="face" type="button" hidden aria-pressed="false" title="Add to Variants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">`
     + `<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M8.5 14.5c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8"/></svg></button>`;
   b.querySelector(".face").onclick = (e) => { e.stopPropagation(); toggleFace(it); };
   b.querySelector(".nm").textContent = it.outName;
@@ -3133,9 +3133,9 @@ listPane.addEventListener("drop", async (e) => {
   if (tab === "layers") return cur ? addLayers(cur, files) : toast("Open a token first, then drop art here to add it as a layer.", true);
   const added = await addFiles(files);
   if (tab !== "forms" || !added.length) return;
-  if (!formsNow?.canEdit) return toast("Added to the token list. Only the actor's owner can add faces.", true);
+  if (!formsNow?.canEdit) return toast("Added to the token list. Only the actor's owner can add variants.", true);
   for (const it of added) toggleFace(it);
-  toast(added.length > 1 ? `Added ${added.length} faces.` : `Added ${added[0].outName} as a face.`);
+  toast(added.length > 1 ? `Added ${added.length} variants.` : `Added ${added[0].outName} as a variant.`);
 });
 if (prefs.listHidden) document.querySelector(".work").classList.add("list-hidden");
 syncListToggle();
@@ -4659,7 +4659,7 @@ $("sendActor").onclick = () => {
   const id = $("actorSel").value;
   if (!id) return toast("Choose an actor first, or drag one onto the actor box.", true);
   // An open face only goes to its own actor, as a form.
-  if (cur?.face && faceActor(cur) !== id) return toast("This face belongs to another actor. Pick that actor to send it.", true);
+  if (cur?.face && faceActor(cur) !== id) return toast("This variant belongs to another actor. Pick that actor to send it.", true);
   // syncForms closes a face whose form is gone, and says so.
   const was = cur;
   syncForms();
@@ -4667,7 +4667,7 @@ $("sendActor").onclick = () => {
   if (cur?.face) { cur.faceEdited = true; syncForms(); }
   // Held Faces tab changes make this a forms send, which can go without an image.
   sendForms = formsPayload();
-  if (cur?.face && !sendForms) return toast("This face's form isn't on the actor any more.", true);
+  if (cur?.face && !sendForms) return toast("This variant isn't on the actor any more.", true);
   if (!cur && !sendForms) return toast("Upload an image first.", true);
   const hostPrefs = host.prefs();
   $("sendTitle").textContent = "Send to " + (host.actor(id)?.name ?? "Actor");
@@ -4711,12 +4711,12 @@ function syncMode() {
   const mode = sendMode(), wild = mode === "wild", forms = mode === "forms";
   document.querySelectorAll("#sendModeSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === $("sendMode").value));
   $("sendWildSec").hidden = !wild; $("sendWildAddRow").hidden = !wild || !wildInfo;
-  $("sendGo").textContent = wild ? "Send Wildcard Set" : forms ? "Send Forms" : "Send to Actor";
-  $("sendPlacedHint").textContent = forms ? "Also changes tokens on scenes that wear a form you changed." : "Also changes copies of this actor already on scenes.";
+  $("sendGo").textContent = wild ? "Send Wildcard Set" : forms ? "Send Variants" : "Send to Actor";
+  $("sendPlacedHint").textContent = forms ? "Also changes tokens on scenes that wear a variant you changed." : "Also changes copies of this actor already on scenes.";
   // What this send changes or replaces on the actor.
   const n = formsNow?.list.filter((f) => !f.original).length ?? 0, note = $("sendModeNote");
   note.textContent = forms ? formsSummary() + (formsNow?.wildcard ? " This turns off the actor's wildcard set. Its files stay in the token folder." : "")
-    : n ? `This actor has ${n} form${n > 1 ? "s" : ""}. Sending a ${wild ? "wildcard set" : "single token"} clears the forms list. Their files stay in the token folder. To keep them, click this token's face button instead.` : "";
+    : n ? `This actor has ${n} variant${n > 1 ? "s" : ""}. Sending a ${wild ? "wildcard set" : "single token"} clears the variants list. Their files stay in the token folder. To keep them, click this token's variant button instead.` : "";
   note.hidden = !note.textContent;
   syncPortraitFrom();
 }
@@ -5062,10 +5062,10 @@ function formsPayload() {
 }
 function formsSummary() {
   const e = formRows(), n = e.live.length, fresh = e.live.filter((r) => r.item).length, gone = e.rows.filter((r) => r.removed).length;
-  let text = `Saves your Faces tab changes: ${n} form${n === 1 ? "" : "s"} on the actor${fresh ? `, ${fresh} with a new image` : ""}${gone ? `, ${gone} removed` : ""}.`;
+  let text = `Saves your Variants tab changes: ${n} variant${n === 1 ? "" : "s"} on the actor${fresh ? `, ${fresh} with a new image` : ""}${gone ? `, ${gone} removed` : ""}.`;
   text += e.def ? ` New tokens get "${e.def.name}".` : " The actor goes back to a single token.";
   const orig = e.live.find((r) => r.form?.original);
-  if (orig) text += ` The actor's current token is kept as the form "${orig.name}".`;
+  if (orig) text += ` The actor's current token is kept as the variant "${orig.name}".`;
   return text;
 }
 
@@ -5083,7 +5083,7 @@ function syncForms() {
       if (it.faceEdited) lost++;
       if (cur === it) leaveFace();
     }
-    if (lost) toast(`${lost} open face${lost > 1 ? "s were" : " was"} closed because ${lost > 1 ? "their forms were" : "its form was"} removed from the actor. The unsent edits are lost.`, true);
+    if (lost) toast(`${lost} open variant${lost > 1 ? "s were" : " was"} closed because ${lost > 1 ? "they were" : "it was"} removed from the actor. The unsent edits are lost.`, true);
   }
   // Tokens removed from the list drop out of every plan.
   for (const p of formPlans.values()) p.added = p.added.filter((i) => items.some((it) => it.id === i));
@@ -5091,9 +5091,9 @@ function syncForms() {
   const e = formsNow ? formRows() : null, dirty = !!e && formsNow.canEdit && formsDirty(e);
   $("formsCount").textContent = e?.live.length || "";
   tab.classList.toggle("pending", dirty);
-  tab.title = dirty ? "The picked actor's faces. Some changes aren't sent yet." : "The picked actor's faces";
+  tab.title = dirty ? "The picked actor's variants. Some changes aren't sent yet." : "The picked actor's variants";
   $("formsReset").disabled = !dirty;
-  $("formsNote").textContent = !formsNow ? "" : !formsNow.canEdit ? "Only the actor's owner can change its forms."
+  $("formsNote").textContent = !formsNow ? "" : !formsNow.canEdit ? "Only the actor's owner can change its variants."
     : dirty ? "Changes are waiting. Send to Actor saves them." : "Send to Actor saves the changes you make here.";
   syncFaceButtons(e);
   // The rows are drawn only while the tab is open.
@@ -5106,7 +5106,7 @@ function syncFaceButtons(e) {
     const btn = document.querySelector(`[data-id="${it.id}"] .face`); if (!btn) continue;
     const on = !!e?.p.added.includes(it.id);
     btn.hidden = !can; btn.setAttribute("aria-pressed", on);
-    btn.title = on ? "Remove from Faces" : "Add to Faces";
+    btn.title = on ? "Remove from Variants" : "Add to Variants";
     btn.setAttribute("aria-label", `${btn.title}: ${it.outName}`);
   }
 }
@@ -5120,8 +5120,8 @@ $("formsReset").onclick = () => { const id = $("actorSel").value; formPlans.dele
 function renderFormRows(e) {
   const list = $("formsList"), edit = !!formsNow?.canEdit, empty = $("formsEmpty");
   list.replaceChildren();
-  empty.textContent = !$("actorSel").value ? "Choose an actor to see its forms." : !formsNow ? "You can't change this actor's forms."
-    : !e.rows.length ? "This actor has no faces yet. Click the face button on a token in the Tokens tab to add the first one." : "";
+  empty.textContent = !$("actorSel").value ? "Choose an actor to see its variants." : !formsNow ? "You can't change this actor's variants."
+    : !e.rows.length ? "This actor has no variants yet. Click the variant button on a token in the Tokens tab to add the first one." : "";
   empty.hidden = !empty.textContent;
   if (!e) return;
   const actorId = $("actorSel").value;
@@ -5136,11 +5136,11 @@ function renderFormRows(e) {
     const tag = document.createElement("span"); tag.className = "form-tag";
     tag.textContent = r.removed ? "Removed" : !r.form ? "New" : r.item?.face ? "Edited" : r.item ? "New Image"
       : r.name !== r.form.name || sizeKey(r.size) !== sizeKey(r.form.size) ? "Changed" : "";
-    const star = formBtn(isDef ? "★" : "☆", isDef ? "Default Form" : "Make Default", r.name, () => { e.p.def = r.id; syncForms(); }, !edit || r.removed || isDef);
+    const star = formBtn(isDef ? "★" : "☆", isDef ? "Default Variant" : "Make Default", r.name, () => { e.p.def = r.id; syncForms(); }, !edit || r.removed || isDef);
     star.classList.add("star"); star.classList.toggle("on", isDef);
     top.append(name, tag, star);
     const tools = document.createElement("div"); tools.className = "form-tools";
-    if (r.removed) tools.append(formBtn("Undo", "Keep This Form", r.name, () => { e.p.removed.delete(r.id); syncForms(); }, !edit, "undo"));
+    if (r.removed) tools.append(formBtn("Undo", "Keep This Variant", r.name, () => { e.p.removed.delete(r.id); syncForms(); }, !edit, "undo"));
     else tools.append(sizePick(r, e.p, edit),
       formBtn("✎", "Rename", r.name, () => renameForm(name, r, e.p), !edit),
       formBtn("▲", "Move Up", r.name, () => moveForm(e, i, -1), !edit || i === 0),
@@ -5152,7 +5152,7 @@ function renderFormRows(e) {
 function formPic(r) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "form-pic"; b.disabled = r.removed;
-  b.title = "Edit This Face"; b.setAttribute("aria-label", `Edit This Face: ${r.name}`);
+  b.title = "Edit This Variant"; b.setAttribute("aria-label", `Edit This Variant: ${r.name}`);
   b.onclick = () => openFace(r);
   const it = r.item ?? faceItems.get(faceKey($("actorSel").value, r.id));
   if (!it) { const img = document.createElement("img"); img.src = r.form.img; img.alt = ""; b.append(img); return b; }
@@ -5167,12 +5167,12 @@ async function openFace(r) {
   const actorId = $("actorSel").value, key = faceKey(actorId, r.id);
   let it = faceItems.get(key);
   if (!it) {
-    if (!r.form?.hasEdit) return toast("This face has no saved edit to open. Give it a token from the Tokens tab instead.", true);
+    if (!r.form?.hasEdit) return toast("This variant has no saved edit to open. Give it a token from the Tokens tab instead.", true);
     let text = null;
-    try { text = await host.formEdit(actorId, r.id); } catch (e) { return toast("Couldn't open the face: " + (e?.message || e), true); }
-    if (text?.damaged) return toast("Couldn't open the face. Its saved edit is damaged.", true);
-    if (!text) return toast("Couldn't open the face. Its saved edit may have been moved or deleted.", true);
-    try { it = await importEdit(text); } catch (e) { return toast("Couldn't open the face. Its saved edit is damaged.", true); }
+    try { text = await host.formEdit(actorId, r.id); } catch (e) { return toast("Couldn't open the variant: " + (e?.message || e), true); }
+    if (text?.damaged) return toast("Couldn't open the variant. Its saved edit is damaged.", true);
+    if (!text) return toast("Couldn't open the variant. Its saved edit may have been moved or deleted.", true);
+    try { it = await importEdit(text); } catch (e) { return toast("Couldn't open the variant. Its saved edit is damaged.", true); }
     Object.assign(it, { id: "fc" + r.id, formId: r.id, face: true, faceEdited: false });
     // A second click while loading keeps the first copy.
     if (faceItems.has(key)) it = faceItems.get(key); else faceItems.set(key, it);
@@ -5207,7 +5207,7 @@ function formBtn(text, title, name, act, off, cls) {
 }
 function sizePick(r, p, edit) {
   const sel = document.createElement("select");
-  sel.title = "Token size in grid squares while this form is worn"; sel.setAttribute("aria-label", `Size: ${r.name}`); sel.disabled = !edit;
+  sel.title = "Token size in grid squares while this variant is worn"; sel.setAttribute("aria-label", `Size: ${r.name}`); sel.disabled = !edit;
   sel.append(new Option("Actor Size", ""), ...[1, 2, 3, 4].map((n) => new Option(`${n} × ${n}`, `${n}x${n}`)));
   const key = sizeKey(r.size);
   // A size set some other way still shows.
@@ -5218,7 +5218,7 @@ function sizePick(r, p, edit) {
 }
 function renameForm(name, r, p) {
   const input = document.createElement("input");
-  input.type = "text"; input.maxLength = 60; input.value = r.name; input.setAttribute("aria-label", "Form name");
+  input.type = "text"; input.maxLength = 60; input.value = r.name; input.setAttribute("aria-label", "Variant name");
   name.replaceWith(input); input.focus(); input.select();
   let done = false;
   const finish = (save) => {
@@ -5245,7 +5245,7 @@ function removeForm(r, p) {
 function toggleFormToken(it, e, replaces) {
   const p = e.p;
   if (p.added.includes(it.id)) p.added = p.added.filter((i) => i !== it.id);
-  else if (!replaces && e.live.length >= MAX_FORMS) return toast(`An actor can keep ${MAX_FORMS} forms at most.`, true);
+  else if (!replaces && e.live.length >= MAX_FORMS) return toast(`An actor can keep ${MAX_FORMS} variants at most.`, true);
   else { p.added.push(it.id); p.removed.delete(formIdOf(it)); }
   syncForms();
 }
@@ -5270,7 +5270,7 @@ const EYE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 function renderLayers() {
   const list = $("layersList"), empty = $("layersEmpty");
   list.replaceChildren();
-  empty.textContent = !cur ? "Open a token or face to see its layers." : !cur.layers?.length ? "No layers yet. Drop art on the token to add one." : "";
+  empty.textContent = !cur ? "Open a token or variant to see its layers." : !cur.layers?.length ? "No layers yet. Drop art on the token to add one." : "";
   empty.hidden = !empty.textContent;
   if (!cur) return;
   const it = cur, shown = layerStack(it).reverse(), act = activePiece(it);

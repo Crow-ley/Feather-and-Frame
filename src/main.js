@@ -924,7 +924,7 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
     sent = [];
     const list = forms.list.map((e) => {
       const item = e?.item ? all.find((i) => i.id === e.item) : null;
-      if (e?.item && !item) throw new Error("A token picked as a form isn't in the token list any more.");
+      if (e?.item && !item) throw new Error("A token picked as a variant isn't in the token list any more.");
       if (item) sent.push(item);
       return { ...e, token: item ? sent.length - 1 : null };
     });
@@ -968,17 +968,17 @@ async function buildPackage(actor, tool, { usePortrait, portraitFile, updatePlac
 // Checks the forms part of a send: forms in order, ones to remove, the default. Throws on bad input.
 function formsChoice(p, nTokens) {
   if (!p || typeof p !== "object" || !Array.isArray(p.list)) return null;
-  if (p.list.length > MAX_FORMS) throw new Error(`An actor can keep ${MAX_FORMS} forms at most.`);
+  if (p.list.length > MAX_FORMS) throw new Error(`An actor can keep ${MAX_FORMS} variants at most.`);
   const ids = new Set(), used = new Set(), list = [];
   for (const e of p.list) {
     const id = String(e?.id ?? ""), token = e?.token ?? null;
-    if (!FORM_ID.test(id) || ids.has(id)) throw new Error("A form in the send has a bad id.");
-    if (token !== null && !(Number.isInteger(token) && token >= 0 && token < nTokens && !used.has(token))) throw new Error("A form in the send has a bad token.");
+    if (!FORM_ID.test(id) || ids.has(id)) throw new Error("A variant in the send has a bad id.");
+    if (token !== null && !(Number.isInteger(token) && token >= 0 && token < nTokens && !used.has(token))) throw new Error("A variant in the send has a bad token.");
     ids.add(id);
     if (token !== null) used.add(token);
     list.push({ id, name: formName(e.name), size: validSize(e.size), token });
   }
-  if (used.size !== nTokens) throw new Error("Every token in a forms send must be a form.");
+  if (used.size !== nTokens) throw new Error("Every token in a variants send must be a variant.");
   const remove = Array.isArray(p.remove) ? [...new Set(p.remove.map(String))].filter((id) => FORM_ID.test(id) && !ids.has(id)).slice(0, MAX_FORMS) : [];
   const def = ids.has(String(p.def ?? "")) ? String(p.def) : null;
   return { list, remove, def };
@@ -1099,7 +1099,7 @@ async function applyPackage(actor, pkg, progress = () => {}) {
   ui.notifications.info(`${TITLE}: ${wildPath ? "wildcard set" : "token"} sent to ${actor.name}.`);
   const parts = [(big ? "Oversized" : "Standard") + (baked ? ", ring baked in" : ""), `scale ${scale}`];
   if (!baked) parts.push(`scale correction ${correction}`);
-  if (dropForms) parts.push("forms list cleared");
+  if (dropForms) parts.push("variants list cleared");
   if (wildPath) parts.push(`${n} token${n > 1 ? "s" : ""} ${wildcard.add && setInfo.count > n ? `added, ${setInfo.count} in the set` : "in the wildcard set"}`);
   if (pkg.edits) parts.push("edits saved");
   if (portraitPath) parts.push("portrait set");
@@ -1148,12 +1148,12 @@ function formsPlan(actor, choice) {
   const byId = new Map(forms.map((f) => [f.id, f])), list = [];
   for (const e of choice.list) {
     const old = byId.get(e.id) ?? null;
-    if (old || e.token !== null) list.push({ id: e.id, old, name: e.name || old?.name || "Form", size: e.size, token: e.token });
+    if (old || e.token !== null) list.push({ id: e.id, old, name: e.name || old?.name || "Variant", size: e.size, token: e.token });
   }
   for (const f of forms) {
     if (!list.some((l) => l.id === f.id) && !choice.remove.includes(f.id)) list.push({ id: f.id, old: f, name: f.name, size: f.size, token: null });
   }
-  if (list.length > MAX_FORMS) throw new Error(`An actor can keep ${MAX_FORMS} forms at most.`);
+  if (list.length > MAX_FORMS) throw new Error(`An actor can keep ${MAX_FORMS} variants at most.`);
   const gone = forms.filter((f) => !list.some((l) => l.id === f.id));
   const curDef = defaultFormId(actor, forms) ?? original?.id ?? null;
   const def = list.find((l) => l.id === choice.def) ?? list.find((l) => l.id === curDef) ?? list[0] ?? null;
@@ -1173,10 +1173,10 @@ function formsChanges(plan) {
     if ((l.old ? sizeKey(l.size) !== sizeKey(l.old.size) : l.size)) out.push(l.size ? `"${l.name}" set to ${l.size.width} × ${l.size.height}` : `"${l.name}" back to the actor's size`);
   }
   const kept = plan.list.filter((l) => l.old).map((l) => l.id);
-  if (kept.join() !== plan.before.map((f) => f.id).filter((id) => kept.includes(id)).join()) out.push("forms reordered");
+  if (kept.join() !== plan.before.map((f) => f.id).filter((id) => kept.includes(id)).join()) out.push("variants reordered");
   if (plan.gone.length) out.push(`${q(plan.gone)} removed`);
   if (plan.def && plan.def.id !== plan.curDef) out.push(`"${plan.def.name}" made the default`);
-  if (plan.original && plan.list.some((l) => l.id === plan.original.id)) out.push(`the earlier token kept as the form "${plan.original.name}"`);
+  if (plan.original && plan.list.some((l) => l.id === plan.original.id)) out.push(`the earlier token kept as the variant "${plan.original.name}"`);
   return out;
 }
 
@@ -1195,12 +1195,12 @@ async function applyForms(actor, pkg, progress) {
     let f = l.old;
     if (l.token !== null) {
       const t = pkg.tokens[l.token], e = pkg.edits?.find((x) => x.id === t.id);
-      progress(n > 1 ? `Uploading form ${++done} of ${n}...` : "Uploading form...");
+      progress(n > 1 ? `Uploading variant ${++done} of ${n}...` : "Uploading variant...");
       const path = await upload(new File([t.blob], `${name}-form-${l.id}.webp`, { type: "image/webp" }), formFolder);
       const edit = e ? stripV(await upload(new File([linkModuleArt(linkPortrait(e, pkg.portrait, portraitPath))], `${name}-form-${l.id}.json`, { type: "application/json" }), formFolder)) : null;
       const tpl = t.tpl === "big" ? "big" : "standard", { scale, correction } = tokenConfig(tpl, baked);
       f = { id: l.id, token: stripV(path), v: vOf(path), edit, tpl, baked, cut: !!pkg.cut, scale, correction, effects: baked ? null : fx };
-      if (!formPathOk(f.token, /\.webp$/i)) throw new Error("the token was saved somewhere forms can't use. Check the token upload folder setting");
+      if (!formPathOk(f.token, /\.webp$/i)) throw new Error("the token was saved somewhere variants can't use. Check the token upload folder setting");
     }
     forms.push({ ...f, name: l.name, size: l.size });
   }
@@ -1240,7 +1240,7 @@ async function applyForms(actor, pkg, progress) {
     if (plan.gone.length) moved = await rewearPlaced(actor, plan.gone.map((f) => f.id), def);
   }
 
-  ui.notifications.info(`${TITLE}: forms sent to ${actor.name}.`);
+  ui.notifications.info(`${TITLE}: variants sent to ${actor.name}.`);
   const parts = [...said];
   if (portraitPath) parts.push("portrait set");
   if (markerUpdate) parts.push("turn marker set");
@@ -1452,18 +1452,18 @@ async function handleRequest(reqId, userId, text) {
     const esc = escapeHtml;
     const pics = tokens.map((t) => `<img src="${esc(t.data)}" alt="" style="width:72px;height:72px;object-fit:contain;border:1px solid #444;border-radius:6px;background:#111">`).join("");
     const changes = [
-      forms ? (tokens.length ? `${tokens.length} form image${tokens.length > 1 ? "s" : ""}` : "changes to the forms")
+      forms ? (tokens.length ? `${tokens.length} variant image${tokens.length > 1 ? "s" : ""}` : "changes to the variants")
         : wildcard ? `${tokens.length} tokens as a wildcard set${wildcard.add ? " (added to the existing set)" : ""}` : "a new token",
       portrait ? "a new portrait" : null,
       edits?.length ? "saved edits" : null,
-      body.updatePlaced ? (forms ? "tokens on scenes wearing a changed form" : "tokens already on scenes") : null,
+      body.updatePlaced ? (forms ? "tokens on scenes wearing a changed variant" : "tokens already on scenes") : null,
       dispositionName ? `disposition to ${dispositionName}` : null,
       effectsChanged ? `ring effects to ${effectNames(effects).join(" and ") || "none"}` : null,
     ].filter(Boolean);
     const content = `
       <p><strong>${esc(user.name)}</strong> wants to send ${esc(changes[0])} to <strong>${esc(actor.name)}</strong>.</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;max-height:240px;overflow-y:auto">${pics}</div>
-      ${formsSaid.length ? `<p>Forms: ${esc(formsSaid.join(", "))}.</p>` : ""}
+      ${formsSaid.length ? `<p>Variants: ${esc(formsSaid.join(", "))}.</p>` : ""}
       ${portrait ? `<p>Portrait:</p><img src="${esc(portrait.data)}" alt="" style="max-width:120px;max-height:120px;border-radius:6px">` : ""}
       ${changes.length > 1 ? `<p>Also changes: ${esc(changes.slice(1).join(", "))}.</p>` : ""}
       <p>Approving uploads these files to your token folders and updates the actor.</p>`;
@@ -1609,7 +1609,7 @@ function validForms(actor) {
     if (!FORM_ID.test(id) || seen.has(id) || !formPathOk(token, /\.webp$/i)) continue;
     seen.add(id);
     const tpl = f.tpl === "big" ? "big" : "standard", baked = !!f.baked, def = tokenConfig(tpl, baked);
-    out.push({ id, name: formName(f.name) || "Form", token, v: typeof f.v === "string" && /^[a-z0-9]{1,16}$/i.test(f.v) ? f.v : "",
+    out.push({ id, name: formName(f.name) || "Variant", token, v: typeof f.v === "string" && /^[a-z0-9]{1,16}$/i.test(f.v) ? f.v : "",
       edit: formPathOk(edit, /\.json$/i) ? edit : null, tpl, baked, cut: !!f.cut,
       scale: inRange(f.scale, 0.1, 10) ?? def.scale, correction: inRange(f.correction, 0.1, 10) ?? def.correction,
       effects: baked ? null : validEffects(f.effects), size: validSize(f.size) });
@@ -1666,7 +1666,7 @@ function originalForm(actor) {
 
 async function switchForm(doc, id) {
   const form = validForms(formActor(doc)).find((f) => f.id === id);
-  if (!form) throw new Error("That form isn't on this actor any more.");
+  if (!form) throw new Error("That variant isn't on this actor any more.");
   if (!doc.isOwner) throw new Error("You don't own this token.");
   await doc.update(formUpdate(form, doc._source));
 }
@@ -1675,7 +1675,7 @@ async function switchForm(doc, id) {
 async function setDefaultForm(actor, id) {
   if (!actor?.isOwner) throw new Error("You don't own this actor.");
   const form = validForms(actor).find((f) => f.id === id);
-  if (!form) throw new Error("That form isn't on this actor any more.");
+  if (!form) throw new Error("That variant isn't on this actor any more.");
   await actor.update({ ...formUpdate(form, actor._source.prototypeToken, "prototypeToken."), "prototypeToken.randomImg": false, [`flags.${ID}.defaultForm`]: id });
 }
 
@@ -1703,7 +1703,7 @@ function formsInfo(actor) {
 }
 // A form's edit text; null if missing, { damaged } if unreadable.
 async function formEditText(actor, formId) {
-  if (!actor || !canUse(actor)) throw new Error("You can't open this actor's faces.");
+  if (!actor || !canUse(actor)) throw new Error("You can't open this actor's variants.");
   const forms = validForms(actor), list = forms.length ? forms : [originalForm(actor)].filter(Boolean);
   const f = list.find((x) => x.id === formId);
   if (!f?.edit) return null;
@@ -2116,10 +2116,10 @@ Hooks.on("getActorContextOptions", (app, options) => { options.push(contextEntry
 
 // Token HUD: forms palette and open button.
 const HUD_TEXT = {
-  forms: "Forms",
+  forms: "Variants",
   open: "Open in Feather & Frame",
   makeDefault: "Make Default",
-  isDefault: "Default Form",
+  isDefault: "Default Variant",
 };
 const FORMS_PALETTE = "ffForms";
 
