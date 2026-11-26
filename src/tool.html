@@ -1,4 +1,8 @@
 <title>Feather &amp; Frame: Dynamic Token Studio</title>
+<script>
+// Paints the saved palette's background at once; applyPalette takes over below.
+try { const s = JSON.parse(localStorage.getItem("ccs.settings") || "{}"), b = { ember: "#0f0c0a", dusk: "#110e17", custom: /^#[0-9a-f]{6}$/i.test(s.custom?.bg) ? s.custom.bg : "" }[s.palette]; if (b) document.documentElement.style.background = b; } catch (e) {}
+</script>
 <style>
 /* Fonts ship with the module, so the page makes no outside requests. */
 @font-face { font-family: "Signika"; font-weight: 300 700; font-display: swap; src: url("assets/fonts/Signika-latin.woff2") format("woff2"); }
@@ -148,7 +152,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .quad button:nth-child(4) { align-items: flex-end; justify-content: flex-end; }
 .quad button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); border-color: var(--brass); }
 .quad::after { content: ""; position: absolute; inset: 26%; border-radius: 50%; border: 2px solid var(--brass); background: var(--panel); pointer-events: none; }
-.quad-wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .seg.vert { grid-auto-flow: row; flex: 1 1 100px; max-width: 160px; }
 .seg.vert button { padding: 10px 8px; }
 .seg.vert button + button { border-left: 0; border-top: 1px solid var(--line); }
@@ -179,36 +182,13 @@ kbd { font: .75rem ui-monospace, Consolas, monospace; background: var(--raise); 
 .lib-card .btn { padding: 4px 8px; font-size: .82rem; }
 .lib-card, .lib-card input { text-align: center; }
 .lib-card .row { justify-content: center; }
-.rb-box { width: min(1100px, 100%); height: min(90vh, 900px); }
-.rb-body { flex: 1; display: flex; gap: 14px; padding: 14px; min-height: 0; }
-.rb-side { flex: none; width: min(360px, 38vw); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-#ringUpDlg, #tmSaveDlg { z-index: 60; } /* above the windows that open them */
-.rb-view { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: var(--r); background: var(--canvas); }
-.rb-canvas { flex: 1; display: flex; align-items: center; }
-.rb-canvas canvas { width: 100%; aspect-ratio: 1; }
-.rb-tint, .rb-band { display: flex; flex-direction: column; gap: 8px; }
-.rb-half { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.rb-half > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; }
-.rb-tint-color { display: flex; flex-wrap: wrap; gap: 6px; }
-.rb-tint-color .btn { flex: 1 1 auto; padding: 4px 8px; font-size: .82rem; white-space: nowrap; }
-.rb-tint-color .btn[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+#ringUpDlg, #tmSaveDlg { z-index: 60; }
 #flipH[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
-.rb-tint-color input { flex: 1; min-width: 60px; height: 30px; }
-.rb-lists { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.rb-sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.rb-sec h3 { flex: 1; margin: 0; font: 400 1.1rem var(--display); color: var(--brass); }
-.rb-size { order: 1; flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
 .rb-pack { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 a.btn { color: inherit; text-decoration: none; }
-.rb-size .label { white-space: nowrap; }
-.rb-size input { flex: 1; min-width: 0; }
 /* Disabled sliders grey out with their labels. */
 #rb input:disabled, #rb div:has(> input[type=range]:disabled) > .label { opacity: .45; }
 #rb input[type=color]:disabled { cursor: default; }
-/* Always keeps room for the scrollbar, so the columns don't jump. */
-.rb-lists .lib-grid { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; align-content: start; padding: 8px 4px 8px 0;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-@media (max-width: 640px) { .rb-body { flex-direction: column; overflow-y: auto; } .rb-side { width: 100%; max-width: 360px; } .rb-lists { display: block; } .rb-lists .lib-grid { overflow: visible; } }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .col > .pane { flex: 1; }
 .actions { display: flex; gap: 8px; }
@@ -219,7 +199,6 @@ a.btn { color: inherit; text-decoration: none; }
 .actor-pick img { width: 36px; height: 36px; object-fit: cover; border-radius: var(--r-xs); flex: none; background: var(--bg); }
 /* Cropped from the top so faces stay in view. */
 .actor-pick > img { width: 54px; height: auto; align-self: stretch; object-position: center top; }
-.actor-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; position: relative; }
 .actor-hits { position: absolute; top: 34px; left: 0; right: 0; z-index: 20; max-height: 260px; overflow-y: auto; background: var(--panel); border: 1px solid var(--brass); border-radius: var(--r-sm); box-shadow: 0 8px 20px rgba(0,0,0,.5); }
 .actor-hits div { display: flex; align-items: center; gap: 8px; padding: 4px 8px; cursor: pointer; font-size: .9rem; }
 .actor-hits div:hover, .actor-hits div.on { background: var(--raise); }
@@ -261,9 +240,6 @@ a.btn { color: inherit; text-decoration: none; }
 .list.over { outline: 2px solid var(--brass); outline-offset: -2px; }
 /* Hide button on the corner of the actor box */
 .col.left { position: relative; }
-.list-hide { position: absolute; top: -8px; right: -8px; z-index: 5; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--raise); color: var(--muted); cursor: pointer; display: grid; place-items: center; font-size: .95rem; line-height: 1; }
-.list-hide::after { content: ""; position: absolute; inset: -4px; }
-.list-hide:hover { color: var(--fg); border-color: var(--brass); }
 /* Layers tab */
 .layer-row { cursor: pointer; }
 .layer-row.hidden-layer .form-pic { opacity: .4; }
@@ -334,7 +310,6 @@ a.btn { color: inherit; text-decoration: none; }
 .ab-note { flex: 1; min-width: 0; color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actor-bar .load-edits { width: auto; margin: 0; flex: none; min-width: 120px; padding-block: 5px; }
 .work { grid-template-columns: 250px minmax(0, 1fr) 320px; }
-.list-hide { position: relative; flex: none; width: auto; min-width: 20px; height: auto; padding: 0 2px; text-align: center; overflow: visible; border: 0; border-radius: 0; background: none; font-size: 1.2rem; line-height: 1; margin-left: auto; }
 .add-art { margin: 4px 6px; text-align: center; border-style: dashed; background: none; color: var(--muted); }
 .add-art:hover { color: var(--fg); }
 .list-foot { padding: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
@@ -349,9 +324,6 @@ a.btn { color: inherit; text-decoration: none; }
 .toolbtns svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .toolbtns button:hover { color: var(--fg); border-color: var(--muted); }
 .toolbtns button[aria-pressed="true"] { color: var(--fg); border-color: var(--brass); background: var(--accent-soft); }
-.brush-ctl { flex: 2; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); }
-.brush-ctl .label { white-space: nowrap; }
-.brush-ctl input { flex: 1; min-width: 0; }
 /* Centred with auto margins so the bars can use the stage's full width before wrapping. */
 .zoombar { top: auto; bottom: 12px; left: 0; right: 0; width: fit-content; max-width: calc(100% - 40px); margin: 0 auto; flex-wrap: wrap; justify-content: center; }
 .tip { top: auto; bottom: calc(100% + 10px); transform: translateY(4px); }
@@ -370,8 +342,6 @@ a.btn { color: inherit; text-decoration: none; }
 .send-btn span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .toolstrip { flex-wrap: wrap; } .actor-bar { flex-wrap: wrap; } }
 .toolbtns span, .btn.line, .app-foot .btn.primary, .selbar .btn { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; }
-/* 3.0 library tabs and Send: cards, section heads, boxes, dialogs */
-.rb-lists .lib-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
 .lib-card { padding: 0; gap: 0; overflow: hidden; background: var(--panel); text-align: left; }
 .lib-card[aria-current="true"] { box-shadow: 0 0 0 1px var(--brass); }
 .lib-card .pic { position: relative; width: 100%; border-radius: 0; border-bottom: 1px solid var(--line); padding: 8%; background-origin: content-box; }
@@ -379,26 +349,10 @@ a.btn { color: inherit; text-decoration: none; }
 .lib-meta { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; min-width: 0; }
 .lib-card .lib-meta input { text-align: left; }
 .lib-name { font-size: .92rem; min-height: 28px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lib-tags { font-size: .78rem; min-height: 1.2em; }
-.lib-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.lib-card .lib-acts .btn { flex: 1 1 auto; padding: 4px 8px; font-size: .8rem; white-space: nowrap; }
-.lib-card[aria-current="true"] .lib-acts .use { border-color: var(--brass); background: var(--accent-soft); }
 .btn[data-armed="1"] { border-color: var(--brass); color: var(--brass); }
 .lib-badge { position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 1px 6px; font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; color: var(--badge-fg, var(--fg)); background: rgba(0,0,0,.72); border: 1px solid var(--line); border-radius: var(--r-xs); }
 .lib-badge.on { color: var(--badge-accent, var(--brass)); border-color: var(--badge-accent, var(--brass)); }
-/* Section heads: title, a rule to the buttons, the scale slider underneath */
-.rb-sec { margin-bottom: 4px; }
-.rb-sec h3 { display: flex; align-items: center; gap: 10px; min-height: 38px; }
-.rb-sec { align-content: flex-start; align-items: center; }
-.rb-side { scrollbar-gutter: stable; } /* same editor width on all three library tabs */
-.rb-sec h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.rb-lists > .hint { margin: 0 0 6px; }
 #tmPicked { text-align: center; }
-/* The preview takes the spare height; every control keeps its place in both color modes. */
-#tm .rb-view { flex: 1 1 0; gap: 5px; }
-#tm .rb-tint { gap: 5px; }
-#tm .rb-canvas { min-height: 120px; container-type: size; justify-content: center; }
-#tm .rb-canvas canvas { width: min(100cqw, 100cqh); margin: 0; }
 #tm input:disabled { opacity: .45; cursor: default; }
 #tm div:has(> input:disabled) > .label { opacity: .45; }
 /* Send: a pop-up with one column of boxes */
@@ -437,13 +391,12 @@ a.btn { color: inherit; text-decoration: none; }
 .lib > .send-box .send-body { align-items: stretch; gap: 8px; padding: 16px; }
 .lib > .send-box .send-body .hint { margin: 0; }
 .lib > .send-box .send-foot { justify-content: flex-end; background: var(--bg); }
-.lib-card .lib-acts .btn, .lib-badge, .sbox-head { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; }
-.rb-sec h3::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--brass); }
+.lib-badge, .sbox-head { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; }
 .sbox-head { display: flex; align-items: center; gap: 8px; }
 .sbox-head::before { content: ""; width: 7px; height: 7px; background: var(--brass); }
 #sendDlg .lib-head h2 { text-transform: none; letter-spacing: 0; font: 600 1.2rem/1.2 var(--body); }
 /* Modern theme type styles */
-.lib-head h2, .help-head h2, .rb-sec h3 { font: 600 .85rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); }
+.lib-head h2, .help-head h2 { font: 600 .85rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); }
 .label { font: 600 .72rem/1.3 var(--display); letter-spacing: .1em; color: var(--muted); }
 .side > .group[data-sec] > .label:first-child { display: flex; align-items: center; gap: 8px; }
 .side > .group[data-sec] > .label:first-child::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--brass); }
@@ -452,9 +405,7 @@ a.btn { color: inherit; text-decoration: none; }
 .pills button[aria-pressed="true"] { border-color: var(--brass); }
 .item[aria-current="true"], .form-row.editing { background: var(--accent-soft); }
 .drop strong { font: 700 1.4rem var(--body); }
-.list-hide { border-radius: 0; }
 .lib-box, .help-pop { border-color: var(--line); }
-.rb-view { border: 1px solid var(--line); }
 .zoombar, .selbar { z-index: 2; }
 /* Corner brackets on the stage */
 .stage::after { content: ""; position: absolute; inset: 14px; z-index: 1; pointer-events: none; --b: var(--stage-mark, rgba(207,202,194,.85));
@@ -493,28 +444,30 @@ a.btn { color: inherit; text-decoration: none; }
 .help-box .btn.quiet { justify-self: start; }
 .wr-thumb { width: 34px; height: 34px; flex: none; border-radius: 50%; background-size: contain; background-repeat: no-repeat; background-position: center; }
 .wr-name { font-weight: 600; color: var(--fg); margin-right: 4px; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#wrDlg > .wr-box { width: min(760px, 100%); max-height: min(80vh, 640px); }
+#wrDlg > .wr-box, #libDlg > .wr-box { width: min(760px, 100%); max-height: min(80vh, 640px); }
+.lib-head .wr-search { width: 240px; margin-left: auto; }
+/* All rings / All backgrounds sit in the header's empty middle, sharing the tools' cell. */
+.shelf-head .sh-all { grid-row: 1; grid-column: 3; justify-self: start; }
+.shelf-head .sh-tools { grid-row: 1; }
 .wr-body { padding: 14px; overflow-y: auto; min-height: 0; flex: 1; }
+/* Scrolled grids get their own layer, so a scroll that stops between pixels never shifts the cards it redraws. */
+.wr-body, #rb .rm-shelf .lib-grid { will-change: scroll-position; }
+.wr-grid { will-change: transform; }
 .wr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
-.wr-opt { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--fg); text-align: left; cursor: pointer; }
+.wr-opt { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--fg); text-align: left; cursor: pointer; }
 .wr-opt .pic { position: relative; display: block; aspect-ratio: 1; background-color: var(--canvas); background-size: contain; background-position: center; background-repeat: no-repeat; }
 .wr-opt .lib-name { display: block; height: 25px; padding: 0 8px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wr-opt:hover { border-color: var(--field-line); }
-.wr-opt[aria-pressed="true"] { border-color: var(--brass); background: var(--raise); box-shadow: 0 0 0 1px var(--brass); }
+.wr-opt[aria-pressed="true"] { background: var(--raise); }
 .wr-foot { justify-content: flex-end; align-items: center; }
 .wr-foot .note { margin-right: auto; }
+/* Fixed width, so its two labels don't move the footer. */
+.send-foot .wr-del { min-width: 140px; justify-content: center; text-align: center; }
 .send-foot .wr-btn { min-width: 190px; justify-content: center; text-align: center; }
 .send-foot .wr-cancel { min-width: 110px; }
 .btn.warn { border-color: var(--blood); background: color-mix(in srgb, var(--blood) 22%, transparent); color: var(--fg); font-weight: 700; }
 .wr-big-btn { height: 36px; padding: 0 18px; font-weight: 600; flex: none; white-space: nowrap; border-color: var(--brass); color: var(--brass); background: none; font-family: var(--body); text-transform: none; letter-spacing: .01em; font-size: .9rem; }
 .wr-big-btn:hover { background: var(--accent-soft); }
-#wrConfirm > .wr-ask-box { width: min(420px, 100%); }
-.wr-ask { display: flex; align-items: center; gap: 14px; padding: 16px; }
-.wr-ask-pic { width: 72px; height: 72px; flex: none; background-size: contain; background-repeat: no-repeat; background-position: center; }
-.wr-ask b { display: block; color: var(--fg); }
 .lib-badge.world { top: auto; bottom: 6px; left: 6px; background: var(--raise); color: var(--fg); border-color: var(--fg-2); }
-.shelf-card .wr-act { position: absolute; left: 6px; right: 6px; bottom: 31px; z-index: 3; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .12s ease-out; background: var(--panel); }
-.shelf-card:focus-within .wr-act, .shelf-card:hover .wr-act { opacity: 1; pointer-events: auto; }
 /* Studio list: tabs in thirds, a fixed sub-strip, 60px rows, and a round toggle on the divider. */
 .work { grid-template-columns: 272px minmax(0, 1fr) 300px; }
 .work.list-hidden { grid-template-columns: 76px minmax(0, 1fr) 300px; }
@@ -580,8 +533,7 @@ a.btn { color: inherit; text-decoration: none; }
 .work.list-hidden .list-tabs .tab-btn { flex: none; width: 100%; height: 34px; border-bottom: 0; border-left: 2px solid transparent; }
 .work.list-hidden .list-tabs .tab-btn[aria-selected="true"] { border-left-color: var(--brass); background: var(--accent-soft); }
 .work.list-hidden .list-tabs .tab-btn svg.i { display: block; }
-.work.list-hidden .list-tabs .lbl, .work.list-hidden .list-tabs .count, .work.list-hidden .list-sub, .work.list-hidden .item > span, .work.list-hidden .item .x, .work.list-hidden .item .face,
-.work.list-hidden .form-main, .work.list-hidden .add-art span, .work.list-hidden .lf-row + .lf-row, .work.list-hidden .lf-row .btn span, .work.list-hidden .forms-foot .hint { display: none !important; }
+.work.list-hidden .list-tabs .lbl, .work.list-hidden .list-tabs .count, .work.list-hidden .list-sub, .work.list-hidden .item > span, .work.list-hidden .item .x, .work.list-hidden .item .face, .work.list-hidden .form-main, .work.list-hidden .add-art span, .work.list-hidden .lf-row + .lf-row, .work.list-hidden .lf-row .btn span, .work.list-hidden .forms-foot .hint { display: none !important; }
 .work.list-hidden .item, .work.list-hidden .form-row { grid-template-columns: 46px; justify-content: center; padding: 6px 0; }
 .work.list-hidden .lf-row { flex-direction: column; }
 .work.list-hidden .forms-foot .btn { font-size: 0; }
@@ -592,12 +544,20 @@ a.btn { color: inherit; text-decoration: none; }
 .toolbtns { flex: 0 1 auto; display: flex; gap: 6px; min-width: 0; }
 .toolbtns button, .tool { display: grid; place-items: center; align-content: center; gap: 3px; flex: 1 1 0; min-width: 0; width: 64px; max-width: 130px; padding: 8px 4px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raise); color: var(--muted); cursor: pointer; }
 .toolbtns button:hover, .tool:hover { color: var(--fg); }
-.toolbtns button[aria-pressed="true"] { color: var(--fg); border-color: var(--brass); background: var(--accent-soft); }
 .toolbtns span { font: 600 12.5px/1 var(--body); text-transform: none; letter-spacing: .01em; }
 .toolbtns svg { width: 20px; height: 20px; }
-.brush-ctl { flex: 2 1 0; min-width: 150px; gap: 10px; padding: 0 12px; background: var(--raise); }
 .ts-undo { display: flex; gap: 6px; align-items: center; }
 .tool.small { flex: none; width: 40px; padding: 8px 0; align-self: stretch; }
+/* Ring effects: toggles after a divider, under the tools. */
+.ts-div { flex: none; align-self: stretch; width: 1px; background: var(--line); margin: 2px 2px; }
+.fxbtns .fx-rail { gap: 2px; }
+.fxbtns .fxm { width: 18px; height: 18px; }
+.fxbtns .fx-name { font-size: 11px; line-height: 1; }
+.fx-rail[aria-pressed="false"] .fxm { opacity: .55; }
+.fx-rail:disabled { opacity: .45; cursor: default; }
+.work > .toolstrip .ts-div { width: auto; height: 1px; margin: 4px 6px; }
+.work > .toolstrip .toolbtns.fxbtns button { height: 44px; }
+@media (max-height: 800px) { .work > .toolstrip { gap: 4px; } .work > .toolstrip .toolbtns:not(.fxbtns) button { height: 44px; } .work > .toolstrip .toolbtns.fxbtns button { height: 36px; } .work > .toolstrip .toolbtns { gap: 4px; } .work > .toolstrip .tool.small { height: 30px; } .work > .toolstrip .ts-div { margin: 2px 6px; } }
 /* Tool rail: its own column right or left of the stage, with its own border and background. */
 .work { --lw: 272px; --rw: 300px; --rail: 60px; }
 .work.list-hidden { --lw: 76px; }
@@ -666,7 +626,7 @@ a.btn { color: inherit; text-decoration: none; }
 
 /* Rings & Markers: editor on the left, the three shelves on the right. */
 #rb.rm { display: grid; grid-template-columns: 420px minmax(0, 1fr); margin-right: calc(var(--pad) * -1); }
-.rm-editor { min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; display: flex; flex-direction: column; gap: 10px; padding: 10px 10px; border-right: 1px solid var(--line); background: var(--panel); }
+.rm-editor { min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable both-edges; display: flex; flex-direction: column; gap: 10px; padding: 10px 10px; border-right: 1px solid var(--line); background: var(--panel); }
 .rm-editor > :not(.rm-pane) { flex: none; }
 .mode-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mode-btns .btn { min-height: 32px; padding: 3px 6px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -708,7 +668,6 @@ a.btn { color: inherit; text-decoration: none; }
 input[type=color].tint-bar { width: 100%; height: 20px; padding: 0; border: 1px solid var(--field-line); background: none; cursor: pointer; }
 .ctl input[type=color].tint-bar { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
 #rb input:disabled, #rb .ctl:has(> input[type=range]:disabled) > label { opacity: .45; }
-#rb input[type=color]:disabled { cursor: default; }
 /* Ring effects: one strip of tiles. */
 .fx-ctl .note { justify-self: end; font-size: 12px; }
 .fx-row { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--field-line); border-radius: var(--r-sm); overflow: hidden; }
@@ -728,9 +687,9 @@ input[type=color].tint-bar { width: 100%; height: 20px; padding: 0; border: 1px 
 .fxm.color::after { content: ""; position: absolute; inset: 0; background: #6a8fc8; mix-blend-mode: color; opacity: .85; }
 .fxm.other { border: 2px dashed #b9bec4; }
 @media (prefers-reduced-motion: no-preference) {
-  .fx-tile[aria-pressed="true"] .fxm.pulse { animation: ff-minipulse 2.4s cubic-bezier(.45, 0, .55, 1) infinite; }
-  .fx-tile[aria-pressed="true"] .fxm.gradient { animation: ff-spin 6s linear infinite; }
-  .fx-tile[aria-pressed="true"] .fxm.wave { animation: ff-miniwave 3s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .fx-tile[aria-pressed="true"] .fxm.pulse, .fx-rail[aria-pressed="true"] .fxm.pulse { animation: ff-minipulse 2.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .fx-tile[aria-pressed="true"] .fxm.gradient, .fx-rail[aria-pressed="true"] .fxm.gradient { animation: ff-spin 6s linear infinite; }
+  .fx-tile[aria-pressed="true"] .fxm.wave, .fx-rail[aria-pressed="true"] .fxm.wave { animation: ff-miniwave 3s cubic-bezier(.45, 0, .55, 1) infinite; }
 }
 @keyframes ff-spin { to { rotate: 360deg; } }
 @keyframes ff-minipulse { 50% { box-shadow: 0 0 8px 2px color-mix(in srgb, var(--brass) 70%, transparent); } }
@@ -769,16 +728,26 @@ input[type=color].tint-bar { width: 100%; height: 20px; padding: 0; border: 1px 
 #rb .sh-tools { flex-wrap: nowrap; }
 #rb .shelf-head { height: 64px; box-sizing: border-box; padding: 0 14px 0 0; }
 /* Card and footer buttons use the body font in normal case, like the preview. */
-.lib-card .lib-acts .btn, .app-foot .btn, .app-foot .btn.primary, .btn.primary, .btn.line { font-family: var(--body); text-transform: none; letter-spacing: .01em; font-size: .9rem; }
-.lib-card .lib-acts .btn { font-size: .82rem; }
+.app-foot .btn, .app-foot .btn.primary, .btn.primary, .btn.line { font-family: var(--body); text-transform: none; letter-spacing: .01em; font-size: .9rem; }
 /* Shelf cards, as in the preview: a picture tile and a name; rename and remove on hover. */
-.shelf-card { position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); text-align: left; cursor: pointer; transition: border-color .12s ease-out, background-color .12s ease-out; }
-.shelf-card:hover { border-color: var(--field-line); }
-.shelf-card[aria-current="true"] { border-color: var(--brass); background: var(--raise); box-shadow: none; }
+.shelf-card { position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); text-align: left; cursor: pointer; }
+.shelf-card[aria-current="true"] { background: var(--raise); box-shadow: none; }
+/* Card outlines are drawn on top, and hover only fades in its own layer: a repaint of a card at a fractional position
+   can redraw its picture a pixel off, so hovering must never repaint the card. */
+.wr-opt, .shelf-card { border: 0; }
+.wr-opt::before, .shelf-card::before, .wr-opt::after, .shelf-card::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none; }
+.wr-opt::before, .shelf-card::before { box-shadow: inset 0 0 0 1px var(--line); }
+.wr-opt[aria-pressed="true"]::before { box-shadow: inset 0 0 0 2px var(--brass); }
+.shelf-card[aria-current="true"]::before { box-shadow: inset 0 0 0 1px var(--brass); }
+.wr-opt::after, .shelf-card::after { box-shadow: inset 0 0 0 1px var(--field-line); opacity: 0; transition: opacity .12s ease-out; will-change: opacity; }
+.wr-opt:hover::after, .shelf-card:hover::after { opacity: 1; }
+.wr-opt[aria-pressed="true"]:hover::after, .shelf-card[aria-current="true"]:hover::after { opacity: 0; }
+.sc-acts { will-change: opacity; }
 .shelf-card .pic { position: relative; flex: none; width: 100%; height: var(--art, 200px); padding: 0; border: 0; border-radius: 0; background-color: var(--canvas); background-size: contain; background-origin: border-box; background-position: center; background-repeat: no-repeat; }
 .shelf-card .pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .shelf-card .lib-name { display: block; flex: none; height: 25px; min-height: 0; padding: 0 8px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; line-height: 24px; }
-.shelf-card .sc-rename { flex: none; width: calc(100% - 8px); height: 20px; margin: 2px 4px; padding: 0 4px; font-size: 13px; }
+.wr-opt.has-pen .lib-name { padding-right: 28px; }
+.wr-opt .sc-rename, .shelf-card .sc-rename { flex: none; width: calc(100% - 8px); height: 20px; margin: 2px 4px; padding: 0 4px; font-size: 13px; }
 .shelf-card .lib-name { text-align: center; }
 .shelf-card.has-pen .lib-name { padding: 0 28px; }
 .sc-pen { position: absolute; right: 2px; bottom: 1px; z-index: 2; display: grid; place-items: center; width: 24px; height: 23px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
@@ -828,6 +797,7 @@ const CUSTOM_KEYS = ["bg", "panel", "fg", "accent", "cta"];
 const palHex = (c) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : "");
 function applyPalette(p) {
   const root = document.documentElement, st = root.style;
+  st.background = "";
   const pal = PALETTES.includes(p.palette) ? p.palette : "graphite";
   root.dataset.palette = pal;
   for (const v of PAL_VARS) st.removeProperty(v);
@@ -1028,6 +998,8 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
           <button data-v="lasso" aria-pressed="false" title="Select an area by drawing around it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 5 0 1 0 16 0 8 5 0 1 0-16 0M7 13c-1 2 0 4 2 4 1.5 0 2 1 1 3"/></svg><span>Lasso</span></button>
           <button data-v="wand" aria-pressed="false" title="Select an area of similar color"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L16 8M15 4v2M20 9h-2M18.5 5.5l-1.5 1.5M12 3l.5 1.5M21 12l-1.5-.5"/></svg><span>Fuzzy</span></button>
         </div>
+        <div class="ts-div" id="fxDiv" role="separator" hidden></div>
+        <div class="toolbtns fxbtns" id="fxRail" role="group" aria-label="Ring effects" hidden></div>
         <div class="ts-undo">
           <button class="tool small" id="undoBtn" aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="i"><use href="#i-undo"/></svg></button>
           <button class="tool small" id="redoBtn" aria-label="Redo" title="Redo (Ctrl+Y)"><svg class="i"><use href="#i-redo"/></svg></button>
@@ -1214,11 +1186,12 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
   </div>
   <div class="rm-shelf" aria-label="Rings, backgrounds and turn markers">
     <div class="rb-pack" id="rbPackRow" hidden>
-      <label class="check" id="rbPackShow" hidden title="Shows the rings and backgrounds from your ring pack in these lists. This only changes your own view."><input type="checkbox" id="rbShowPack" checked> Show Ring Pack</label>
+      <label class="check" id="rbPackShow" hidden title="Hides the bundled rings and backgrounds, so only your uploads show. This only changes your own view."><input type="checkbox" id="rbOnlyMine"> Hide Bundled</label>
     </div>
     <div class="shelf-sec">
-      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Rings</span><span class="count" id="rbRingsN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About rings"><svg class="i"><use href="#i-info"/></svg><span class="htip">Foundry's ring can't be edited. Pick a saved ring to tint it or make it dynamic.</span></span></span>
+      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Rings</span><span class="count" id="rbRingsN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About rings"><svg class="i"><use href="#i-info"/></svg><span class="htip">Click a ring to use it. Upload adds your own. Hover one of yours to rename it, or click the x twice to remove it. Foundry's own ring can't be changed.</span></span></span>
         <input type="search" class="shelf-search" data-grid="rbRings" placeholder="Search rings…" aria-label="Search rings">
+        <button class="btn small sh-all" type="button" data-all="rbRings">All rings</button>
         <span class="sh-tools"><label class="sz" for="rbRingScale">Scale <output id="rbRingScaleVal">100%</output><input type="range" id="rbRingScale" min="50" max="160" step="1" value="100"></label>
           <button class="btn small" id="rbRingReset" title="Reset Ring">Reset</button>
           <label class="btn small" for="ringFile"><svg class="i"><use href="#i-upload"/></svg>Upload</label><input id="ringFile" type="file" accept="image/*" hidden>
@@ -1226,15 +1199,16 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
       <div class="lib-grid" id="rbRings"></div>
     </div>
     <div class="shelf-sec">
-      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Backgrounds</span><span class="count" id="rbBacksN"></span></span>
+      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Backgrounds</span><span class="count" id="rbBacksN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About backgrounds"><svg class="i"><use href="#i-info"/></svg><span class="htip">Click a background to put it behind the token, inside the ring. Upload adds your own. Scale resizes it and Reset puts it back. Hover one of yours to rename it, or click the x twice to remove it.</span></span></span>
         <input type="search" class="shelf-search" data-grid="rbBacks" placeholder="Search backgrounds…" aria-label="Search backgrounds">
+        <button class="btn small sh-all" type="button" data-all="rbBacks">All backgrounds</button>
         <span class="sh-tools"><label class="sz" for="rbBackScale">Scale <output id="rbBackScaleVal">100%</output><input type="range" id="rbBackScale" min="50" max="200" step="1" value="100"></label>
           <button class="btn small" id="rbBackReset" title="Reset Background">Reset</button>
           <label class="btn small" for="backFile"><svg class="i"><use href="#i-upload"/></svg>Upload</label><input id="backFile" type="file" accept="image/*" hidden></span></div>
       <div class="lib-grid" id="rbBacks"></div>
     </div>
     <div class="shelf-sec" id="tmSec" hidden>
-      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Turn markers</span><span class="count" id="tmListN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About turn markers"><svg class="i"><use href="#i-info"/></svg><span class="htip">Shared by every world on this server. Removing one keeps its file.</span></span></span>
+      <div class="shelf-head"><span class="sh-title"><span class="sh-name">Turn markers</span><span class="count" id="tmListN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About turn markers"><svg class="i"><use href="#i-info"/></svg><span class="htip">Click a marker to use it, then adjust it on the left. Upload adds your own. Hover one of yours to rename it, or click the x twice to remove it. Markers are shared by every world on this server, and removing one keeps its file.</span></span></span>
         <input type="search" class="shelf-search" data-grid="tmList" placeholder="Search turn markers…" aria-label="Search turn markers">
         <span class="sh-tools"><button class="btn small" id="tmReset" type="button" title="Reset Turn Marker">Reset</button><label class="btn small" for="tmFile" id="tmUpload" hidden><svg class="i"><use href="#i-upload"/></svg>Upload</label><input id="tmFile" type="file" accept=".webp,.png,.jpg,.jpeg,.gif,.avif" hidden></span></div>
       <p class="note" id="tmPicked" hidden></p>
@@ -1252,15 +1226,15 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
         <div class="set-row stack"><span class="name">Tools</span><span class="note">Where the editing tools sit in Studio.</span>
           <div class="seg" id="toolsSeg" role="group" aria-label="Tools"><button type="button" data-v="right" aria-pressed="true">Right</button><button type="button" data-v="left" aria-pressed="false">Left</button><button type="button" data-v="bottom" aria-pressed="false">Bottom</button></div></div>
         <div class="set-row"><span class="name">Custom colors</span><span class="note">Pick your own background, text and accent.</span><span class="ctl-r"><button class="btn" id="ccOpen" type="button">Edit colors…</button></span></div>
-        <div class="set-row"><label class="name" for="showHints">Tips on section headings</label><span class="note">Shows the ⓘ buttons next to section headings.</span><span class="ctl-r"><label class="switch"><input type="checkbox" id="showHints" checked></label></span></div>
+        <div class="set-row"><label class="name" for="showHints">Tips on section headings</label><span class="note">Shows the ⓘ buttons next to section headings.</span><span class="ctl-r"><label class="switch"><input type="checkbox" id="showHints"></label></span></div>
         <div id="setClientList"></div>
       </section>
       <section class="card-box" aria-label="This world">
         <header><span class="label">This world</span><span class="tipbtn" tabindex="0" role="button" aria-label="About world settings"><svg class="i"><use href="#i-info"/></svg><span class="htip">The same settings as in Foundry's Configure Settings. Changes apply to everyone in this world as soon as you make them.</span></span><span class="tab-tag">GM</span><span class="note">Everyone</span></header>
         <p class="note set-pad" id="setNoWorld" hidden></p>
         <div id="setWorldList"></div>
-        <div class="set-row" id="worldRingRow" hidden><span class="name">World dynamic ring</span><span class="note">Every token with dynamic rings wears this. Changing it reloads Foundry.</span><span class="ctl-r"><span class="wr-thumb" id="wrThumb"></span><span class="wr-name" id="wrName"></span><button class="btn" id="wrOpen" type="button">Change…</button></span></div>
-        <div class="set-row" id="setLocks" hidden><span class="name">dnd5e size locks</span><span class="note">Lists actors whose prototype token has dnd5e's size or scale lock on, so you can clear them.</span><span class="ctl-r"><button class="btn" id="setLocksBtn" type="button">Review Locks</button></span></div>
+        <div class="set-row" id="worldRingRow" hidden><span class="name">Active Ring</span><span class="note">Every token with dynamic rings wears this. Changing it reloads Foundry.</span><span class="ctl-r"><span class="wr-thumb" id="wrThumb"></span><span class="wr-name" id="wrName"></span><button class="btn" id="wrOpen" type="button">Change…</button></span></div>
+        <div class="set-row" id="setLocks" hidden><span class="name">dnd5e size locks</span><span class="note">Lists actors with dnd5e's size or scale lock on, so you can clear them.</span><span class="ctl-r"><button class="btn" id="setLocksBtn" type="button">Review Locks</button></span></div>
       </section>
       <section class="card-box" aria-label="Help">
         <header><span class="label">Help</span><span class="note">Version __FF_VERSION__</span></header>
@@ -1339,13 +1313,14 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
   <div class="lib-box wr-box">
     <div class="lib-head"><h2 id="wrTitle">Change dynamic ring</h2><span class="tab-tag">GM</span></div>
     <div class="wr-body"><div class="wr-grid" id="wrGrid"></div></div>
-    <div class="send-foot wr-foot"><span class="note" id="wrNote"></span><button type="button" class="btn wr-cancel" id="wrClose">Close</button><button type="button" class="btn primary wr-btn" id="wrSet">Set as active</button></div>
+    <div class="send-foot wr-foot"><span class="note" id="wrNote"></span><button type="button" class="btn wr-del" id="wrDel">Remove ring</button><button type="button" class="btn wr-cancel" id="wrClose">Close</button><button type="button" class="btn primary wr-btn" id="wrSet">Set as active</button></div>
   </div>
 </div>
-<div class="lib" id="wrConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="wrAskName">
-  <div class="lib-box wr-ask-box">
-    <div class="wr-ask"><span class="wr-ask-pic" id="wrAskPic"></span><div><b id="wrAskName"></b><span class="note">This reloads the world for everyone.</span></div></div>
-    <div class="send-foot wr-foot"><button type="button" class="btn wr-cancel" id="wrAskNo">Cancel</button><button type="button" class="btn warn wr-btn" id="wrAskGo">Confirm and reload</button></div>
+<div class="lib" id="libDlg" hidden role="dialog" aria-modal="true" aria-labelledby="libTitle">
+  <div class="lib-box wr-box">
+    <div class="lib-head"><h2 id="libTitle"></h2><input type="search" class="wr-search" id="libFind" aria-label="Search"></div>
+    <div class="wr-body"><div class="wr-grid" id="libGrid"></div></div>
+    <div class="send-foot wr-foot"><button type="button" class="btn wr-cancel" id="libClose">Close</button><button type="button" class="btn primary wr-btn" id="libUse">Use</button></div>
   </div>
 </div>
 <div class="lib" id="sendDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sendTitle">
@@ -1486,13 +1461,15 @@ const TINT = { tintOn: false, tintStart: 86, tintEnd: 100, tintColor: "#ffffff",
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
 // Turn marker controls. markerColor is "tint" or "disposition".
 const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
-let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, showPack: true, packAdjust: {}, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", palette: "graphite", custom: {}, ...TINT, ...BAND, ...MARKER };
+let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, onlyUploaded: false, packAdjust: {}, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", palette: "graphite", custom: {}, ...TINT, ...BAND, ...MARKER };
 let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null, ringIsFoundry = false;
 let back = null, backUrl = null, backRec = null;
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("ccs.settings") || "{}")); } catch (e) {}
+// Show Ring Pack (off) became Hide Bundled (on): people who hid the pack keep that view.
+if (prefs.showPack === false && !prefs.onlyUploaded) prefs.onlyUploaded = true;
+delete prefs.showPack;
 for (const k of ["drMarker", "drZoom", "drTint"]) delete prefs[k]; // from the old map tab
-// Background mode: a hidden copy that rebuilds tokens (see rebuildToken). It loads and saves nothing of the user's.
-// Declared early: the startup ring load reads it before the host attaches.
+// Background mode: a hidden copy that rebuilds tokens (see rebuildToken).
 let host = null, sendPortraitFile = null;
 const BACKGROUND = window.name === "ff-background";
 function savePrefs() { if (BACKGROUND) return; try { localStorage.setItem("ccs.settings", JSON.stringify(prefs)); } catch (e) {} }
@@ -1512,7 +1489,7 @@ $("quality").value = prefs.quality; $("showRing").checked = prefs.ring; $("showG
 $("ringScale").value = prefs.ringScale; $("ringScaleVal").textContent = prefs.ringScale + "%"; $("ringCut").checked = prefs.ringCut;
 $("backScale").value = prefs.backScale; $("backScaleVal").textContent = prefs.backScale + "%";
 let ringTok = 0, backTok = 0;
-// apply runs once the new image is ready, so the old ring is never drawn at the new ring's scale, tint or color ring.
+// apply runs once the new image is ready, so the old ring never draws at the new scale or tint.
 function loadRing(src, custom, apply) {
   const tok = ++ringTok, im = new Image(); im.onload = async () => {
     // Decode first and keep the old ring on screen until then; a newer pick wins.
@@ -1547,9 +1524,9 @@ async function packRec(kind, p) {
   }
   const saved = (prefs.packAdjust ||= {})[p.id] ?? {}, rec = { id: p.id, name: p.name, blob, pack: true, scale: saved.scale ?? 100 };
   if (kind === "backs") return rec;
-  // Scale 100 matches the pack's finished rings. The tint band is fitted like an upload.
+  // Pack rings are drawn for 100%, so that's their fitted size (and Reset's).
   const tint = saved.tint ?? (await fitRing(blob))?.tint;
-  return { ...rec, fit: 100, ...(tint && { tint }), ...(saved.band && { band: saved.band }) };
+  return { ...rec, scale: saved.scale ?? 100, fit: 100, ...(tint && { tint }), ...(saved.band && { band: saved.band }) };
 }
 async function restorePack() {
   const info = packList();
@@ -1557,7 +1534,7 @@ async function restorePack() {
   $("rbPackRow").hidden = $("rbPackShow").hidden = !info.active;
   $("rbMore").hidden = info.active;
   $("rbMore").href = info.more;
-  $("rbShowPack").checked = prefs.showPack !== false;
+  $("rbOnlyMine").checked = !!prefs.onlyUploaded;
   for (const [kind, use] of [["rings", useRing], ["backs", useBack]]) {
     const id = packWant[kind]; packWant[kind] = null;
     if (!id) continue;
@@ -1617,6 +1594,8 @@ function useRing(rec) {
   if (ringUrl) { URL.revokeObjectURL(ringUrl); ringUrl = null; }
   const next = { ...TINT, ...BAND, ...rec?.tint, ...rec?.band, ringId: rec?.id ?? null, ringScale: rec ? rec.scale ?? 100 : 100, ring: true };
   if (rec) ringUrl = URL.createObjectURL(rec.blob);
+  // Rings saved before fitting was stored measure it now; backgrounds size to the opening it gives.
+  if (rec && rec.fit == null) fitRing(rec.blob).then((f) => { rec.fit = f?.scale ?? 100; draw(); });
   $("showRing").checked = true;
   loadRing(rec ? ringUrl : defaultRing, !!rec, () => { Object.assign(prefs, next); savePrefs(); });
   renderRB(true); renderLook();
@@ -1644,38 +1623,77 @@ function libBadge(text, on) {
   const b = document.createElement("span"); b.className = "lib-badge" + (on ? " on" : ""); b.textContent = text;
   return b;
 }
-// A shelf card: art and a one-line name. Click uses it; double-click the name to rename; a x shows on hover to remove.
-function shelfCard({ name, url, current, badge, badgeOn, world, onWorld, onUse, onRename, onRemove, key, pack }) {
+// Card pictures: cropped to the visible art, cached as small object URLs, made in a short queue.
+const picCrops = new Map(); // key -> promise of the thumbnail's object URL (null if it can't be made)
+const picDone = new Map(); // key -> the finished URL, for cards drawn right away
+let cropRun = 0; const cropWait = [];
+function cropQueue(fn, urgent) {
+  return new Promise((res, rej) => {
+    const go = () => { cropRun++; fn().then(res, rej).finally(() => { cropRun--; cropWait.shift()?.(); }); };
+    if (cropRun < 3) go(); else if (urgent) cropWait.unshift(go); else cropWait.push(go);
+  });
+}
+// src is a Blob or a URL. Big images are decoded at a smaller size, which is most of the time.
+function cropPic(src, key, urgent = true, fill = 0.9) {
+  if (!picCrops.has(key)) {
+    if (picCrops.size > 200) { const [k] = picCrops.keys(); picCrops.delete(k); const u = picDone.get(k); if (u) URL.revokeObjectURL(u); picDone.delete(k); }
+    picCrops.set(key, cropQueue(async () => {
+      const blob = src instanceof Blob ? src : await (await fetch(src)).blob();
+      let im;
+      try { im = await createImageBitmap(blob, blob.size > 300000 ? { resizeWidth: 640, resizeQuality: "medium" } : {}); }
+      catch (e) { im = new Image(); const u = URL.createObjectURL(blob); im.src = u; try { await im.decode(); } finally { URL.revokeObjectURL(u); } }
+      const w = im.width, h = im.height, k = 128 / Math.max(w, h), cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+      const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, cw, ch);
+      const d = x.getImageData(0, 0, cw, ch).data;
+      let x0 = cw, y0 = ch, x1 = 0, y1 = 0;
+      for (let y = 0; y < ch; y++) for (let px = 0; px < cw; px++) if (d[(y * cw + px) * 4 + 3] > 16) { x0 = Math.min(x0, px); y0 = Math.min(y0, y); x1 = Math.max(x1, px + 1); y1 = Math.max(y1, y + 1); }
+      if (x1 <= x0) return null;
+      // A square around the art, its longer side `fill` of the square.
+      const side = Math.max(x1 - x0, y1 - y0) / k / fill, cx = (x0 + x1) / 2 / k, cy = (y0 + y1) / 2 / k, out = 320;
+      const o = document.createElement("canvas"); o.width = o.height = out;
+      const ox = o.getContext("2d"); ox.imageSmoothingQuality = "high";
+      const sc = out / side; ox.drawImage(im, (side / 2 - cx) * sc, (side / 2 - cy) * sc, w * sc, h * sc);
+      im.close?.();
+      const thumb = await new Promise((r) => o.toBlob(r, "image/webp", 0.9));
+      return thumb ? URL.createObjectURL(thumb) : null;
+    }, urgent).catch(() => null).then((u) => { picDone.set(key, u); return u; }));
+  }
+  return picCrops.get(key);
+}
+// Rename in place by the pen or a double-click on the name; save(v) commits.
+function addRename(box, nm, save) {
+  const rename = () => {
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = nm.textContent; inp.className = "sc-rename"; inp.setAttribute("aria-label", "Name");
+    nm.replaceWith(inp); inp.focus(); inp.select();
+    const done = (ok) => { if (!inp.isConnected) return; const v = inp.value.trim(); if (ok && v && v !== nm.textContent) { save(v); nm.textContent = nm.title = v; } inp.replaceWith(nm); };
+    inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") done(true); else if (e.key === "Escape") done(false); };
+    inp.onblur = () => done(true);
+  };
+  nm.ondblclick = rename;
+  const pen = document.createElement("button"); pen.type = "button"; pen.className = "sc-pen"; pen.title = "Rename"; pen.setAttribute("aria-label", "Rename " + nm.textContent);
+  pen.innerHTML = '<svg class="i"><use href="#i-pen"/></svg>'; pen.onclick = (ev) => { ev.stopPropagation(); rename(); };
+  box.classList.add("has-pen"); box.append(pen);
+}
+// A shelf card: art and a one-line name; double-click the name to rename, x on hover removes.
+function shelfCard({ name, url, art, current, badge, badgeOn, world, onUse, onRename, onRemove, key, pack }) {
   const c = document.createElement("div"); c.className = "lib-card shelf-card"; c.setAttribute("aria-current", current);
   if (key !== undefined) c.dataset.key = key; if (pack) c.dataset.pack = "1";
   c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", name + (current ? ", in use" : ""));
-  const pic = document.createElement("div"); pic.className = "pic"; if (url) pic.style.backgroundImage = `url("${url}")`;
+  const pic = document.createElement("div"); pic.className = "pic"; if (art) pic.style.backgroundImage = `url("${art}")`;
+  c._pic = pic;
   if (badge) pic.append(libBadge(badge, badgeOn));
-  if (world) { const w = libBadge("World ring"); w.classList.add("world"); pic.append(w); }
+  if (world) { const w = libBadge("Active"); w.classList.add("world"); pic.append(w); }
   const nm = document.createElement("span"); nm.className = "lib-name"; nm.textContent = name; nm.title = name;
   c.append(pic, nm);
-  if (onWorld) {
-    const wb = document.createElement("button"); wb.type = "button"; wb.className = "btn small wr-act"; wb.textContent = "Make world ring";
-    wb.onclick = (e) => { e.stopPropagation(); onWorld(); };
-    c.append(wb);
-  }
-  c.onclick = (e) => { if (e.detail < 2 && !e.target.closest(".sc-acts, .sc-pen, .wr-act, input")) onUse(); };
+  c.onclick = (e) => { if (e.detail < 2 && !e.target.closest(".sc-acts, .sc-pen, input")) onUse(); };
   c.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === c) { e.preventDefault(); onUse(); } };
   if (onRename || onRemove) {
     const acts = document.createElement("span"); acts.className = "sc-acts";
     const iconBtn = (icon, label) => { const b = document.createElement("button"); b.type = "button"; b.className = "ghost-icon sc-btn"; b.title = label; b.setAttribute("aria-label", label + " " + name); b.innerHTML = `<svg class="i"><use href="#i-${icon}"/></svg>`; acts.append(b); return b; };
-    const rename = () => {
-      const inp = document.createElement("input"); inp.type = "text"; inp.value = nm.textContent; inp.className = "sc-rename"; inp.setAttribute("aria-label", "Name");
-      nm.replaceWith(inp); inp.focus(); inp.select();
-      const done = (save) => { if (!inp.isConnected) return; const v = inp.value.trim(); if (save && v && v !== nm.textContent) { onRename(v); nm.textContent = nm.title = v; } inp.replaceWith(nm); };
-      inp.onkeydown = (e) => { if (e.key === "Enter") done(true); else if (e.key === "Escape") { e.stopPropagation(); done(false); } };
-      inp.onblur = () => done(true);
-    };
     if (onRename) {
-      nm.ondblclick = rename;
-      const pen = document.createElement("button"); pen.type = "button"; pen.className = "sc-pen"; pen.title = "Rename"; pen.setAttribute("aria-label", "Rename " + name);
-      pen.innerHTML = '<svg class="i"><use href="#i-pen"/></svg>'; pen.onclick = (e) => { e.stopPropagation(); rename(); };
-      c.classList.add("has-pen"); c.append(pen);
+      c._rename = (v) => { onRename(v); nm.textContent = nm.title = v; c.setAttribute("aria-label", v + (current ? ", in use" : "")); }; // for the All menus
+      addRename(c, nm, onRename);
     }
     if (onRemove) {
       const del = iconBtn("x", "Remove");
@@ -1690,24 +1708,37 @@ function shelfCard({ name, url, current, badge, badgeOn, world, onWorld, onUse, 
   return c;
 }
 // The dynamic ring (GM only) that a Rings card made: its id is the card name's, or its label matches the name.
-function dynRing(kind, name) {
-  if (kind !== "rings" || !host?.dynamicRings) return null;
+function dynRing(list, name) {
+  if (!list.length) return null;
   const id = host.ringId(name), low = name.trim().toLowerCase();
-  return host.dynamicRings().find((r) => r.id === id || r.label.trim().toLowerCase() === low) ?? null;
+  return list.find((r) => r.id === id || r.label.trim().toLowerCase() === low) ?? null;
 }
-async function fillLib(grid, kind) {
+async function fillLib(grid, kind, urgent = true) {
   const what = LIB[kind], inUse = kind === "rings" ? ringRec : backRec, use = kind === "rings" ? useRing : useBack;
+  // Read once per fill, not once per card.
+  const dynList = kind === "rings" && host?.dynamicRings ? host.dynamicRings() : [];
   let recs = [];
   try { recs = await RingDB.all(kind); } catch (e) { toast(`This browser can't store ${what}s, so they won't be saved between sessions.`, true); }
+  const packs = prefs.onlyUploaded ? [] : packList()?.[kind] ?? [];
+  // Same cards as last time: only the in-use marks move, so the pictures stay put.
+  const sig = [recs.map((r) => r.id + "/" + r.name + "/" + (r.blob?.size ?? 0)).join(), packs.map((p) => p.id).join(), dynList.filter((d) => d.world).map((d) => d.label).join(), host ? 1 : 0].join("|");
+  if (grid.dataset.sig === sig && grid.children.length) { markShelf(); shelfDone(grid.id); return; }
+  const mine = (grid._fill = (grid._fill || 0) + 1);
   for (const u of libUrls[kind].splice(0)) URL.revokeObjectURL(u);
+  const items = [kind === "rings" ? { name: host ? "Foundry ring" : "Default ring", url: defaultRing, rec: null, base: true } : { name: "No background", url: null, rec: null, base: true },
+    ...packs.map((p) => ({ name: p.name, url: p.url, rec: { ...p, pack: true } })),
+    ...recs.map((r) => { const url = URL.createObjectURL(r.blob); libUrls[kind].push(url); return { name: r.name, url, rec: r }; })];
+  if (mine !== grid._fill) return;
+  grid.dataset.sig = sig;
   grid.replaceChildren();
-  const card = (name, url, current, rec) => {
-    const own = rec && !rec.pack;
-    const dyn = dynRing(kind, name);
-    grid.append(shelfCard({
+  // Frames first, at their final size, with names; each picture fills in when it's ready.
+  items.forEach(({ name, url, rec, base }) => {
+    const own = rec && !rec.pack, current = base ? (kind === "rings" ? !ringRec : !backRec) : inUse?.id === rec.id;
+    const dyn = dynRing(dynList, name), key = kind + ":" + (rec?.id ?? "base");
+    const card = shelfCard({
       key: rec?.id ?? "", pack: !!rec?.pack,
-      name, url, current, badge: current ? "In use" : rec?.pack ? "Ring Pack" : "", badgeOn: current,
-      world: !!dyn?.world, onWorld: dyn && !dyn.world ? () => askWorldRing(dyn.id, dyn.label) : null,
+      name, url, art: url ? picDone.get(key) || undefined : undefined, current, badge: current ? "In use" : rec?.pack ? "Bundled" : "", badgeOn: current,
+      world: !!dyn?.world,
       onUse: async () => {
         const r = rec?.pack ? await packRec(kind, rec) : rec;
         if (rec?.pack && !r) return;
@@ -1719,17 +1750,21 @@ async function fillLib(grid, kind) {
         if (inUse?.id === rec.id) use(null); else renderRB();
         toast("Removed " + rec.name);
       } : null,
-    }));
-  };
-  if (kind === "rings") card(host ? "Foundry ring" : "Default ring", defaultRing, !ringRec, null);
-  else card("No background", null, !backRec, null);
-  for (const p of prefs.showPack !== false ? packList()?.[kind] ?? [] : []) card(p.name, p.url, inUse?.id === p.id, { ...p, pack: true });
-  for (const r of recs) {
-    const url = URL.createObjectURL(r.blob); libUrls[kind].push(url);
-    card(r.name, url, inUse?.id === r.id, r);
-  }
+    });
+    grid.append(card);
+    if (url && !picDone.has(key)) cropPic(rec?.blob ?? url, key, urgent).then((u) => { card._pic.style.backgroundImage = `url("${u || url}")`; });
+    else if (url && !picDone.get(key)) card._pic.style.backgroundImage = `url("${url}")`;
+  });
   shelfDone(grid.id);
 }
+// Builds both shelves once Studio is up, so the tab opens filled; pictures queue behind the visible ones.
+let shelfWarm = 0;
+function preloadShelf() {
+  if (BACKGROUND || shelfWarm > 1 || (shelfWarm === 1 && !host)) return;
+  shelfWarm = host ? 2 : 1;
+  (window.requestIdleCallback || setTimeout)(() => Promise.all([fillLib($("rbRings"), "rings", false), fillLib($("rbBacks"), "backs", false)]).catch(() => {}));
+}
+setTimeout(preloadShelf, 1500);
 // Shelf count and search: a card stays when its name holds every word typed.
 function shelfRows() {
   const sh = document.querySelector("#rb .rm-shelf"), head = [...sh.querySelectorAll(".shelf-head")].find((h) => h.offsetHeight);
@@ -1794,15 +1829,14 @@ function setRmMode(mode) {
   requestAnimationFrame(shelfRows); draw();
 }
 $("edMode").onclick = (e) => { const b = e.target.closest("button[data-mode]"); if (b && !b.disabled) setRmMode(b.dataset.mode); };
-// Rings & Backgrounds
-// Picking a ring or background only changes which card is in use, so mark it in place and leave the images alone.
+// Rings & Backgrounds: picking one only marks a card in use, so update in place.
 function markShelf() {
   for (const [grid, inUse] of [[$("rbRings"), ringRec], [$("rbBacks"), backRec]]) {
     for (const c of grid.children) {
       const cur = c.dataset.key === "" ? !inUse : inUse?.id === c.dataset.key;
       c.setAttribute("aria-current", cur);
       c.setAttribute("aria-label", (c.querySelector(".lib-name")?.textContent ?? "") + (cur ? ", in use" : ""));
-      const pic = c.querySelector(".pic"), text = cur ? "In use" : c.dataset.pack ? "Ring Pack" : "";
+      const pic = c.querySelector(".pic"), text = cur ? "In use" : c.dataset.pack ? "Bundled" : "";
       let b = pic.querySelector(".lib-badge");
       if (!text) { b?.remove(); continue; }
       if (!b) { b = libBadge(text, cur); pic.append(b); }
@@ -1822,11 +1856,11 @@ function drawRB() {
   if (!size || !ring.naturalWidth) return;
   if (c.width !== size) c.width = c.height = size;
   const x = c.getContext("2d"), T = TPL[cur?.tpl ?? "standard"];
-  // Framed on the ring and token art only, so the marker's room doesn't shrink the token.
-  const [bx, by, side] = fitBox(ringRect(T)), k = size / side, at = (s) => x.setTransform(s, 0, 0, s, -bx * k, -by * k);
+  // The token's own square, so switching rings never zooms the preview.
+  const [bx, by, side] = T.box, k = size / side, at = (s) => x.setTransform(s, 0, 0, s, -bx * k, -by * k);
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, size, size);
   x.imageSmoothingQuality = "high"; at(k);
-  drawStack(x, T, k, at);
+  drawStack(x, T, k, at, fxShown() ? fxFrame(performance.now()) : null);
   // Dashed circles at the tint band's edges while the tint controls are hovered or focused.
   if (!tintOn() || maskTint() || !$("rbTint").matches(":hover, :focus-within")) return;
   const half = ringRect(T)[2] / 2, px = 1 / k;
@@ -1835,17 +1869,23 @@ function drawRB() {
   x.setLineDash([]);
 }
 // Background, ring and token art for the menu previews. at(s) sets the scale on x.
-function drawStack(x, T, k, at) {
+let rbTok = null; // the last token render, reused by effect frames
+function drawStack(x, T, k, at, fx) {
   const shown = shownRing();
   drawBack(x, T, true);
-  x.drawImage(!ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
+  x.drawImage(fx ? fx.ring : !ringCustom && back ? ringFrame || shown.ring : shown.ring, ...ringRect(T));
   if (!cur) return;
-  at(1); x.drawImage(renderToken(cur, Math.round(1024 * k)), 0, 0);
+  const size = Math.round(1024 * k);
+  // Effect frames reuse the token drawn last time; any other draw renders it again.
+  if (!(fxTicking && rbTok?.size === size)) rbTok = { size, c: renderToken(cur, size) };
+  at(1);
+  if (fx && fxOn("INVISIBILITY")) { x.filter = "url(#fxSpectral)"; x.globalAlpha = spectralAlpha(); }
+  x.drawImage(rbTok.c, 0, 0); x.filter = "none"; x.globalAlpha = 1;
   at(k);
-  if (innerOverhang()) drawRingOver(x, cur, shown.frame || shown.ring, true);
+  if (innerOverhang()) drawRingOver(x, cur, fx ? fx.frame : shown.frame || shown.ring, true);
+  if (fx?.over) x.drawImage(fx.over, ...ringRect(T));
 }
-// Fits a new ring by looking outward from the center along 360 lines; the inner edge is the median first hit.
-// Null when the center is filled or too few lines hit.
+// Fits a new ring along 360 lines from the center; the inner edge is the median first hit, or null.
 async function fitRing(file) {
   let bmp; try { bmp = await createImageBitmap(file); } catch (e) { return null; }
   const W = bmp.width, H = bmp.height, c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -1876,7 +1916,7 @@ async function addRingFile(f) {
   const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: stem(f.name), blob: f,
     scale: fit?.scale ?? 100, fit: fit?.scale ?? 100, ...(fit && { tint: fit.tint }), added: Date.now() };
   try { await RingDB.put(rec); } catch (e) { toast("Ring loaded, but this browser can't save it for next time.", true); }
-  useRing(rec);
+  useRing(rec); renderRB(); // a full fill, so the new card shows on the shelf
 }
 (async () => {
   if (BACKGROUND) return;
@@ -1967,7 +2007,7 @@ async function renderLook() {
     let recs = [];
     try { recs = await RingDB.all(kind); } catch (e) { /* no stored rings */ }
     // Same tiles as last time: only the pressed one changes, so the pictures don't reload.
-    const sig = recs.map((r) => r.id + r.name).join("|") + (prefs.showPack !== false ? "|" + (packList()?.[kind] ?? []).map((p) => p.id).join(",") : "");
+    const sig = recs.map((r) => r.id + r.name).join("|") + (prefs.onlyUploaded ? "" : "|" + (packList()?.[kind] ?? []).map((p) => p.id).join(","));
     if (el.dataset.sig === sig && el.children.length) {
       [...el.children].forEach((b) => { const id = b.dataset.key; b.setAttribute("aria-pressed", id === "" ? !inUse : inUse?.id === id); });
       continue;
@@ -1976,7 +2016,7 @@ async function renderLook() {
     for (const u of lookUrls[kind].splice(0)) URL.revokeObjectURL(u);
     const first = kind === "rings" ? { name: host ? "Foundry ring" : "Default ring", url: defaultRing, rec: null } : { name: "No background", url: null, rec: null };
     const list = [first,
-      ...(prefs.showPack !== false ? packList()?.[kind] ?? [] : []).map((p) => ({ name: p.name, url: p.url, rec: { ...p, pack: true } })),
+      ...(prefs.onlyUploaded ? [] : packList()?.[kind] ?? []).map((p) => ({ name: p.name, url: p.url, rec: { ...p, pack: true } })),
       ...recs.map((r) => { const url = URL.createObjectURL(r.blob); lookUrls[kind].push(url); return { name: r.name, url, rec: r }; })];
     el.replaceChildren(...list.map(({ name, url, rec }) => {
       const b = document.createElement("button");
@@ -2014,7 +2054,7 @@ function rememberBackSettings() {
 async function addBackFile(f) {
   const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: stem(f.name), blob: f, scale: 100, added: Date.now() };
   try { await RingDB.put(rec, "backs"); } catch (e) { toast("Background loaded, but this browser can't save it for next time.", true); }
-  useBack(rec);
+  useBack(rec); renderRB(); // a full fill, so the new card shows on the shelf
 }
 (async () => {
   if (BACKGROUND) return;
@@ -2023,14 +2063,28 @@ async function addBackFile(f) {
 })();
 // A background is only drawn with a saved ring.
 const backOn = () => !!back && ringCustom;
-// Clipped to the inner circle. always draws it with Foundry's ring too.
+// The ring's inner opening: T.r for a fitted ring, Foundry's at 100%.
+function ringOpening(T) { return (T.r * prefs.ringScale) / (ringCustom ? ringRec?.fit || prefs.ringScale : 100); }
+// A background's visible art in image pixels, measured once.
+function artOf(img) {
+  if (img._art?.src === img.src) return img._art;
+  const w = img.naturalWidth, h = img.naturalHeight, k = 128 / Math.max(w, h), cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+  const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, cw, ch);
+  const d = x.getImageData(0, 0, cw, ch).data;
+  let x0 = cw, y0 = ch, x1 = 0, y1 = 0;
+  for (let y = 0; y < ch; y++) for (let px = 0; px < cw; px++) if (d[(y * cw + px) * 4 + 3] > 16) { x0 = Math.min(x0, px); y0 = Math.min(y0, y); x1 = Math.max(x1, px + 1); y1 = Math.max(y1, y + 1); }
+  if (x1 <= x0) { x0 = y0 = 0; x1 = cw; y1 = ch; }
+  // An opaque picture covers the opening (its short side); see-through art fits it (its long side).
+  const full = x0 <= 1 && y0 <= 1 && x1 >= cw - 1 && y1 >= ch - 1, bw = (x1 - x0) / k, bh = (y1 - y0) / k;
+  return (img._art = { src: img.src, cx: (x0 + x1) / 2 / k, cy: (y0 + y1) / 2 / k, side: full ? Math.min(bw, bh) : Math.max(bw, bh) });
+}
 function drawBack(x, T, always = false) {
   if (!(always ? back : backOn())) return;
-  const r = T.r * (prefs.ringScale / 100), size = ringRect(T)[2] * (prefs.backScale / 100);
-  const k = size / Math.min(back.naturalWidth, back.naturalHeight);
-  const w = back.naturalWidth * k, h = back.naturalHeight * k;
+  // Reaches a little under the ring's inner edge, so no gap shows; never out through gaps in the ring.
+  const r = ringOpening(T) * 1.04, a = artOf(back), k = (2 * r * (prefs.backScale / 100)) / a.side;
   x.save(); x.beginPath(); x.arc(T.cx, T.cy, r, 0, Math.PI * 2); x.clip();
-  x.drawImage(back, T.cx - w / 2, T.cy - h / 2, w, h); x.restore();
+  x.drawImage(back, T.cx - a.cx * k, T.cy - a.cy * k, back.naturalWidth * k, back.naturalHeight * k); x.restore();
 }
 function ringRect(T) {
   const rs = ringBase * T.ring * (prefs.ringScale / 100), rh = rs * (ring.naturalHeight / ring.naturalWidth);
@@ -2066,8 +2120,7 @@ function tintedRing() {
 const shownRing = () => (tintOn() ? tintedRing() : { ring, frame: ringFrame });
 
 const innerOverhang = () => prefs.ringCut;
-// Draws the ring over the image, except where regions or Restore keep the image in front.
-// With cut set, that shape is cut out of the image instead.
+// Draws the ring over the image, except where regions or Restore keep it in front; cut cuts that shape out.
 const overC = document.createElement("canvas"), octx = overC.getContext("2d");
 const prioC = document.createElement("canvas"), pctx = prioC.getContext("2d");
 const artC = document.createElement("canvas"), actx = artC.getContext("2d");
@@ -2108,6 +2161,9 @@ function toast(msg, err) {
 }
 
 // Windows and dialogs: focus in on open, Tab stays inside, focus back on close.
+function escCloses(id, close, ok = () => true) {
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$(id).hidden && ok(e)) { close(); e.stopImmediatePropagation(); } }, true);
+}
 const modals = []; // open windows, newest last
 const FOCUSABLE = "button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])";
 const tabStops = (el) => [...el.querySelectorAll(FOCUSABLE)].filter((n) => !n.disabled && n.type !== "hidden" && n.getClientRects().length);
@@ -2133,7 +2189,8 @@ function showTab(t) {
   for (const [k, id] of Object.entries(TAB_PANELS)) $(id).hidden = k !== t;
   document.querySelectorAll(".top [data-tab]").forEach((b) => b.setAttribute(b.getAttribute("role") === "tab" ? "aria-selected" : "aria-pressed", b.dataset.tab === t));
   $("work").classList.toggle("behind", t !== "studio");
-  if (t === "rb") { renderRB(); if (host?.turnMarkers) loadTM(); } else if (t === "set") renderSettings();
+  // Size the cards now, before the panel paints, so they never shrink afterwards.
+  if (t === "rb") { shelfRows(); renderRB(); if (host?.turnMarkers) loadTM(); } else if (t === "set") renderSettings();
   draw();
 }
 // The gear opens Settings, and a second click goes back to the tab you came from.
@@ -2348,8 +2405,7 @@ $("bgUndo").onclick = () => {
   if (i >= 0) h.splice(i, 1);
   undoBackground(cur, q);
 };
-// Token list persistence
-// The session list lives on the host page, so it survives closing the window.
+// Token list persistence: the session list lives on the host page.
 const SESSION = (() => {
   try { const t = window.parent; if (t && t !== window && t.document) return (t.__ccsSession ??= { items: null }); } catch (e) {}
   return (window.__ccsSession ??= { items: null });
@@ -2539,8 +2595,7 @@ function unturnFit(it) {
   if (it.flip) it.ox = 2 * TPL[it.tpl].cx - it.ox - it.w * it.s;
 }
 
-// Rendering
-// Keep-mask in token units (0..1024); the caller sets the transform.
+// Rendering: the keep-mask is in token units (0..1024); the caller sets the transform.
 function traceOp(x, st) {
   x.strokeStyle = x.fillStyle = "#fff";
   if (st.fill) { x.fillRect(0, 0, 1024, 1024); return; }
@@ -2549,8 +2604,7 @@ function traceOp(x, st) {
   if (st.pts.length === 1) x.lineTo(st.pts[0][0] + 0.01, st.pts[0][1]);
   x.stroke();
 }
-// The keep-mask: regions, circle, then brush strokes in order. With a cache, all strokes but the newest are
-// drawn once into its canvas and reused until the view, regions or older strokes change.
+// Keep-mask: regions, circle, then strokes; with a cache, older strokes are drawn once and reused.
 function drawMaskShapes(x, it, regionsOnly = false, cache = null) {
   const n = it.strokes.length;
   if (!cache || n < 2) return paintMask(x, it, regionsOnly, 0, n);
@@ -2674,8 +2728,8 @@ function drawNow() {
   vctx.setTransform(1, 0, 0, 1, 0, 0);
   if (chk) drawCheck(chk);
   else {
-    if (fx && fxOn("INVISIBILITY")) vctx.filter = "url(#fxSpectral)";
-    vctx.drawImage(comp, 0, 0); vctx.filter = "none";
+    if (fx && fxOn("INVISIBILITY")) { vctx.filter = "url(#fxSpectral)"; vctx.globalAlpha = spectralAlpha(); }
+    vctx.drawImage(comp, 0, 0); vctx.filter = "none"; vctx.globalAlpha = 1;
   }
   toCam(vctx);
   if (ringOn && innerOverhang()) drawRingOver(vctx, cur, fx ? fx.frame : shown.frame || shown.ring, true, false, undefined, overMask);
@@ -2832,7 +2886,7 @@ function gridBox(T) {
   return [bx + (bs - g) / 2, by + (bs - g) / 2, g];
 }
 /* Grid box overlay. */
-// A grid square framed like the Studio stage: a hairline cell with the stage's corner brackets. px is one screen pixel.
+// A grid square framed like the Studio stage; px is one screen pixel.
 function gridSquare(x, gx, gy, gs, px, alpha = 1) {
   const css = getComputedStyle(document.documentElement);
   const mark = css.getPropertyValue("--stage-mark").trim() || "rgba(207,202,194,.85)", line = css.getPropertyValue("--line").trim() || "#35353a";
@@ -2975,7 +3029,8 @@ function placeTip(btn) {
 // Controls
 $("files").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
 const applyHints = () => {
-  document.body.classList.toggle("no-hints", prefs.hints === false); $("showHints").checked = prefs.hints !== false;
+  // Tips are off until turned on.
+  document.body.classList.toggle("no-hints", prefs.hints !== true); $("showHints").checked = prefs.hints === true;
 };
 $("showHints").onchange = (e) => { prefs.hints = e.target.checked; savePrefs(); applyHints(); };
 applyHints();
@@ -3153,8 +3208,7 @@ $("zoomIn").onclick = () => zoomAt(1.4, view.width / 2, view.height / 2);
 $("zoomOut").onclick = () => zoomAt(1 / 1.4, view.width / 2, view.height / 2);
 $("zoomFit").onclick = fitView;
 new ResizeObserver(() => { if (!view.hidden) sizeView(); }).observe(stage);
-// Undo history, newest last.
-// Redo steps are kept in it.redo until a new step is recorded.
+// Undo history, newest last; redo steps live in it.redo.
 const hist = (it) => { it.redo = null; rotDrag = null; return (it.hist ??= []); };
 // A piece's place. withMask also keeps the brush edits and selection, which turn with the token's own image.
 function xStep(it, q, withMask) {
@@ -3402,7 +3456,7 @@ $("ringUpGo").onclick = async () => {
     await host.uploadRing({ name, image, json });
     ringUpDone = id; $("ringUpName").disabled = true;
     go.textContent = "Apply & Reload"; $("ringUpCancel").textContent = "Save to Options";
-    st.textContent = `Uploaded ${name}. Apply & Reload makes it the world's ring now; the page reloads twice. Save to Options adds it to Foundry's Dynamic Token Rings list to pick later.`
+    st.textContent = `Uploaded ${name}. Apply & Reload makes it the Active Ring now; the page reloads twice. Save to Options adds it to Foundry's Dynamic Token Rings list to pick later.`
       + (items.length && listMode() !== "keep" ? " Reloading clears your token list unless it's set to Keep Until Removed." : "");
   } catch (err) {
     st.textContent = "Couldn't upload: " + (err?.message || err); st.className = "hint info send-status err";
@@ -3418,14 +3472,15 @@ $("backFile").onchange = (e) => {
 };
 $("backScale").oninput = $("rbBackScale").oninput = (e) => setBackScale(+e.target.value);
 $("rbBackReset").onclick = () => setBackScale(100);
-$("rbShowPack").onchange = (e) => { prefs.showPack = e.target.checked; savePrefs(); renderRB(); };
+$("rbOnlyMine").onchange = (e) => { prefs.onlyUploaded = e.target.checked; savePrefs(); renderRB(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rb").hidden && !modals.length) { showTab("studio"); e.stopImmediatePropagation(); } }, true);
 
-// World dynamic ring (GM): the menu, the Settings row, and Make world ring on a card.
+// World dynamic ring (GM): the menu and the Settings row.
 let drPicked = null;  // the ring picked in the menu
 let wrArmed = false;  // Set as active was clicked once
 let wrBusy = false;   // the change is going through
-let wrAsk = null;     // the ring a card asked to make the world's
+let wrDelTimer = 0;
+let wrDelArmed = false; // Remove ring was clicked once
 const drList = () => host.dynamicRings();
 const wrNow = () => drList().find((r) => r.world);
 // A button that needs a second click within 3 seconds.
@@ -3442,11 +3497,11 @@ function fillDrGrid(grid, list) {
   for (const r of list) {
     const b = document.createElement("button"); b.type = "button"; b.className = "wr-opt"; b.setAttribute("aria-pressed", r.id === drPicked);
     const pic = document.createElement("span"); pic.className = "pic"; pic.dataset.ring = r.id;
-    if (r.world) pic.append(libBadge("World ring", true));
+    if (r.world) pic.append(libBadge("Active", true));
     else if (r.waiting) pic.append(libBadge("After reload"));
     const nm = document.createElement("span"); nm.className = "lib-name"; nm.textContent = nm.title = r.label;
     b.append(pic, nm);
-    b.onclick = () => { drPicked = r.id; wrArmed = false; renderWrDlg(); };
+    b.onclick = () => { drPicked = r.id; wrArmed = wrDelArmed = false; renderWrDlg(); };
     grid.append(b);
   }
 }
@@ -3454,28 +3509,18 @@ const drPics = new Map(); // card pictures by "ring id|actor"
 const drActor = () => $("actorSel").value;
 async function drCardPics() {
   const run = (drCardPics.run = (drCardPics.run || 0) + 1);
-  for (const pic of document.querySelectorAll("#wrGrid .pic")) {
+  const pics = [...document.querySelectorAll("#wrGrid .pic")];
+  // Start every render first so the pictures load together, not one by one.
+  for (const pic of pics) {
     const key = [pic.dataset.ring, drActor()].join("|");
-    if (!drPics.has(key)) drPics.set(key, host.ringImageFor(pic.dataset.ring, drActor(), 256, false).catch(() => null));
-    const p = await drPics.get(key);
+    // Capped, since each entry holds two image data URLs.
+    if (!drPics.has(key)) { if (drPics.size >= 48) drPics.delete(drPics.keys().next().value); drPics.set(key, host.ringImageFor(pic.dataset.ring, drActor(), 256, false).catch(() => null)); }
+  }
+  await Promise.all(pics.map(async (pic) => {
+    const p = await drPics.get([pic.dataset.ring, drActor()].join("|"));
     if (run !== drCardPics.run) return; // redrawn
     if (p) pic.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
-  }
-}
-// The part of the 1024 px frame worth showing in the menu previews.
-function fitBox(rect) {
-  let [x0, y0, x1, y1] = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
-  if (cur) {
-    const n = 128, k = 1024 / n, d = renderToken(cur, n).getContext("2d").getImageData(0, 0, n, n).data;
-    for (let y = 0; y < n; y++) for (let px = 0; px < n; px++) {
-      if (d[(y * n + px) * 4 + 3] < 8) continue;
-      x0 = Math.min(x0, px * k); y0 = Math.min(y0, y * k); x1 = Math.max(x1, (px + 1) * k); y1 = Math.max(y1, (y + 1) * k);
-    }
-  }
-  // Centred on the ring, so switching rings never slides the token sideways.
-  const cx = rect[0] + rect[2] / 2, cy = rect[1] + rect[3] / 2;
-  const side = Math.min(1024, 2 * Math.max(cx - x0, x1 - cx, cy - y0, y1 - cy) * 1.08);
-  return [cx - side / 2, cy - side / 2, side];
+  }));
 }
 // World dynamic ring: the Settings row and its menu.
 async function renderWorldRow() {
@@ -3487,18 +3532,32 @@ async function renderWorldRow() {
   const p = await host.ringImageFor(w.id, drActor(), 128, false).catch(() => null);
   if (p && $("wrName").textContent === w.label) th.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`;
 }
+// Rebuilds the grid only when the ring list changes, keeping its scroll; a pick just moves the highlight.
 function renderWrDlg() {
   const list = drList(), now = wrNow();
   if (!list.some((r) => r.id === drPicked)) drPicked = now?.id ?? list[0]?.id ?? null;
-  fillDrGrid($("wrGrid"), list); drCardPics();
+  const grid = $("wrGrid"), sig = list.map((r) => [r.id, r.label, r.world ? 1 : 0, r.waiting ? 1 : 0].join(":")).join("|");
+  if (grid.dataset.sig !== sig) {
+    const body = grid.parentElement, top = body.scrollTop;
+    fillDrGrid(grid, list); grid.dataset.sig = sig; body.scrollTop = top; drCardPics();
+  }
+  for (const b of grid.children) b.setAttribute("aria-pressed", b.querySelector(".pic").dataset.ring === drPicked);
   const same = drPicked === now?.id, ask = wrArmed && !same, set = $("wrSet");
   set.textContent = wrBusy ? "Reloading" : same ? "Active" : ask ? "Confirm and reload" : "Set as active";
   set.disabled = wrBusy || same || !drPicked;
   set.classList.toggle("warn", ask); set.classList.toggle("primary", !ask);
   $("wrClose").textContent = ask ? "Cancel" : "Close"; $("wrClose").disabled = wrBusy;
+  // Only rings made here can go, and never the world's current ring.
+  const picked = list.find((r) => r.id === drPicked), del = $("wrDel");
+  const canDel = !!(host.removeRing && picked?.mine && !picked.world);
+  if (!canDel || ask || wrBusy) wrDelArmed = false;
+  del.disabled = !canDel || ask || wrBusy;
+  del.textContent = wrDelArmed ? "Click to remove" : "Remove ring";
+  del.classList.toggle("warn", wrDelArmed);
+  del.title = picked?.world ? "Make another ring the Active Ring first." : picked && !picked.mine ? "Only rings made in Feather & Frame can be removed." : "";
   const note = $("wrNote");
   if (ask) note.textContent = "This reloads the world for everyone.";
-  else { const b = document.createElement("b"); b.textContent = now?.label ?? "Steel"; note.replaceChildren("World ring: ", b); }
+  else { const b = document.createElement("b"); b.textContent = now?.label ?? "Steel"; note.replaceChildren("Active Ring: ", b); }
 }
 // Everything that shows the world ring, after it changes.
 function renderWorldAll() {
@@ -3506,11 +3565,27 @@ function renderWorldAll() {
   if (!$("wrDlg").hidden) renderWrDlg();
   if (!$("rb").hidden) renderRB();
 }
-function openWr() { drPicked = wrNow()?.id ?? null; wrArmed = wrBusy = false; openModal($("wrDlg"), $("wrClose")); renderWrDlg(); }
+function openWr() {
+  drPicked = wrNow()?.id ?? null; wrArmed = wrBusy = wrDelArmed = false;
+  $("wrGrid").dataset.sig = ""; // fresh grid and pictures for this opening
+  openModal($("wrDlg"), $("wrClose")); renderWrDlg(); $("wrGrid").parentElement.scrollTop = 0;
+}
+$("wrDel").onclick = async () => {
+  if (!wrDelArmed) { wrDelArmed = true; renderWrDlg(); clearTimeout(wrDelTimer); wrDelTimer = setTimeout(() => { if (wrDelArmed) { wrDelArmed = false; renderWrDlg(); } }, 3000); return; }
+  const r = drList().find((x) => x.id === drPicked);
+  wrDelArmed = false;
+  if (!r) return renderWrDlg();
+  try {
+    await host.removeRing(r.id);
+    toast(`Removed ${r.label}. Its files stay in the ring folder, and it leaves Foundry's ring list after a reload.`);
+    drPicked = wrNow()?.id ?? null;
+  } catch (err) { toast("Couldn't remove the ring: " + (err?.message || err), true); }
+  renderWorldAll();
+};
 $("wrOpen").onclick = openWr; $("wrChange").onclick = openWr;
 $("wrClose").onclick = () => {
   if (wrArmed && drPicked !== wrNow()?.id) { wrArmed = false; renderWrDlg(); return; }
-  closeModal($("wrDlg")); renderWorldRow();
+  wrDelArmed = false; closeModal($("wrDlg")); renderWorldRow();
 };
 $("wrSet").onclick = async () => {
   if (!wrArmed) { wrArmed = true; renderWrDlg(); return; }
@@ -3519,24 +3594,62 @@ $("wrSet").onclick = async () => {
   catch (err) { toast("Couldn't change the ring: " + (err?.message || err), true); wrBusy = false; }
   wrArmed = false; renderWorldAll();
 };
-// Make world ring on a card: one small confirm.
-function askWorldRing(id, label) {
-  wrAsk = id;
-  $("wrAskName").textContent = `Make ${label} the world ring?`;
-  const go = $("wrAskGo"); go.disabled = false; go.textContent = "Confirm and reload";
-  const pic = $("wrAskPic"); pic.style.backgroundImage = "";
-  host.ringImageFor(id, drActor(), 128, false).then((p) => { if (p && wrAsk === id) pic.style.backgroundImage = `url("${p.ring}"), url("${p.back}")`; }).catch(() => {});
-  openModal($("wrConfirm"), $("wrAskNo"));
+escCloses("wrDlg", () => $("wrClose").click(), () => !wrBusy);
+
+// All rings / All backgrounds: a shelf's cards in a bigger grid; Use clicks the shelf card.
+let libShelf = null, libPick = null; // the shelf grid's id, and the picked card's key
+function openLib(id) {
+  libShelf = id; libPick = null;
+  const rings = id === "rbRings", grid = $("libGrid");
+  $("libTitle").textContent = rings ? "All rings" : "All backgrounds";
+  $("libFind").value = ""; $("libFind").placeholder = rings ? "Search rings…" : "Search backgrounds…";
+  grid.replaceChildren();
+  for (const c of $(id).children) {
+    const key = c.dataset.key ?? "", b = document.createElement("div"); b.className = "wr-opt"; b.dataset.key = key; b.tabIndex = 0; b.setAttribute("role", "button");
+    if (c.getAttribute("aria-current") === "true") libPick = key;
+    const pic = document.createElement("span"); pic.className = "pic"; pic.style.backgroundImage = c.querySelector(".pic").style.backgroundImage;
+    for (const badge of c.querySelectorAll(".pic > .lib-badge")) pic.append(badge.cloneNode(true));
+    const nm = document.createElement("span"); nm.className = "lib-name"; nm.textContent = nm.title = c.querySelector(".lib-name")?.textContent ?? "";
+    b.append(pic, nm);
+    b.onclick = (e) => { if (!e.target.closest(".sc-pen, input")) pickLib(key); };
+    b.ondblclick = (e) => { if (!e.target.closest(".lib-name, .sc-pen, input")) { pickLib(key); useLib(); } };
+    b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === b) { e.preventDefault(); pickLib(key); } };
+    if (c._rename) addRename(b, nm, c._rename); // saves through the shelf card
+    grid.append(b);
+  }
+  pickLib(libPick);
+  openModal($("libDlg"), $("libFind"));
+  grid.parentElement.scrollTop = 0;
+  [...grid.children].find((b) => b.dataset.key === libPick)?.scrollIntoView({ block: "nearest" });
 }
-$("wrAskNo").onclick = () => closeModal($("wrConfirm"));
-$("wrAskGo").onclick = async () => {
-  const go = $("wrAskGo"); go.disabled = $("wrAskNo").disabled = true; go.textContent = "Reloading";
-  try { await persistNow(); await host.applyRing(wrAsk); closeModal($("wrConfirm")); renderWorldAll(); }
-  catch (err) { toast("Couldn't change the ring: " + (err?.message || err), true); go.disabled = false; go.textContent = "Confirm and reload"; }
-  $("wrAskNo").disabled = false;
+// Picking only moves the highlight, so the grid keeps its scroll.
+function pickLib(key) {
+  libPick = key;
+  for (const b of $("libGrid").children) b.setAttribute("aria-pressed", b.dataset.key === key);
+  $("libUse").disabled = key == null;
+}
+function useLib() {
+  const shelf = $(libShelf), key = libPick, find = (g) => [...g.children].find((c) => (c.dataset.key ?? "") === key);
+  const card = find(shelf); if (!card) return;
+  closeModal($("libDlg"));
+  const search = document.querySelector(`.shelf-search[data-grid="${libShelf}"]`);
+  if (card.classList.contains("filtered") && search) { search.value = ""; shelfDone(libShelf); }
+  card.click();
+  // Scroll the shelf section to the card's row, once the pick has been marked.
+  setTimeout(() => {
+    const c = find(shelf), p = +shelf.dataset.pitch; if (!c) return;
+    const top = c.offsetTop - shelf.firstElementChild.offsetTop;
+    shelf.scrollTo({ top: p ? Math.round(top / p) * p : top, behavior: "instant" });
+  }, 60);
+}
+for (const b of document.querySelectorAll(".sh-all")) b.onclick = () => openLib(b.dataset.all);
+$("libFind").oninput = () => {
+  const words = $("libFind").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  for (const b of $("libGrid").children) b.hidden = !words.every((w) => b.querySelector(".lib-name").textContent.toLowerCase().includes(w));
 };
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wrConfirm").hidden && !$("wrAskNo").disabled) { $("wrAskNo").click(); e.stopImmediatePropagation(); } }, true);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wrDlg").hidden && !wrBusy) { $("wrClose").click(); e.stopImmediatePropagation(); } }, true);
+$("libUse").onclick = useLib;
+$("libClose").onclick = () => closeModal($("libDlg"));
+escCloses("libDlg", () => closeModal($("libDlg")), (e) => !e.target.closest?.(".sc-rename"));
 
 // Turn Markers (inside Foundry). prefs.markerId is the picked marker; none means the world default.
 let tmData = null; // { world, pack, list, canUpload, canRemove }
@@ -3587,7 +3700,7 @@ function renderTM() {
   $("tmPicked").textContent = tmPick()?.label ?? "";
   shelfDone("tmList"); drawTM(); drawRB(); tmCardPics();
 }
-// A marker is an image or a video (first frame). Cross-origin is tried first, since a tint must read its pixels.
+// A marker is an image or a video (first frame); cross-origin first, since a tint reads its pixels.
 const markerImg = (url) => markerLoad(url, true).catch(() => markerLoad(url, false));
 const markerLoad = (url, cors) => new Promise((res, rej) => {
   const el = isVideo(url) ? document.createElement("video") : new Image();
@@ -3597,8 +3710,7 @@ const markerLoad = (url, cors) => new Promise((res, rej) => {
   el.addEventListener("error", () => rej(new Error("the turn marker didn't load")), { once: true });
   el.src = url;
 });
-// The marker in its chosen color, as Foundry's disposition shader does it: darker pixels become the tint
-// darkened, lighter ones run toward white. Strength mixes back toward the marker's own colors.
+// The marker as Foundry's disposition shader tints it: darker pixels take the tint, lighter ones run to white.
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 const SRGB = Uint8ClampedArray.from({ length: 4096 }, (_, i) => { const v = i / 4095; return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055); });
 let markerTinted = null; // { key, canvas }
@@ -3713,8 +3825,7 @@ function markerFrame(time) {
 }
 document.addEventListener("visibilitychange", syncMarkerLoop);
 stillMotion.addEventListener("change", () => draw());
-// The picked marker for Send: a square 1.5 times the token's width with size and Own tint baked in.
-// Returns { blob }, or { src } for a video or unedited marker.
+// The picked marker for Send: a 1.5x square with size and tint baked in; { blob }, or { src } if video or unedited.
 async function encodeMarker() {
   const m = tmPick();
   if (!m) throw new Error("no turn marker is picked");
@@ -3739,7 +3850,7 @@ async function encodeMarker() {
   if (blob?.type !== "image/webp") throw new Error("this browser can't write WebP files");
   return { blob, animation, disposition };
 }
-// Where Foundry draws the marker: a square around the grid box, 1.5 times it unless a module like Better Turn Markers changes that.
+// Where Foundry draws the marker: 1.5x the grid box unless a module changes it.
 function markerRect(T, scale = 1) { return squareRect(T, (tmData?.size || 1.5) * scale); }
 // A square f times the grid box, centered on it.
 function squareRect(T, f) {
@@ -3777,7 +3888,7 @@ function drawTM() {
   const c = $("tmView"), size = Math.min(2048, Math.round(c.clientWidth * DPR())); // the canvas is 2.25 grid squares wide, so high-DPI screens need more than 1024
   if (!size || !tmPick() || !ring.naturalWidth) return;
   if (c.width !== size) c.width = c.height = size;
-  // The canvas is 2.25 grid squares (as #tmView's width), room for a 1.5x marker's corners as it spins and pulses.
+  // 2.25 grid squares wide (as #tmView), room for a 1.5x marker as it spins and pulses.
   const T = TPL[cur?.tpl ?? "standard"], [ox, oy, side] = squareRect(T, 2.25), k = size / side;
   tmFrame = { k, ox, oy };
   tmStack.width = tmStack.height = size;
@@ -3810,7 +3921,7 @@ async function tmCardPics() {
 }
 new ResizeObserver(() => { if (!$("rb").hidden) drawTM(); }).observe($("tmView"));
 new ResizeObserver(() => { if (!$("rb").hidden) drawRB(); }).observe($("rbView"));
-// A monitor with another display scale changes the pixel ratio without resizing anything, so redraw at the new one.
+// A display with another scale changes the pixel ratio without resizing, so redraw.
 (function watchDpr() {
   matchMedia(`(resolution: ${DPR()}dppx)`).addEventListener("change", () => {
     sizeView(); draw();
@@ -3842,7 +3953,7 @@ $("tmReset").onclick = () => {
   useMarker(prefs.markerId);
 };
 function setMarker(key, value) { prefs[key] = value; savePrefs(); syncMarkerControls(); draw(); }
-// Both Disposition pickers show the picked actor's choice: 1 friendly, 0 neutral, -1 hostile, -2 secret, null with no actor.
+// Disposition pickers: 1 friendly, 0 neutral, -1 hostile, -2 secret, null with no actor.
 let disposition = null;
 function syncDisposition() {
   for (const b of document.querySelectorAll(".disp-pick button")) b.setAttribute("aria-pressed", String(Number(b.dataset.v) === disposition));
@@ -3854,26 +3965,30 @@ for (const seg of document.querySelectorAll(".disp-pick")) seg.onclick = (e) => 
 };
 // Short tile names for Foundry's ring effects; anything else keeps Foundry's label.
 const FX_TILES = { RING_PULSE: ["pulse", "Pulse"], RING_GRADIENT: ["gradient", "Gradient"], BKG_WAVE: ["wave", "Wave"], INVISIBILITY: ["spectral", "Spectral"], COLOR_OVER_SUBJECT: ["color", "Color"] };
-// Ring effects: Foundry's list for this world's ring and the bits picked, without the enabled bit. null with no actor.
+// Ring effects: the world ring's list and picked bits, without the enabled bit; null with no actor.
+const RAIL_FX = ["RING_PULSE", "RING_GRADIENT", "BKG_WAVE", "INVISIBILITY"];
 let ringFx = null, fxValue = null;
+const fxButtons = () => document.querySelectorAll("#fxList button, #fxRail button");
+function syncFxPressed() { for (const b of fxButtons()) b.setAttribute("aria-pressed", String(!!(fxValue & b._bit))); }
 function loadRingFx(id) {
   ringFx = id ? host?.ringEffects?.(id) ?? null : null;
   fxValue = ringFx ? ringFx.value : null;
   const list = $("fxList");
-  list.replaceChildren(...(ringFx?.list ?? []).map((e) => {
+  const make = (e, cls) => {
     const [look, name] = FX_TILES[e.key] ?? ["other", e.label];
-    const b = document.createElement("button"); b.type = "button"; b.className = "fx-tile"; b.title = e.label; b.setAttribute("aria-label", e.label);
+    const b = document.createElement("button"); b.type = "button"; b.className = cls; b.title = e.label; b.setAttribute("aria-label", e.label);
     const m = document.createElement("span"); m.className = "fxm " + look;
     if (look === "color") m.innerHTML = '<svg class="i"><use href="#i-token"/></svg>';
     const t = document.createElement("span"); t.className = "fx-name"; t.textContent = name;
-    b.append(m, t);
-    b.setAttribute("aria-pressed", String(!!(fxValue & e.bit)));
-    b.onclick = () => {
-      fxValue ^= e.bit; b.setAttribute("aria-pressed", String(!!(fxValue & e.bit)));
-      pushPreview(); needFxLayers();
-    };
+    b.append(m, t); b._bit = e.bit;
+    b.onclick = () => { fxValue ^= e.bit; syncFxPressed(); pushPreview(); needFxLayers(); };
     return b;
-  }));
+  };
+  list.replaceChildren(...(ringFx?.list ?? []).map((e) => make(e, "fx-tile")));
+  // The same four toggles sit on the Studio tool rail and share this state.
+  $("fxRail").replaceChildren(...(ringFx?.list ?? []).filter((e) => RAIL_FX.includes(e.key)).map((e) => make(e, "fx-rail")));
+  $("fxDiv").hidden = $("fxRail").hidden = !$("fxRail").children.length;
+  syncFxPressed();
   $("fxRow").hidden = !ringFx?.list?.length;
   syncRingFx(); needFxLayers();
 }
@@ -3897,9 +4012,11 @@ async function loadFxLayers(id) {
   finally { if (fxLoading === id) fxLoading = null; }
 }
 const fxShown = () => !!fxValue && ringIsFoundry && !ringCustom && !baking() && fxLayers?.id === $("actorSel").value;
-const fxMoves = () => fxShown() && (fxOn("RING_PULSE") || fxOn("RING_GRADIENT") || fxOn("BKG_WAVE"));
+// Foundry's spectral token pulses between 0.55 and 0.8 of its strength (cos of twice the time).
+const spectralAlpha = () => 0.55 + ((Math.cos((stillMotion.matches ? 0 : performance.now() / 1000) * 2) + 1) / 2) * 0.25;
+const fxMoves = () => fxShown() && (fxOn("RING_PULSE") || fxOn("RING_GRADIENT") || fxOn("BKG_WAVE") || fxOn("INVISIBILITY"));
 const fxC = document.createElement("canvas"), fxB = document.createElement("canvas"), fxG = document.createElement("canvas"), fxF = document.createElement("canvas");
-// One moment of the ring with its effects: ring for under the art, frame for the overhang, over for Color Over Subject.
+// One moment of the ring: ring under the art, frame for the overhang, over for Color Over Subject.
 function fxFrame(time) {
   const L = fxLayers, S = L.ring.naturalWidth, h = S / 2, t = stillMotion.matches ? 0 : time / 1000;
   for (const c of [fxC, fxB, fxG, fxF]) if (c.width !== S) c.width = c.height = S;
@@ -3915,7 +4032,7 @@ function fxFrame(time) {
     x.globalCompositeOperation = "lighter"; x.drawImage(fxG, 0, 0); x.drawImage(fxG, 0, 0); x.globalCompositeOperation = "source-over";
   }
   x.drawImage(L.ring, 0, 0, S, S);
-  // The coloured band: pulse darkens it, gradient blends it toward the background colour along a turning diagonal.
+  // The coloured band: pulse darkens it, gradient blends toward the background colour on a turning diagonal.
   fresh(b, L.band);
   if (fxOn("RING_PULSE")) { b.globalCompositeOperation = "source-atop"; b.fillStyle = `rgba(0,0,0,${0.325 - 0.325 * Math.cos(t * 2)})`; b.fillRect(0, 0, S, S); }
   if (fxOn("RING_GRADIENT")) {
@@ -3933,21 +4050,28 @@ function fxFrame(time) {
 }
 // Moving effects redraw the view about 30 times a second while the page is in view.
 let fxRaf = 0, fxLast = 0, fxTicking = false;
+// Only while the view it draws is on screen: tab shown, window not minimised or hidden.
+const fxSeen = new Set(), fxIO = new IntersectionObserver((es) => { for (const e of es) e.isIntersecting ? fxSeen.add(e.target) : fxSeen.delete(e.target); syncFxLoop(); });
+fxIO.observe(view); fxIO.observe($("rbView"));
 function syncFxLoop() {
-  const on = !!cur && fxMoves() && !stillMotion.matches && !document.hidden;
+  const rbOn = !$("rb").hidden;
+  const on = (rbOn || !!cur) && fxMoves() && !stillMotion.matches && !document.hidden && fxSeen.has(rbOn ? $("rbView") : view);
   if (on && !fxRaf) fxRaf = requestAnimationFrame(fxTick);
   else if (!on && fxRaf) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
 }
 function fxTick(time) {
   fxRaf = 0;
-  if (time - fxLast >= 33) { fxLast = time; fxTicking = true; try { drawNow(); } finally { fxTicking = false; } }
+  if (time - fxLast >= 33) {
+    fxLast = time; fxTicking = true;
+    try { if ($("rb").hidden) drawNow(); else drawRB(); } finally { fxTicking = false; }
+  }
   syncFxLoop();
 }
 document.addEventListener("visibilitychange", () => syncFxLoop());
 // A baked ring has no Foundry ring to carry effects.
 function syncRingFx() {
   const off = baking();
-  for (const b of $("fxList").querySelectorAll("button")) b.disabled = off;
+  for (const b of fxButtons()) { b.disabled = off; b.title = off ? "Only available on Dynamic Rings" : b.getAttribute("aria-label"); }
   $("fxLabel").title = $("fxList").title = "Foundry's ring animations for this actor. Saved to the token when you send.";
   // Shown only while the effects can't be used.
   $("fxHint").hidden = !off;
@@ -4123,8 +4247,7 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keyup", (e) => { if (e.code === "Space") { spaceDown = false; view.classList.remove("panning"); draw(); } });
 
-// Saving
-// Zip writer (store only)
+// Saving: zip writer (store only)
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(d) { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 function makeZip(files) {
@@ -4189,8 +4312,7 @@ function encode(it) {
   const c = composeToken(it, size, bakedRing());
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/webp", q));
 }
-// Spritesheet for a Foundry dynamic ring: a background and a ring frame per size. It stops at 1024 px frames
-// (about 12 MB of graphics memory per player) unless high res adds 2048 px ones (about 50 MB).
+// Spritesheet for a dynamic ring: background and frame per size, 1024 px (~12 MB) or 2048 px with high res (~50 MB).
 const SHEET = { w: 2048, h: 1536, frames: [
   { size: 1024, x: 0, y: 0, grid: 2 },
   { size: 512, x: 0, y: 1024, grid: 1 },
@@ -4513,6 +4635,7 @@ function attachHost(h, actorId) {
   $("wrChange").hidden = !host.dynamicRings; $("edMarkerBtn").disabled = !host.turnMarkers;
   if (host.turnMarkers) loadTM(); // so the main preview has the marker
   restorePack();
+  setTimeout(preloadShelf, 800);
   const sel = $("actorSel");
   for (const a of host.actors()) sel.add(new Option(a.name, a.id));
   setActor(actorId || "");
@@ -4641,8 +4764,8 @@ $("sendPortraitFile").onchange = (e) => {
 };
 $("sendPortraitClear").onclick = () => { sendPortraitFile = null; syncSendPortrait(); };
 $("sendCancel").onclick = closeSend;
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("ccDlg").hidden) { $("ccDone").click(); e.stopImmediatePropagation(); } }, true);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sendDlg").hidden && !$("sendGo").disabled) { closeSend(); e.stopImmediatePropagation(); } }, true);
+escCloses("ccDlg", () => $("ccDone").click());
+escCloses("sendDlg", closeSend, () => !$("sendGo").disabled);
 $("sendGo").onclick = async () => {
   const st = $("sendStatus");
   let wildcard = null;
@@ -4782,8 +4905,7 @@ $("helpDm").onclick = async () => {
   toast("Copied " + name + ". Paste it into Discord's friend search to send a DM.");
 };
 
-// API used by the Foundry module
-// Saved edits: one JSON file with its images as data URLs.
+// API used by the Foundry module. Saved edits: one JSON file with images as data URLs.
 const EDIT_FORMAT = "feather-and-frame-edit";
 const blobToData = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 const fileToJson = async (f) => (f ? { name: f.name || "image", type: f.type || "image/png", data: await blobToData(f) } : null);
@@ -4816,8 +4938,7 @@ async function exportEdit(id, skip = null) {
   const pack = async (field) => fileToJson(field === skip ? snap[field] : await packFile(snap[field]));
   const strokes = await Promise.all(snap.strokes.map(async (st) => (st.clip ? { ...st, clip: { invert: st.clip.invert, png: await blobToData(await packBlob(st.clip.png)) } } : st)));
   const layers = await Promise.all(snap.layers.map(async (l) => ({ ...l, file: await fileToJson(await packFile(l.file)) })));
-  // An open face saves under its form's id, so loading the edit later still matches the form.
-  // from: module art the upload links to instead of storing it (main.js linkModuleArt).
+  // An open face saves under its form's id; from is module art the upload links to (main.js linkModuleArt).
   return JSON.stringify({ format: EDIT_FORMAT, version: 1, item: { ...snap, id: it.face ? it.formId : snap.id, saved: false, file: await pack("file"), origFile: await pack("origFile"), from: it.fromPath || undefined, fromPath: undefined, strokes, layers } });
 }
 // The actor's owner writes edit files and a GM may open them, so fields are checked.
@@ -5206,8 +5327,7 @@ async function rebuildToken(text, ringSrc, cut) {
   return encode(await importEdit(text));
 }
 
-// Adds an image from another module (api.open({ image })) and selects it, after the kept list has loaded.
-// path: the image's Foundry path, kept for module art (its saved edit links to it instead of a copy).
+// Adds an image from another module (api.open({ image })) and selects it; path links module art.
 async function addFromUrl(url, name, path = null) {
   await keptListReady;
   // Already in the list from this image: pick it instead of adding it again.
@@ -5237,8 +5357,7 @@ async function openedFor(arts, name) {
     return false;
   } finally { doneFilling(); }
 }
-// While opening for an actor, the list's first token isn't picked and the empty prompt stays hidden,
-// so the actor's token shows first. Gives up after 8 seconds.
+// While opening for an actor, the first token isn't picked and the empty prompt stays hidden (8 s cap).
 function doneFilling() {
   if (!filling) return;
   filling = false; document.body.classList.remove("filling");

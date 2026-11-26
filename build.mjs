@@ -53,7 +53,7 @@ writeFileSync(join(out, "styles", `ccs-${v}.css`), read("src/ccs.css"));
 writeFileSync(join(out, "tool.html"), wrap(source));
 for (const a of [...Object.keys(ASSETS), ...EXTRA]) writeFileSync(join(out, a), read(a));
 
-// The bundled ring pack: ring-pack/'s art goes in pack/, listed in our own flags so main.js loads it like a pack module.
+// The bundled ring pack: ring-pack/ goes in pack/, listed in our own flags so main.js loads it like a pack module.
 const packSrc = JSON.parse(read("ring-pack/module.json")).flags["feather-and-frame"].pack;
 const inPack = (p) => "pack/" + p;
 const packFiles = ["TERMS.txt"];
