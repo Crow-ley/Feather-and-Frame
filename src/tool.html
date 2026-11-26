@@ -349,7 +349,7 @@ a.btn { color: inherit; text-decoration: none; }
 .lib-meta { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; min-width: 0; }
 .lib-card .lib-meta input { text-align: left; }
 .lib-name { font-size: .92rem; min-height: 28px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.btn[data-armed="1"] { border-color: var(--brass); color: var(--brass); }
+.btn:not(.primary)[data-armed="1"] { border-color: var(--brass); color: var(--brass); }
 .lib-badge { position: absolute; left: 6px; bottom: 6px; z-index: 1; padding: 1px 6px; font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; color: var(--badge-fg, var(--fg)); background: rgba(0,0,0,.72); border: 1px solid var(--line); border-radius: var(--r-xs); }
 .lib-badge.on { color: var(--badge-accent, var(--brass)); border-color: var(--badge-accent, var(--brass)); }
 #tmPicked { text-align: center; }
@@ -1067,7 +1067,7 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
           </div></div>
         </div>
         <div class="two">
-          <div class="ctl" id="ringSizeRow" hidden><label for="ringScale">Ring size</label><output id="ringScaleVal">100%</output><input type="range" id="ringScale" min="50" max="160" step="1" value="100"></div>
+          <div class="ctl" id="ringSizeRow" hidden><label for="ringScale">Ring size</label><output id="ringScaleVal">100%</output><input type="range" id="ringScale" min="50" max="160" step="0.1" value="100"></div>
           <div class="group" id="backGroup" hidden><div class="ctl" id="backSizeRow" hidden><label for="backScale">Background</label><output id="backScaleVal">100%</output><input type="range" id="backScale" min="50" max="200" step="1" value="100"></div></div>
         </div>
       </div>
@@ -1186,7 +1186,7 @@ try { const p = JSON.parse(localStorage.getItem("ccs.settings") || "{}"); applyP
       <div class="shelf-head"><span class="sh-title"><span class="sh-name">Rings</span><span class="count" id="rbRingsN"></span><span class="tipbtn" tabindex="0" role="button" aria-label="About rings"><svg class="i"><use href="#i-info"/></svg><span class="htip">Click a ring to use it. Upload adds your own. Hover one of yours to rename it, or click the x twice to remove it. Foundry's own ring can't be changed.</span></span></span>
         <input type="search" class="shelf-search" data-grid="rbRings" placeholder="Search rings…" aria-label="Search rings">
         <button class="btn small sh-all" type="button" data-all="rbRings">All rings</button>
-        <span class="sh-tools"><label class="sz" for="rbRingScale">Scale <output id="rbRingScaleVal">100%</output><input type="range" id="rbRingScale" min="50" max="160" step="1" value="100"></label>
+        <span class="sh-tools"><label class="sz" for="rbRingScale">Scale <output id="rbRingScaleVal">100%</output><input type="range" id="rbRingScale" min="50" max="160" step="0.1" value="100"></label>
           <button class="btn small" id="rbRingReset" title="Reset Ring">Reset</button>
           <label class="btn small" for="ringFile"><svg class="i"><use href="#i-upload"/></svg>Upload</label><input id="ringFile" type="file" accept="image/*" hidden>
           <a class="btn small" id="rbMore" target="_blank" rel="noopener" hidden title="Opens burnbininn.live, where you can get the Feather &amp; Frame Ring Pack">More Rings</a></span></div>
@@ -1455,6 +1455,10 @@ const TINT = { tintOn: false, tintStart: 86, tintEnd: 100, tintColor: "#ffffff",
 const BAND = { bandOn: false, bandScale: null, bandWidth: 3 };
 // Turn marker controls. markerColor is "tint" or "disposition".
 const MARKER = { markerOn: false, markerScale: 100, markerAnim: "spin", markerColor: "tint", markerTint: "#ffffff", markerStrength: 0 };
+// Where a fitted ring's inner edge sits: a tenth of a pixel inside the art's cut, so no backdrop shows between.
+const FIT_EDGE = 341.9, FIT_V = 6;
+// The loaded ring's centre offset; set with its picture and size, so a ring never draws with another's offset.
+let ringOff = null, ringLoaded = null;
 let prefs = { quality: "0.9", ring: true, ghost: true, box: true, ringScale: 100, ringId: null, ringCut: true, backScale: 100, backId: null, onlyUploaded: false, packAdjust: {}, collapsed: ["background", "view", "save"], check: "off", checkLast: "alpha", checkColor: "#ff00ff", palette: "graphite", custom: {}, ...TINT, ...BAND, ...MARKER };
 let ringCustom = false, ringPix = null, ringFrame = null, ringArt = null, ringIsFoundry = false;
 let back = null, backUrl = null, backRec = null;
@@ -1480,7 +1484,7 @@ if (STANDALONE) {
   document.addEventListener("click", (e) => { if (e.target.closest?.(".foundry-only")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
 $("quality").value = prefs.quality; $("showRing").checked = prefs.ring; $("showGhost").checked = prefs.ghost; $("showBox").checked = prefs.box;
-$("ringScale").value = prefs.ringScale; $("ringScaleVal").textContent = prefs.ringScale + "%"; $("ringCut").checked = prefs.ringCut;
+$("ringScale").value = prefs.ringScale; $("ringScaleVal").textContent = Math.round(prefs.ringScale * 10) / 10 + "%"; $("ringCut").checked = prefs.ringCut;
 $("backScale").value = prefs.backScale; $("backScaleVal").textContent = prefs.backScale + "%";
 let ringTok = 0, backTok = 0;
 // apply runs once the new image is ready, so the old ring never draws at the new scale or tint.
@@ -1518,9 +1522,11 @@ async function packRec(kind, p) {
   }
   const saved = (prefs.packAdjust ||= {})[p.id] ?? {}, rec = { id: p.id, name: p.name, blob, pack: true, scale: saved.scale ?? 100 };
   if (kind === "backs") return rec;
-  // Pack rings are drawn for 100%, so that's their fitted size (and Reset's).
-  const tint = saved.tint ?? (await fitRing(blob))?.tint;
-  return { ...rec, scale: saved.scale ?? 100, fit: 100, ...(tint && { tint }), ...(saved.band && { band: saved.band }) };
+  // Fitted like an upload: the inner edge lands on the art's opening, so no overhang is needed. Reset goes back here.
+  const fitted = await fitRing(blob), fit = fitted?.scale ?? 100, tint = saved.tint ?? fitted?.tint;
+  // A size saved against an older fit (or before fits were saved) no longer lines up, so it's dropped.
+  const scale = saved.fit === fit ? saved.scale ?? fit : fit;
+  return { ...rec, scale, fit, off: fitted?.off, ...(tint && { tint }), ...(saved.band && { band: saved.band }) };
 }
 async function restorePack() {
   const info = packList();
@@ -1588,10 +1594,16 @@ function useRing(rec) {
   if (ringUrl) { URL.revokeObjectURL(ringUrl); ringUrl = null; }
   const next = { ...TINT, ...BAND, ...rec?.tint, ...rec?.band, ringId: rec?.id ?? null, ringScale: rec ? rec.scale ?? 100 : 100, ring: true };
   if (rec) ringUrl = URL.createObjectURL(rec.blob);
-  // Rings saved before fitting was stored measure it now; backgrounds size to the opening it gives.
-  if (rec && rec.fit == null) fitRing(rec.blob).then((f) => { rec.fit = f?.scale ?? 100; draw(); });
+  // Rings fitted the old way (or never) measure it now; a size nobody changed follows the new fit.
+  if (rec && !rec.pack && rec.fitV !== FIT_V) fitRing(rec.blob).then((f) => {
+    const old = rec.fit; rec.fit = f?.scale ?? 100; rec.fitV = FIT_V; rec.off = f?.off;
+    if (ringLoaded === rec) ringOff = rec.off;
+    if (rec.scale == null || rec.scale === old) { rec.scale = rec.fit; if (ringLoaded === rec) setRingScale(rec.fit); }
+    draw();
+  });
   $("showRing").checked = true;
-  loadRing(rec ? ringUrl : defaultRing, !!rec, () => { Object.assign(prefs, next); savePrefs(); });
+  // Size and offset are read when the picture swaps in, so a refit that finished first is kept.
+  loadRing(rec ? ringUrl : defaultRing, !!rec, () => { Object.assign(prefs, next, rec ? { ringScale: rec.scale ?? 100 } : {}); ringOff = rec?.off ?? null; ringLoaded = rec; savePrefs(); });
   renderRB(true); renderLook();
 }
 let ringSaveT = 0, ringPend = null;
@@ -1605,7 +1617,7 @@ function rememberRingSettings() {
   ringRec.scale = prefs.ringScale;
   ringRec.tint = Object.fromEntries(Object.keys(TINT).map((k) => [k, prefs[k]]));
   ringRec.band = Object.fromEntries(Object.keys(BAND).map((k) => [k, prefs[k]]));
-  if (ringRec.pack) { (prefs.packAdjust ||= {})[ringRec.id] = { scale: ringRec.scale, tint: ringRec.tint, band: ringRec.band }; savePrefs(); return; }
+  if (ringRec.pack) { (prefs.packAdjust ||= {})[ringRec.id] = { scale: ringRec.scale, fit: ringRec.fit, tint: ringRec.tint, band: ringRec.band }; savePrefs(); return; }
   ringPend = ringRec; clearTimeout(ringSaveT); ringSaveT = setTimeout(flushRing, 300);
 }
 // What each kind of saved item is called in the cards' messages.
@@ -1885,7 +1897,7 @@ async function fitRing(file) {
   const W = bmp.width, H = bmp.height, c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(bmp, 0, 0); bmp.close();
   const d = x.getImageData(0, 0, W, H).data, cx = W / 2, cy = H / 2, half = W / 2;
-  const solid = (px, py) => d[(py * W + px) * 4 + 3] > 128;
+  const alphaAt = (px, py) => d[(py * W + px) * 4 + 3], solid = (px, py) => alphaAt(px, py) > 128;
   if (solid(Math.floor(cx), Math.floor(cy))) return null;
   const inner = []; let outer = 0;
   for (let a = 0; a < 360; a++) {
@@ -1894,21 +1906,55 @@ async function fitRing(file) {
     for (let r = 1; ; r++) {
       const px = Math.round(cx + dx * r), py = Math.round(cy + dy * r);
       if (px < 0 || py < 0 || px >= W || py >= H) break;
-      if (solid(px, py)) { first ||= r; outer = Math.max(outer, r); }
+      const v = alphaAt(px, py);
+      if (v > 128) { first ||= r; outer = Math.max(outer, r); }
     }
     if (first) inner.push(first);
   }
   if (inner.length < 180) return null;
-  inner.sort((p, q) => p - q);
-  const f = inner[inner.length >> 1] / half, step = (v) => Math.min(142, Math.max(40, Math.round(v * 2) / 2));
-  // A custom ring is drawn 793 px wide at 100%.
-  return { scale: Math.min(160, Math.max(50, Math.round(68400 / (793 * f)))),
+  const step = (v) => Math.min(142, Math.max(40, Math.round(v * 2) / 2));
+  // The rim as a circle, measured between pixel centres. Art that reaches inward (a drape, clamps) is left out,
+  // so an uneven ring still centres and sizes on its rim.
+  const smooth = (px, py) => {
+    const X = px - 0.5, Y = py - 0.5, x0 = Math.floor(X), y0 = Math.floor(Y);
+    if (x0 < 0 || y0 < 0 || x0 + 1 >= W || y0 + 1 >= H) return 0;
+    const fx = X - x0, fy = Y - y0, g = (i, j) => alphaAt(x0 + i, y0 + j);
+    return g(0, 0) * (1 - fx) * (1 - fy) + g(1, 0) * fx * (1 - fy) + g(0, 1) * (1 - fx) * fy + g(1, 1) * fx * fy;
+  };
+  let pts = [];
+  for (let a = 0; a < 360; a += 0.5) {
+    const dx = Math.cos((a * Math.PI) / 180), dy = Math.sin((a * Math.PI) / 180);
+    let prev = smooth(cx, cy);
+    for (let r = 0.5; r < half; r += 0.5) {
+      const v = smooth(cx + dx * r, cy + dy * r);
+      if (v >= 128) { const e = r - 0.5 + (0.5 * (128 - prev)) / Math.max(1, v - prev); pts.push([e * dx, e * dy]); break; }
+      prev = v;
+    }
+  }
+  let rim = null;
+  for (let pass = 0; pass < 4 && pts.length > 90; pass++) {
+    // Least-squares circle: x^2 + y^2 = 2ax + 2by + c.
+    let Sxx = 0, Sxy = 0, Syy = 0, Sx = 0, Sy = 0, Sxz = 0, Syz = 0, Sz = 0;
+    for (const [x, y] of pts) { const z = x * x + y * y; Sxx += x * x; Sxy += x * y; Syy += y * y; Sx += x; Sy += y; Sxz += x * z; Syz += y * z; Sz += z; }
+    const N = pts.length, M = [[2 * Sxx, 2 * Sxy, Sx], [2 * Sxy, 2 * Syy, Sy], [2 * Sx, 2 * Sy, N]], B = [Sxz, Syz, Sz];
+    const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const D = det(M); if (!D) break;
+    const col = (k) => M.map((row, i) => row.map((v, j) => (j === k ? B[i] : v)));
+    const ca = det(col(0)) / D, cb = det(col(1)) / D, cc = det(col(2)) / D;
+    rim = { ox: ca, oy: cb, R: Math.sqrt(cc + ca * ca + cb * cb) };
+    // Keep the points on the rim; anything more than a little inside it is art reaching inward.
+    pts = pts.filter(([x, y]) => Math.hypot(x - ca, y - cb) > rim.R - Math.max(1.5, half * 0.004));
+  }
+  if (!rim) return null;
+  const f = rim.R / half, off = [rim.ox / half, rim.oy / half];
+  // A custom ring is drawn 793 px wide at 100%; its inner edge lands just inside the art's cut (342 of 1024).
+  return { scale: Math.min(160, Math.max(50, Math.round((10 * 2 * FIT_EDGE * 100) / (793 * f)) / 10)), off,
     tint: { ...TINT, tintStart: step(f * 100), tintEnd: step((outer / half) * 100 + 1) } };
 }
 async function addRingFile(f) {
   const fit = await fitRing(f);
   const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: stem(f.name), blob: f,
-    scale: fit?.scale ?? 100, fit: fit?.scale ?? 100, ...(fit && { tint: fit.tint }), added: Date.now() };
+    scale: fit?.scale ?? 100, fit: fit?.scale ?? 100, fitV: FIT_V, ...(fit && { tint: fit.tint, off: fit.off }), added: Date.now() };
   try { await RingDB.put(rec); } catch (e) { toast("Ring loaded, but this browser can't save it for next time.", true); }
   useRing(rec); renderRB(); // a full fill, so the new card shows on the shelf
 }
@@ -2082,7 +2128,9 @@ function drawBack(x, T, always = false) {
 }
 function ringRect(T) {
   const rs = ringBase * T.ring * (prefs.ringScale / 100), rh = rs * (ring.naturalHeight / ring.naturalWidth);
-  return [T.cx - rs / 2, T.cy - rh / 2, rs, rh];
+  // A custom ring whose inner circle sits off its picture's centre is moved so that circle centres on the art's cut.
+  const off = ringCustom && ringOff, sx = off ? (off[0] * rs) / 2 : 0, sy = off ? (off[1] * rs) / 2 : 0;
+  return [T.cx - rs / 2 - sx, T.cy - rh / 2 - sy, rs, rh];
 }
 
 // A custom ring as Foundry's shader tints it: in the band (or under the mask) a pixel is the tint times its red.
@@ -3375,7 +3423,7 @@ $("rot").onchange = () => {
 };
 $("showRing").onchange = (e) => { prefs.ring = e.target.checked; savePrefs(); draw(); };
 // Ring and background size each have two sliders.
-function showSize(key, ids) { for (const id of ids) { $(id).value = prefs[key]; $(id + "Val").textContent = prefs[key] + "%"; } }
+function showSize(key, ids) { for (const id of ids) { $(id).value = prefs[key]; $(id + "Val").textContent = Math.round(prefs[key] * 10) / 10 + "%"; } }
 function setRingScale(v) { prefs.ringScale = v; showSize("ringScale", ["ringScale", "rbRingScale"]); savePrefs(); rememberRingSettings(); draw(); }
 function setBackScale(v) { prefs.backScale = v; showSize("backScale", ["backScale", "rbBackScale"]); savePrefs(); rememberBackSettings(); draw(); }
 $("ringScale").oninput = $("rbRingScale").oninput = (e) => setRingScale(+e.target.value);
@@ -3383,7 +3431,7 @@ $("ringScale").oninput = $("rbRingScale").oninput = (e) => setRingScale(+e.targe
 $("rbRingReset").onclick = async () => {
   if (!ringRec) return;
   const fit = await fitRing(ringRec.blob);
-  ringRec.fit ??= fit?.scale ?? 100;
+  ringRec.fit = fit?.scale ?? ringRec.fit ?? 100; ringRec.fitV = FIT_V; ringRec.off = fit?.off; ringOff = ringRec.off ?? null;
   Object.assign(prefs, TINT, BAND, fit?.tint, { ringScale: ringRec.fit });
   showSize("ringScale", ["ringScale", "rbRingScale"]);
   bandChanged();

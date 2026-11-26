@@ -2,7 +2,7 @@
   "id": "feather-and-frame",
   "title": "Feather & Frame: Dynamic Token Studio",
   "description": "An all-in-one token maker. Build dynamic ring tokens from your character art and send them to an actor, with the ring, scale and portrait set for you.",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "authors": [
     {
       "name": "Crowley",
@@ -23,7 +23,7 @@
   "socket": true,
   "url": "https://burnbininn.live/modules.html",
   "manifest": "https://burnbininn.live/modules/feather-and-frame/module.json",
-  "download": "https://burnbininn.live/modules/feather-and-frame/feather-and-frame-3.0.0.zip",
+  "download": "https://burnbininn.live/modules/feather-and-frame/feather-and-frame-3.0.1.zip",
   "changelog": "https://burnbininn.live/modules/feather-and-frame/changelog.html",
   "bugs": "https://discord.gg/HXHdzXR6mC",
   "readme": "https://burnbininn.live/modules.html"
