@@ -1,6 +1,6 @@
 // Builds the Foundry module and the standalone page from src/ into dist/. Run: node build.mjs
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync } from "node:fs";
+import { join, relative, dirname } from "node:path";
 
 const root = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const read = (p) => readFileSync(join(root, p));
@@ -8,16 +8,16 @@ const b64 = (p) => read(p).toString("base64");
 
 const manifest = JSON.parse(read("module.json"));
 const v = manifest.version;
-const id = manifest.id;
+const TEST = process.argv.includes("--test");
+const id = TEST ? "feather-and-frame-test" : manifest.id;
 
 // 1. The tool page
 const ASSETS = {
-  "assets/favicon.png": "image/png", "assets/discord-server.webp": "image/webp", "assets/discord-user.webp": "image/webp",
-  "assets/fonts/im-fell-english-sc.woff": "font/woff", "assets/fonts/alegreya-sans-400.woff": "font/woff",
-  "assets/fonts/alegreya-sans-500.woff": "font/woff", "assets/fonts/alegreya-sans-700.woff": "font/woff",
+  "assets/discord-server.webp": "image/webp", "assets/discord-user.webp": "image/webp", "assets/burnbininn-logo.png": "image/png",
+  "assets/fonts/Signika-latin.woff2": "font/woff2", "assets/fonts/CascadiaMono.ttf": "font/ttf",
 };
 // Font licenses: shipped, not used by the page.
-const EXTRA = ["LICENSE", "assets/fonts/OFL-im-fell-english-sc.txt", "assets/fonts/OFL-alegreya-sans.txt"];
+const EXTRA = ["LICENSE", "assets/fonts/OFL-signika.txt", "assets/fonts/OFL-cascadia-mono.txt"];
 // The help popup shows the version.
 const page = read("src/tool.html").toString();
 if (!page.includes("__FF_VERSION__")) throw new Error("src/tool.html has no __FF_VERSION__ for the help popup");
@@ -30,17 +30,60 @@ for (const [a, type] of Object.entries(ASSETS)) standalone = standalone.split(`"
 
 // 2. The module folder. Script and style names carry the version, so Foundry never runs a cached copy.
 const out = join(root, "dist", id);
-rmSync(join(root, "dist"), { recursive: true, force: true });
+rmSync(TEST ? out : join(root, "dist"), { recursive: true, force: true });
 for (const d of ["scripts", "styles", "assets/fonts"]) mkdirSync(join(out, d), { recursive: true });
 
-writeFileSync(join(out, "scripts", `main-${v}.js`), read("src/main.js"));
+let mainJs = read("src/main.js").toString();
+if (TEST) {
+  // The test module swaps the id once; every flag, setting, socket and path comes from it.
+  const line = `const ID = "${manifest.id}";`;
+  if (!mainJs.includes(line)) throw new Error("src/main.js has no ID line to swap for the test build");
+  mainJs = mainJs.replace(line, `const ID = "${id}";`);
+  // Load Edits also reads 2.4's saved edits, read-only; everything else stays on the test flag.
+  const swap = (from, to) => {
+    if (!mainJs.includes(from)) throw new Error(`src/main.js has changed: ${from}`);
+    mainJs = mainJs.replace(from, to);
+  };
+  swap("savedEdits: (id) => savedEdits(getActor(id)).length,", "savedEdits: (id) => loadableEdits(getActor(id)).length,");
+  swap("for (const e of savedEdits(actor)) {", "for (const e of loadableEdits(actor)) {");
+  mainJs += `\nfunction loadableEdits(actor) {\n  const own = savedEdits(actor);\n  const old = actor?.flags?.["${manifest.id}"]?.edits;\n  return own.length || !Array.isArray(old) ? own : old.filter((e) => editPathOk(e?.path));\n}\n`;
+}
+writeFileSync(join(out, "scripts", `main-${v}.js`), TEST ? mainJs : read("src/main.js"));
 writeFileSync(join(out, "styles", `ccs-${v}.css`), read("src/ccs.css"));
 writeFileSync(join(out, "tool.html"), wrap(source));
 for (const a of [...Object.keys(ASSETS), ...EXTRA]) writeFileSync(join(out, a), read(a));
 
+// The bundled ring pack: ring-pack/ goes in pack/, listed in our own flags so main.js loads it like a pack module.
+const packSrc = JSON.parse(read("ring-pack/module.json")).flags["feather-and-frame"].pack;
+const inPack = (p) => "pack/" + p;
+const packFiles = ["TERMS.txt"];
+const moved = (list, key) => list.map((x) => { packFiles.push(x[key]); return { ...x, [key]: inPack(x[key]) }; });
+const pack = {
+  rings: moved(packSrc.rings, "spritesheet"),
+  markers: moved(packSrc.markers, "src"),
+  parts: { rings: moved(packSrc.parts.rings, "src"), backgrounds: moved(packSrc.parts.backgrounds, "src") },
+};
+for (const r of packSrc.rings) packFiles.push(r.spritesheet.replace(/\.json$/, ".webp"));
+for (const f of packFiles) {
+  const data = read(join("ring-pack", f));
+  if (f.endsWith(".webp") && !data.includes("burnbininn.live")) throw new Error(`ring-pack/${f} has no credit tags. Run python tools/credit.py in ring-pack`);
+  mkdirSync(dirname(join(out, inPack(f))), { recursive: true });
+  copyFileSync(join(root, "ring-pack", f), join(out, inPack(f)));
+}
+const flags = { ...manifest.flags, "feather-and-frame": { ...manifest.flags?.["feather-and-frame"], pack } };
+
+if (TEST) {
+  // No manifest or download link, so Foundry never tries to update it.
+  const { url, manifest: m, download: d, changelog, bugs, readme, ...rest } = manifest;
+  const authors = manifest.authors.map(({ url: u, ...a }) => a);
+  const test = { ...rest, id, title: "Feather & Frame 3.0 (test)", authors, flags, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
+  writeFileSync(join(out, "module.json"), JSON.stringify(test, null, 2) + "\n");
+  console.log(`Built ${test.title} ${v} in dist/${id}/`);
+  process.exit(0);
+}
 // The download link names this version's zip; the manifest link has no version.
 const download = manifest.download.replace(/feather-and-frame-[\d.]+\.zip$/, `feather-and-frame-${v}.zip`);
-const built = { ...manifest, download, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
+const built = { ...manifest, download, flags, esmodules: [`scripts/main-${v}.js`], styles: [`styles/ccs-${v}.css`] };
 const manifestText = JSON.stringify(built, null, 2) + "\n";
 writeFileSync(join(out, "module.json"), manifestText);
 writeFileSync(join(root, "dist", "module.json"), manifestText);

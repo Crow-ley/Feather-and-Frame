@@ -16,6 +16,13 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 
 ## Features
 
+### One window
+
+- **Tabs:** Studio, Rings & Markers, Settings and Help.
+- **Palettes:** Graphite (default), Ember, Dusk, or make your own in Settings.
+- **Tool rail** on the right of the stage. Move it to the bottom or left in Settings.
+- **Tips:** the ⓘ tips are off by default. Turn them on in Settings.
+
 ### Making the token
 
 - **Auto-fit** places the art in the ring. Standard tokens are 1024 px; Oversized tokens are 2048 px for art that spills well past the grid square.
@@ -26,26 +33,19 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 - **Drag tokens** from the list next to the one you're editing to compare them.
 - **Collapse** the side panel's sections you don't use. The tool remembers which ones you closed.
 
-### Rings and backgrounds
+### Rings & Markers
 
-- **Uses the ring picked in Foundry's Dynamic Token Ring setting**, colored the way the actor's token will look.
-- **Ring Effects:** switch Foundry's ring animations on or off for the actor: Ring Pulse, Ring Gradient, Background Wave, Spectral Pulse and Color Over Subject. On the world's ring, the token in the tool plays the ones you pick. Effects need a dynamic ring, so they're unavailable while the ring is baked into the image.
-- **Rings & Backgrounds menu:** pick, upload, size and remove your saved rings and backgrounds in one window, with a large preview of your token.
-- **Color ring:** add a plain ring inside a saved ring. It takes Foundry's ring color, damage flashes and pulses while the ring art keeps its own colors.
-- **Ring tint** for saved rings: tint the band between two edges, or only the color ring. Tokens with the ring baked in keep the tint.
+- **One tab** for your rings, backgrounds and turn markers, with search, a big preview and ring effects playing in it.
+- **Bundled sets:** 7 matching sets of rings, backgrounds and turn markers ship with the module and are added as ready-made Dynamic Rings. **Hide Bundled** hides them.
+- **Change Dynamic Ring:** a button in the header. Pick the world's ring or remove ones you don't want.
+- **Ring Effects:** Ring Pulse, Ring Gradient, Background Wave and Spectral Pulse, on the tool rail. They need a dynamic ring, so they're off while the ring is baked into the image.
+- **Color ring** and **ring tint** for saved rings.
 - **Combine custom rings and backgrounds into dynamic rings**, built into Foundry.
-- **Dynamic Rings menu (GM):** see every ring in Foundry's list on your token, set one as the world's ring, and remove your custom ones. Preview dynamic tint shows them in the actor's own ring colors.
 - **Inner ring overhang** for dynamic rings.
-- **Tokens keep up with ring changes.** Switch the world's ring and the next time the world loads, tokens are rebuilt from their saved edits to fit the new ring. Hand changed tokens are left alone.
+- **Tokens keep up with ring changes.** Switch the world's ring and tokens are rebuilt from their saved edits the next time the world loads. Hand changed tokens are left alone.
 - **Bake the ring** into the image for VTTs without dynamic rings.
-
-### Turn markers
-
-- **Turn Markers menu:** pick the marker Foundry shows behind a token on its turn, from the world's default or the ones saved on your server, or upload your own.
-- **Edit a marker:** change its size, tint it, pick its animation (Spin, Pulse or both), and save the result as a new marker.
-- **Combat disposition colors:** let Foundry color the marker friendly, neutral, hostile or secret, and set the actor's disposition from the tool.
-- **Show turn marker** previews it behind your token, moving the way it will in combat.
-- **Send turn marker** saves it to the actor with the token.
+- **Turn markers:** pick, upload, resize, tint and animate them, and save the result as a new marker. Foundry can color them by disposition.
+- **Show** and **Send turn marker** preview the marker behind your token and save it to the actor.
 
 ### Sending to Foundry
 
@@ -60,7 +60,7 @@ It needs Foundry v13 or newer. I use it with the dnd5e and Tidy 5e sheets, on th
 ### dnd5e
 
 - The grid box shows Tiny and Small creatures at the size they have on the map.
-- A GM settings button lists actors with dnd5e's size or scale lock on, and clears the ones you pick.
+- A GM button in the Settings tab lists actors with dnd5e's size or scale lock on, and clears the ones you pick.
 
 ## Usage
 
@@ -93,7 +93,7 @@ It makes the same ringed tokens as the module and saves them as WebP files. With
 
 This module makes no outside requests.
 
-The fonts, icons and images ship with the module. The two fonts, IM Fell English SC and Alegreya Sans, are under the SIL Open Font License; the license files are in `assets/fonts`.
+The fonts, icons and images ship with the module. The two fonts, Signika and Cascadia Mono, are under the SIL Open Font License. The bundled rings, backgrounds and turn markers come from burnbininn.live; see `pack/TERMS.txt` in the module for what you can do with them.
 
 ## Credits
 
